@@ -34,7 +34,10 @@ const MAX_STALENESS_MS = 20 * 60 * 1000; // 20 minuti
 // Timeout breve: se il VPS è giù/lento, meglio fallire rapido e ricadere
 // sulla chiamata diretta piuttosto che far aspettare l'utente il timeout
 // di rete di default del browser.
-const FETCH_TIMEOUT_MS = 3000;
+// WarEra+ (2026-12-03): da 3s a 6s. Il VPS ha momenti in cui Node resta
+// occupato qualche secondo (/health 3-6s con load basso) e /battles pesa
+// ~300 KB: a 3s bastava un singolo scatto lento per perdere la risposta.
+const FETCH_TIMEOUT_MS = 6000;
 
 // Circuit breaker: se una chiamata al server di cache fallisce per timeout/
 // rete (server giù o irraggiungibile), le chiamate successive entro questa
@@ -56,8 +59,26 @@ function _circuitOpen() {
   return Date.now() < _circuitOpenUntil;
 }
 
+// WarEra+ (2026-12-03): un singolo timeout non basta più ad aprire il breaker
+// (prima spegneva per 2 minuti ogni endpoint, /visits compreso, per un solo
+// scatto lento del server). Servono CIRCUIT_TRIP_FAILURES fallimenti di rete
+// entro CIRCUIT_TRIP_WINDOW_MS; una risposta riuscita azzera il conteggio.
+const CIRCUIT_TRIP_FAILURES = 2;
+const CIRCUIT_TRIP_WINDOW_MS = 30 * 1000;
+let _recentFailures = [];
+
 function _tripCircuit() {
-  _circuitOpenUntil = Date.now() + CIRCUIT_BREAKER_MS;
+  const now = Date.now();
+  _recentFailures = _recentFailures.filter(t => now - t < CIRCUIT_TRIP_WINDOW_MS);
+  _recentFailures.push(now);
+  if (_recentFailures.length >= CIRCUIT_TRIP_FAILURES) {
+    _circuitOpenUntil = now + CIRCUIT_BREAKER_MS;
+    _recentFailures = [];
+  }
+}
+
+function _noteSuccess() {
+  _recentFailures = [];
 }
 
 // WarEra+: la soglia vale per i poll da 3-15 minuti. Gli endpoint che il
@@ -73,6 +94,7 @@ async function _fetchCacheJson(path, maxStalenessMs = MAX_STALENESS_MS) {
     const res = await fetch(`${WARERA_CACHE_BASE}${path}`, { signal: controller.signal });
     if (!res.ok) throw new Error(`cache HTTP ${res.status}`);
     const json = await res.json();
+    _noteSuccess();
     if (typeof json.fetchedAt === 'number' && (Date.now() - json.fetchedAt) > maxStalenessMs) {
       throw new Error(`cache dato scaduto (${Math.round((Date.now() - json.fetchedAt) / 1000)}s)`);
     }
@@ -99,7 +121,9 @@ async function _fetchCacheJsonRaw(path) {
   try {
     const res = await fetch(`${WARERA_CACHE_BASE}${path}`, { signal: controller.signal });
     if (!res.ok) throw new Error(`cache HTTP ${res.status}`);
-    return await res.json();
+    const json = await res.json();
+    _noteSuccess();
+    return json;
   } catch (err) {
     if (_isNetworkFailure(err)) _tripCircuit();
     throw err;
