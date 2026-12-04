@@ -675,8 +675,8 @@ lo storico manca. Stesso perimetro del censimento (proprietari attivi negli ulti
 3 giorni, nazione della regione quella notte). Lo storico per nazione prima del
 26 novembre NON si ricostruisce col dato di oggi: si rilegge dai backup
 (`server/import/aziendeDaiBackup.js` → `cache/company-count-backfill.json`, una
-volta sola: il bucket pota i giornalieri a 30 giorni, rilanciarlo dopo ne trova
-meno), che contengono la fotografia di quelle notti. Dove manca una notte la
+volta sola: il bucket pota i giornalieri, dal 2026-12-04 a 14 giorni, e le copie
+da quel giorno sono `.tar.zst`, che lo script non legge), che contengono la fotografia di quelle notti. Dove manca una notte la
 linea si interrompe. `/health` → `companyCensus.aziendePerNazione`. Il filtro
 **attive / inattive / disabilitate** (attiva = almeno un dipendente in rosa;
 disabilitata = `disabledAt`) ha due date sue: attive e inattive solo dalle notti
@@ -1088,8 +1088,11 @@ Nella stessa direzione, due cose sullo stesso giorno:
   notturno rifà da solo), 4 copie a rotazione, cron domenica 04:00, 174 MB a
   giro. ⚠️ è sullo **stesso disco**: dal 2026-10-20 il passo che se le porta
   via è `server/backup-bucket.sh`, ogni giorno alle 04:30 UTC nel bucket
-  Oracle `warera-backup` (giornaliero/ 30 gg, settimanale/ 180 gg, li pota il
-  bucket da sé). Il VPS può solo AGGIUNGERE file al bucket — la policy non
+  Oracle `warera-backup` (giornaliero/ 14 gg, settimanale/ 84 gg, li pota il
+  bucket da sé; `battle-timeline/` una volta per file, senza scadenza). Dal
+  2026-12-04 la copia è zstd, ~100 MB invece di 409, e cresce di ~37 MB al
+  mese: i 20 GB del piano gratuito arrivano verso metà 2028, numeri in
+  `server/README.md`. Il VPS può solo AGGIUNGERE file al bucket — la policy non
   gli dà delete né overwrite — quindi non provare a far pulire lo script:
   fallirebbe, ed è voluto. Restano le copie a mano sul PC (`rsync`, vedi
   `server/README.md`): il bucket sta sullo stesso account Oracle del VPS.

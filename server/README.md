@@ -656,10 +656,30 @@ chmod +x ~/warera-cache-server/backup.sh
 ```
 
 Salva `cache/` (senza `bootstrap-raw-battles.json`: 244 MB che il bootstrap
-notturno rifà da solo) e i due `plus.sqlite` con `VACUUM INTO`, che è
-l'unico modo di copiarli **mentre plusApi scrive** senza prendersi un
+notturno rifà da solo, e senza `gear-market.sqlite`, che l'API rifà in un
+giorno) in `cache.tar.zst`, `cache/battle-timeline/` a parte in
+`battle-timeline.tar`, e con `VACUUM INTO` i quattro sqlite: i due
+`plus.sqlite` (live e dev), `player-parts` e `donations`. `VACUUM INTO` è
+l'unico modo di copiarli **mentre qualcuno scrive** senza prendersi un
 database a metà. Dentro ogni copia c'è un `CONTENUTO.txt` che dice quante
-righe e da quando, leggibile senza scompattare niente.
+righe e da quando, e come si scompatta, leggibile senza scompattare niente.
+
+Dal 2026-12-04 la copia è in **zstd** (`-9 --long=25`, al massimo ~80 MB
+di RAM: `-12` a finestra lunga comprime il 10% meglio ma ne usa 290, e il
+VPS ne ha ~160 liberi) e i `plus.sqlite` sono **senza i due indici**
+`idx_wealth_mu_slot` / `idx_wealth_user_slot` (228 MB su 558), che
+`plusApi/db.js` ricrea da solo all'avvio. Per ripristinare:
+
+```bash
+tar -I zstd -xf cache.tar.zst          # ricrea cache/
+zstd -d plus.sqlite.zst                # poi in ~/warera-plus-api/data/
+tar -xf battle-timeline.tar -C cache/  # solo nelle copie locali
+```
+
+⚠️ Dall'8 al 29 novembre le copie della domenica si fermavano al tar
+(`file changed as we read it` esce con 1, e `set -e` chiudeva lo script):
+contenevano solo la cache, senza i database. Ora il tar accetta l'uscita 1
+e si ferma solo su un errore vero.
 
 Da cron, la domenica alle 04:00 (gioco vuoto, bootstrap battaglie finito):
 
@@ -677,17 +697,51 @@ escono dal VPS da sole, ogni giorno, con `backup-bucket.sh`.
 #### Nel bucket Oracle (automatico)
 
 Bucket `warera-backup` (namespace `axup2ubhcv9s`, eu-milan-1, privato).
-`backup-bucket.sh` fa una copia con `backup.sh` e la carica:
+`backup-bucket.sh` fa una copia con `PER_BUCKET=1 backup.sh` e la carica:
 
 | Cartella nel bucket | Quando | La tiene per |
 |---|---|---|
-| `giornaliero/<stamp>/` | ogni giorno 04:30 UTC | 30 giorni |
-| `settimanale/<stamp>/` | la domenica (riusa la copia delle 04:00) | 180 giorni |
+| `giornaliero/<stamp>/` | ogni giorno 04:30 UTC | 14 giorni |
+| `settimanale/<stamp>/` | la domenica, stessa ora | 84 giorni (12 settimane) |
+| `battle-timeline/<id>.json.gz` | ogni giorno, solo i file nuovi | per sempre |
 
-La pulizia la fanno tre **regole di ciclo di vita del bucket** (le due sopra
-più i caricamenti multipart interrotti dopo 7 giorni), non lo script. A
-regime ~13 GB sui 20 GB gratuiti — l'account è Free Tier, quindi oltre il
-limite si rifiuta, non si paga.
+La copia per il bucket è diversa da quella locale in due cose: non porta
+`battle-timeline.tar` (quei file non cambiano più una volta scritti, uno
+per battaglia chiusa: si caricano una volta sola nella loro cartella e
+rclone salta quelli già su) e il database **dev è senza le righe di
+`wealth_snapshot`**, che sono la stessa classifica mondiale fotografata dal
+live (decisione del 2026-12-04: era metà del peso di ogni copia). Un dev
+ripristinato se la ricopia dal live; le copie locali in `~/backup` restano
+intere.
+
+La pulizia la fanno le **regole di ciclo di vita del bucket**, una per
+prefisso (`giornaliero/`, `settimanale/`, più i caricamenti multipart
+interrotti dopo 7 giorni), non lo script. `battle-timeline/` non deve avere
+nessuna regola. L'account è Free Tier: oltre i 20 GB si rifiuta, non si
+paga — e i 20 GB sono di tutto l'Object Storage dell'account, bot PSI
+compreso.
+
+**Quanto pesa** (misurato il 2026-12-04 sui file veri):
+
+| | Prima (gzip) | Adesso (zstd) | Crescita a copia |
+|---|---|---|---|
+| `plus.sqlite` | 157 MB | 58 MB | ~11 MB/mese (ricchezza mondiale) |
+| `plus-dev.sqlite` | 155 MB | 0,9 MB | — |
+| cache (JSON) | 117 MB | 24 MB | ~5 MB/mese |
+| `donations.sqlite` | dentro la cache, copiato a metà | 10 MB | ~14 MB/mese |
+| `player-parts.sqlite` | dentro la cache, copiato a metà | 7 MB | ~7 MB/mese |
+| `battle-timeline/` | dentro la cache, 49 MB a copia | una volta sola: 49 MB | ~30 MB/mese in tutto |
+| **una copia** | **409 MB** | **98 MB** | **~37 MB/mese** |
+
+Con 30 giornaliere + 26 settimanali e la copia di prima il bucket avrebbe
+passato i 20 GB nell'estate 2027. Con 14 + 12 e la copia di adesso: ~8 GB
+a giugno 2027, ~14 GB a dicembre 2027, 20 GB verso metà 2028. Gli archivi
+non si potano (vedi i pavimenti più sotto), quindi le copie crescono
+sempre: quando ci si avvicina, la strada è caricare **una volta sola**, a
+pezzi mensili come `battle-timeline/`, le righe vecchie di ricchezza,
+donazioni e parti, non accorciare ancora la conservazione. Le copie gzip
+di prima del 4 dicembre escono da sole entro 14 giorni (giornaliere) e
+84 (settimanali).
 
 Come entra il VPS, senza nessuna chiave sul disco:
 
@@ -725,7 +779,10 @@ install -m 0755 rclone-$V-linux-amd64/rclone ~/bin/rclone
 
 Per controllare: `tail ~/backup/backup-bucket.log` (ogni giro finisce con
 `caricato e verificato`) oppure `~/bin/rclone lsl oci:warera-backup`.
-Per ripristinare: `~/bin/rclone copy oci:warera-backup/giornaliero/<stamp> ./ripristino/`.
+Per ripristinare: `~/bin/rclone copy oci:warera-backup/giornaliero/<stamp> ./ripristino/`
+e `~/bin/rclone copy oci:warera-backup/battle-timeline ./ripristino/cache/battle-timeline/`,
+poi si scompatta come sopra (le copie fino al 4 dicembre 2026 sono in gzip).
+Richiede `zstd` sul VPS (`sudo apt install zstd`, già presente).
 
 #### Sul PC (a mano)
 
