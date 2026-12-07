@@ -38,6 +38,22 @@
 
 export const CHANGELOG = [
   {
+    id: '2026-12-07',
+    title: { en: 'Congress by party lists', it: 'Il congresso a liste di partito' },
+    items: [
+      {
+        tag: 'new',
+        en: 'Political: the congress is now elected by party lists, as in the game. A new "Lists and elected" panel shows, for each party, how many names it registered, its votes and share, its seats and the people elected. During candidacy and voting you see the lists and a seat projection.',
+        it: 'Political: il congresso ora si elegge per liste di partito, come nel gioco. Un nuovo pannello «Liste ed eletti» mostra, per ogni partito, quanti nomi ha registrato, voti e percentuale, seggi e persone elette. Durante candidatura e voto si vedono le liste e una proiezione dei seggi.',
+      },
+      {
+        tag: 'improved',
+        en: 'The seat simulator now splits seats with D’Hondt, the method the game uses for lists. Parliament, Senate, history and the news tickers read the new congress correctly.',
+        it: 'Il simulatore dei seggi ora li divide con D’Hondt, il metodo che il gioco usa per le liste. Parlamento, Senato, storico e ticker leggono correttamente il nuovo congresso.',
+      },
+    ],
+  },
+  {
     id: '2026-11-27',
     title: { en: 'Companies in each nation, and spheres back on the map', it: 'Aziende in ogni nazione, e le sfere tornano sulla mappa' },
     items: [
