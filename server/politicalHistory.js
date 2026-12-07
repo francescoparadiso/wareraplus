@@ -100,7 +100,20 @@ function summarizeElection(e) {
   let seats = 0;
   const pres = e.type === 'president' || e.type === 'presidential';
   const ranking = [];
-  for (const c of e.candidates || []) {
+  // Dal 7 dicembre 2026 il congresso è a LISTE (`type: 'congressList'`): `votes` è partito→voti
+  // e i candidati grezzi sono i soli eletti, con voteCount 0. Si legge dalle liste, altrimenti
+  // ogni partito risulterebbe a zero voti nello storico (e nell'affluenza/ENP che ne derivano).
+  const lista = e.type === 'congressList' && Array.isArray(e.lists);
+  if (lista) {
+    const el = new Set((e.electedCandidates || []).map(String));
+    for (const l of e.lists) {
+      const v = Number(votes[l.party]) || 0;
+      const s = (l.members || []).filter(u => el.has(String(u))).length;
+      parties[l.party || '_'] = { v, s, c: (l.members || []).length };
+      sum += v; seats += s;
+    }
+  }
+  for (const c of lista ? [] : (e.candidates || [])) {
     const uid = String(c.user || c.userId || '');
     const pid = c.party || c.partyId || null;
     const key = pid || '_';
@@ -127,7 +140,7 @@ function summarizeElection(e) {
     e: _ts(e.votesEndAt),
     st: e.status || null,
     v: Number.isFinite(e.votesCount) ? e.votesCount : sum,
-    n: (e.candidates || []).length,
+    n: lista ? e.lists.reduce((s, l) => s + (l.members || []).length, 0) : (e.candidates || []).length,
     seats,
     parties,
     win,

@@ -166,7 +166,7 @@ function formatElectionMessages(electionsRaw) {
       const start = toUTCTimestamp(e.votesStartAt);
       const end = toUTCTimestamp(e.votesEndAt);
       if (!start || !end) return;
-      const type = e.type === 'president' ? t('ticker_type_presidential') : (e.type === 'congress' ? t('ticker_type_congress') : e.type);
+      const type = e.type === 'president' ? t('ticker_type_presidential') : ((e.type === 'congress' || e.type === 'congressList') ? t('ticker_type_congress') : e.type);
       if (now >= start && now <= end) {
         // Voto già in corso: l'orario utile è quando CHIUDE, non quando è
         // iniziato (che potrebbe essere giorni fa).

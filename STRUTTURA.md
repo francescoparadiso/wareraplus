@@ -517,6 +517,10 @@ wareraPlus/
     │   │                          spegne/isola, zoom, striscia, riquadro, Allarga.
     │   │                          ⚠️ da allargato toglie il blur al .panel (fa da
     │   │                          contenitore ai fixed)
+    │   ├── congressLists.js     ← NUOVO (dic 2026) — congresso a LISTE: pannello delle liste (partito, nomi,
+    │   │                          voti e %, seggi) e dei loro eletti, in candidatura / voto (seggi
+    │   │                          proiettati D'Hondt) / risultato. La forma a liste → forma vecchia la
+    │   │                          traduce `normalizeCongressList` in diplomacy/cacheClient.js
     │   ├── simUncertainty.js    ← NUOVO — intervallo 80% dei seggi nel simulatore,
     │   │                          dalla volatilità storica della nazione (mediana delle
     │   │                          ultime 5 coppie di congressi). Retrotest su 25

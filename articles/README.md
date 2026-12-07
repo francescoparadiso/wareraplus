@@ -198,11 +198,14 @@ nessuna dipendenza), non col browser interno (screenshot a ~800 px) e sul
   nomi della lista e un nome non più eleggibile si salta. Registrazione 24 h
   (dalle 00:00 del 5), voto dalle 00:00 del 6 alle 00:00 del 7. I nomi possono
   entrare in lista anche dopo la registrazione (SAW Party, Marocco).
-- ⚠️ **La Political View non lo conosce ancora**: filtra `e.type === 'congress'`
-  (`src/political/congress.js`, `panel/parliamentChart.js`, `senate.js`…), quindi
-  non mostra il parlamento di dicembre. Finché non lo impara, i grafici si
-  disegnano: `tools/articles/congressCharts.cjs` (emiciclo + tabella per nazione,
-  panoramica, partito del presidente) e si scattano con Edge headless.
+- **La Political View lo conosce** (dal 2026-12-07): `normalizeCongressList`
+  (`src/diplomacy/cacheClient.js`) traduce `congressList` nella forma vecchia
+  (`type: 'congress'`, `candidates[]` = eletti + primo nome delle liste senza seggi, con i
+  voti di lista sul primo nome) UNA volta, all'ingresso dei dati; `src/political/congressLists.js`
+  disegna le liste e i loro eletti come il gioco. Ogni nuovo percorso che legge elezioni
+  da trpcBatch invece che dal cacheClient deve passare da `normalizeElectionsAny`.
+  Il simulatore divide con D'Hondt. I grafici dell'articolo restano in
+  `tools/articles/congressCharts.cjs` (si scattano con Edge headless).
 - `tools/articles/arcana.cjs` genera l'HTML nel formato "Copy HTML" (span
   utente/partito/paese, colori, callout). Il resto del flusso (modello dati,
   testo) era in una cartella di lavoro: riscriverlo costa meno di un'ora con questi due.

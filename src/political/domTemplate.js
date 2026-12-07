@@ -301,6 +301,16 @@ export function getPoliticalTemplate() {
     <!-- ══ CONGRESS VIEW (con pannelli collassabili) ══ -->
     <div id="congress-view" style="display:none;">
 
+      <!-- WarEra+: liste di partito del congresso a liste (congressLists.js); nascosto negli altri congressi -->
+      <details class="panel" id="congressListsRow" style="display:none; margin-bottom:16px;" open>
+        <summary>
+          <div class="panel-icon">🗳️</div>
+          <h2 id="congressListsTitle" style="white-space: nowrap;">Party lists</h2>
+          <span class="details-marker">▼</span>
+        </summary>
+        <div id="congressListsBody" class="wp-cl-body"></div>
+      </details>
+
       <div class="main-grid" id="congressMainGrid">
         <!-- Parliament Composition (collassabile) -->
         <details class="panel" open>

@@ -105,7 +105,7 @@ export function openElectionRows(byCountry = state.openElections, now = Date.now
         end: Date.parse(e.votesEndAt || '') || null,
         votes: e.votesCount || 0,
         turnout: phase === 'voting' ? turnoutOf(e, countryId) : null,
-        candidates: (e.candidates || []).length,
+        candidates: e.candidateCount ?? (e.candidates || []).length,
       });
     }
   }

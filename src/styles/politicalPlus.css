@@ -421,3 +421,33 @@ html[data-theme="light"] .pc-modal-overlay {
   padding: 7px; border-radius: 8px; border: 1px solid var(--pc-bd);
 }
 .pc-profile-link:hover { background: var(--pc-s2); }
+
+/* ── Congresso a liste (dal 7 dicembre 2026, src/political/congressLists.js) ── */
+#wp-political-root .wp-cl-body, #wp-political-root #candidatesList.wp-cl-body { display: flex; flex-direction: column; gap: 10px; }
+#wp-political-root .wp-cl-note { margin: 0 0 4px; font-size: .78rem; color: var(--text3); line-height: 1.45; }
+#wp-political-root .wp-cl-empty { margin: 0; color: var(--text3); font-size: .85rem; }
+#wp-political-root .wp-cl-list {
+  border: 1px solid color-mix(in srgb, var(--pc, var(--gold)) 38%, transparent);
+  background: color-mix(in srgb, var(--pc, var(--gold)) 9%, var(--s2));
+  border-radius: 10px; padding: 10px 12px;
+}
+#wp-political-root .wp-cl-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#wp-political-root .wp-cl-logo { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; background: var(--s3); flex-shrink: 0; }
+#wp-political-root .wp-cl-name { display: flex; flex-direction: column; min-width: 0; flex: 1 1 160px; }
+#wp-political-root .wp-cl-name b { font-size: .92rem; overflow-wrap: anywhere; }
+#wp-political-root .wp-cl-name span { font-size: .72rem; color: var(--text3); }
+#wp-political-root .wp-cl-seats, #wp-political-root .wp-cl-votes { font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#wp-political-root .wp-cl-seats { font-weight: 700; color: var(--pc, var(--gold2)); }
+#wp-political-root .wp-cl-votes i { font-style: normal; color: var(--text3); }
+#wp-political-root .wp-cl-bar { height: 4px; background: var(--s3); border-radius: 2px; margin: 8px 0 2px; overflow: hidden; }
+#wp-political-root .wp-cl-bar i { display: block; height: 100%; background: var(--pc, var(--gold)); border-radius: 2px; }
+#wp-political-root .wp-cl-members { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+#wp-political-root .wp-cl-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 4px; border-radius: 999px;
+  background: var(--s3); border: 1px solid var(--bd2); color: var(--text2, var(--text)); font-size: .76rem; text-decoration: none;
+}
+#wp-political-root .wp-cl-chip:hover { border-color: var(--pc, var(--gold)); }
+#wp-political-root .wp-cl-chip img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+#wp-political-root .wp-cl-chip b { color: #22c55e; font-size: .72rem; margin-left: 2px; }
+#wp-political-root .wp-cl-chip.wp-cl-elected { border-color: color-mix(in srgb, var(--pc, #22c55e) 55%, transparent); color: var(--text); }
+#wp-political-root .wp-cl-rest { font-size: .72rem; color: var(--text3); }

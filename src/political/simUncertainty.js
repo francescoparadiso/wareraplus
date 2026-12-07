@@ -88,6 +88,26 @@ export function volatilityK(history, excludeId = null) {
   return { k, pairs: recent.length };
 }
 
+/** WarEra+: dal congresso a liste (dicembre 2026) i seggi si dividono con D'Hondt:
+ *  ogni partito ha i quozienti v/1, v/2, v/3… e i `total` quozienti più alti
+ *  prendono un seggio. A parità vince il partito con più voti. `caps` = tetto di seggi
+ *  per partito (i nomi in lista): una lista piena salta e il seggio scorre al quoziente dopo. */
+export function dhondt(shares, total, caps = null) {
+  const out = shares.map(() => 0);
+  if (!total || !shares.some(x => x > 0)) return out;
+  for (let n = 0; n < total; n++) {
+    let best = -1, bq = -1;
+    shares.forEach((v, i) => {
+      if (caps && out[i] >= caps[i]) return;
+      const q = v / (out[i] + 1);
+      if (q > bq || (q === bq && best >= 0 && v > shares[best])) { bq = q; best = i; }
+    });
+    if (best < 0 || bq <= 0) break;
+    out[best]++;
+  }
+  return out;
+}
+
 function largestRemainder(shares, total) {
   const s = shares.reduce((a, b) => a + b, 0);
   if (!s) return shares.map(() => 0);
@@ -123,7 +143,7 @@ function gauss(r) {
  * @param {number} remaining quota di elettorato che deve ancora votare (0..1)
  * @returns {Array<{lo:number, hi:number}>}
  */
-export function seatIntervals(shares, totalSeats, k, remaining = 1) {
+export function seatIntervals(shares, totalSeats, k, remaining = 1, method = 'remainder') {
   const s = shares.reduce((a, b) => a + b, 0);
   if (!s || !totalSeats || !(k > 0)) return null;
   const q = shares.map(x => x / s);
@@ -132,7 +152,7 @@ export function seatIntervals(shares, totalSeats, k, remaining = 1) {
   const samples = q.map(() => []);
   for (let d = 0; d < DRAWS; d++) {
     const noisy = q.map(x => Math.max(0, x + gauss(r) * k * Math.sqrt(x * (1 - x)) * f));
-    largestRemainder(noisy, totalSeats).forEach((seats, i) => samples[i].push(seats));
+    (method === 'dhondt' ? dhondt(noisy, totalSeats) : largestRemainder(noisy, totalSeats)).forEach((seats, i) => samples[i].push(seats));
   }
   return samples.map(arr => {
     arr.sort((a, b) => a - b);

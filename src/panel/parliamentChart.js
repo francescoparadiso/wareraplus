@@ -28,6 +28,7 @@ import { trpcBatch, hashColor, escapeHtml } from '../diplomacy/utils.js';
 import {
   fetchPartiesDetailViaCache, fetchElectionsForCountryViaCache, fetchElectionDetailViaCache,
   fetchElectionsForCountriesViaCache, fetchElectionDetailsViaCache, fetchUsersLiteViaCache,
+  normalizeCongressList, normalizeElectionsAny,
 } from '../diplomacy/cacheClient.js';
 import { t } from '../shared/i18n.js';
 import { governmentMembers } from '../shared/government.js';
@@ -205,7 +206,7 @@ async function fetchGroupElectionDetails(electionIds) {
       missing.map(id => ['election.getElection', { electionId: id }]),
       { useWorker: true },
     ).catch(() => []);
-    missing.forEach((id, i) => { if (fetched[i]) byId[id] = fetched[i]; });
+    missing.forEach((id, i) => { if (fetched[i]) byId[id] = normalizeCongressList(fetched[i]); });
   }
 
   return electionIds.map(id => byId[id] || null);
@@ -231,7 +232,7 @@ export async function fetchGroupSeatsData(countryIds) {
     .catch(() => trpcBatch(
       idsToFetch.map(id => ['election.getElections', { countryId: id }]),
       { useWorker: true },
-    ))
+    ).then(rs => rs.map(normalizeElectionsAny)))
     .catch(() => idsToFetch.map(() => []));
 
   const latestCongressByCountry = new Map(); // countryId -> election | null

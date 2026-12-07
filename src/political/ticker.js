@@ -10,7 +10,7 @@
 
 import { localFetch } from './api.js';
 import { getAllCountries } from '../shared/countries.js';
-import { fetchElectionsForCountriesViaCache, fetchOpenElectionsViaCache } from '../diplomacy/cacheClient.js';
+import { fetchElectionsForCountriesViaCache, fetchOpenElectionsViaCache, normalizeElectionsAny } from '../diplomacy/cacheClient.js';
 import { trpcBatch } from '../diplomacy/utils.js';
 
 let _tickerMessages = [];
@@ -118,7 +118,7 @@ async function _fetchElectionsByCountry(countryIds) {
       countryIds.map(id => ['election.getElections', { countryId: id }]),
       { useWorker: true },
     );
-    return raw.map(r => (
+    return raw.map(normalizeElectionsAny).map(r => (
       Array.isArray(r) ? r : (r?.items || r?.docs || r?.results || r?.data || [])
     ));
   } catch (_) {
@@ -189,7 +189,7 @@ async function fetchAllElectionsOnce() {
       const endDate   = new Date(end).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
 
       if (now < start) {
-        const candidateCount = detail?.candidates?.length || 0;
+        const candidateCount = detail?.candidateCount ?? detail?.candidates?.length ?? 0;
         let msg = `${countryName} ${type} · candidacy open · voting starts ${startDate}`;
         if (candidateCount > 0) msg += ` (${candidateCount} candidates)`;
         return msg;

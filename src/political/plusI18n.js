@@ -548,9 +548,122 @@ const DICT = {
   },
 };
 
+/* WarEra+: testi del congresso a liste (src/political/congressLists.js), in un
+   dizionario a parte per non gonfiare i nove blocchi sopra. */
+const CL_DICT = {
+ en: {
+  cl_title: "Party lists",
+  cl_note: "Citizens vote for a party. Seats are split between the parties in proportion to their votes (D'Hondt) and go to the members of each list in order. If a list is too short, its extra seats go to the other lists.",
+  cl_projection: "Projection: the {n} seats split by D'Hondt on the votes counted so far. It is not the result.",
+  cl_seats: "Seats",
+  cl_seats_proj: "Projected seats",
+  cl_names_n: "{n} names",
+  cl_not_elected: "{n} not elected",
+  cl_more: "+{n} more",
+  cl_no_lists: "No party has registered a list yet.",
+  cl_elected_title: "Lists and elected"
+ },
+ it: {
+  cl_title: "Liste di partito",
+  cl_note: "I cittadini votano un partito. I seggi si dividono fra i partiti in proporzione ai voti (D'Hondt) e vanno ai membri di ogni lista, in ordine. Se una lista è troppo corta, i seggi in più passano alle altre liste.",
+  cl_projection: "Proiezione: i {n} seggi divisi con D'Hondt sui voti contati finora. Non è l'esito.",
+  cl_seats: "Seggi",
+  cl_seats_proj: "Seggi proiettati",
+  cl_names_n: "{n} nomi",
+  cl_not_elected: "{n} non eletti",
+  cl_more: "+{n} altri",
+  cl_no_lists: "Nessun partito ha ancora registrato una lista.",
+  cl_elected_title: "Liste ed eletti"
+ },
+ es: {
+  cl_title: "Listas de partido",
+  cl_note: "Los ciudadanos votan a un partido. Los escaños se reparten entre los partidos en proporción a sus votos (D'Hondt) y van a los miembros de cada lista, por orden. Si una lista es demasiado corta, sus escaños sobrantes pasan a las demás.",
+  cl_projection: "Proyección: los {n} escaños repartidos con D'Hondt según los votos contados hasta ahora. No es el resultado.",
+  cl_seats: "Escaños",
+  cl_seats_proj: "Escaños proyectados",
+  cl_names_n: "{n} nombres",
+  cl_not_elected: "{n} sin escaño",
+  cl_more: "+{n} más",
+  cl_no_lists: "Ningún partido ha registrado una lista todavía.",
+  cl_elected_title: "Listas y electos"
+ },
+ de: {
+  cl_title: "Parteilisten",
+  cl_note: "Die Bürger wählen eine Partei. Die Sitze werden nach D'Hondt im Verhältnis der Stimmen auf die Parteien verteilt und gehen der Reihe nach an die Mitglieder jeder Liste. Ist eine Liste zu kurz, gehen die übrigen Sitze an die anderen Listen.",
+  cl_projection: "Hochrechnung: die {n} Sitze nach D'Hondt auf die bisher gezählten Stimmen verteilt. Kein Ergebnis.",
+  cl_seats: "Sitze",
+  cl_seats_proj: "Hochgerechnete Sitze",
+  cl_names_n: "{n} Namen",
+  cl_not_elected: "{n} nicht gewählt",
+  cl_more: "+{n} weitere",
+  cl_no_lists: "Noch keine Partei hat eine Liste registriert.",
+  cl_elected_title: "Listen und Gewählte"
+ },
+ fr: {
+  cl_title: "Listes de parti",
+  cl_note: "Les citoyens votent pour un parti. Les sièges sont répartis entre les partis proportionnellement à leurs voix (D'Hondt) et vont aux membres de chaque liste, dans l'ordre. Si une liste est trop courte, ses sièges en trop passent aux autres listes.",
+  cl_projection: "Projection : les {n} sièges répartis selon D'Hondt sur les voix comptées jusqu'ici. Ce n'est pas le résultat.",
+  cl_seats: "Sièges",
+  cl_seats_proj: "Sièges projetés",
+  cl_names_n: "{n} noms",
+  cl_not_elected: "{n} non élus",
+  cl_more: "+{n} autres",
+  cl_no_lists: "Aucun parti n'a encore enregistré de liste.",
+  cl_elected_title: "Listes et élus"
+ },
+ nl: {
+  cl_title: "Partijlijsten",
+  cl_note: "Burgers stemmen op een partij. De zetels worden volgens D'Hondt naar rato van de stemmen over de partijen verdeeld en gaan in volgorde naar de leden van elke lijst. Is een lijst te kort, dan gaan de overige zetels naar de andere lijsten.",
+  cl_projection: "Projectie: de {n} zetels verdeeld volgens D'Hondt op de tot nu toe getelde stemmen. Dit is niet de uitslag.",
+  cl_seats: "Zetels",
+  cl_seats_proj: "Geprojecteerde zetels",
+  cl_names_n: "{n} namen",
+  cl_not_elected: "{n} niet gekozen",
+  cl_more: "+{n} meer",
+  cl_no_lists: "Nog geen partij heeft een lijst ingediend.",
+  cl_elected_title: "Lijsten en gekozenen"
+ },
+ sv: {
+  cl_title: "Partilistor",
+  cl_note: "Medborgarna röstar på ett parti. Platserna fördelas mellan partierna i proportion till rösterna (D'Hondt) och går i tur och ordning till medlemmarna på varje lista. Är en lista för kort går de extra platserna till de andra listorna.",
+  cl_projection: "Prognos: de {n} platserna fördelade med D'Hondt på rösterna som räknats hittills. Inte resultatet.",
+  cl_seats: "Platser",
+  cl_seats_proj: "Beräknade platser",
+  cl_names_n: "{n} namn",
+  cl_not_elected: "{n} ej valda",
+  cl_more: "+{n} till",
+  cl_no_lists: "Inget parti har registrerat någon lista ännu.",
+  cl_elected_title: "Listor och valda"
+ },
+ pt: {
+  cl_title: "Listas de partido",
+  cl_note: "Os cidadãos votam num partido. Os assentos dividem-se entre os partidos em proporção aos votos (D'Hondt) e vão para os membros de cada lista, por ordem. Se uma lista for curta demais, os assentos a mais passam para as outras listas.",
+  cl_projection: "Projeção: os {n} assentos divididos por D'Hondt com os votos contados até agora. Não é o resultado.",
+  cl_seats: "Assentos",
+  cl_seats_proj: "Assentos projetados",
+  cl_names_n: "{n} nomes",
+  cl_not_elected: "{n} não eleitos",
+  cl_more: "+{n} mais",
+  cl_no_lists: "Nenhum partido registou ainda uma lista.",
+  cl_elected_title: "Listas e eleitos"
+ },
+ ar: {
+  cl_title: "قوائم الأحزاب",
+  cl_note: "يصوّت المواطنون لحزب. تُوزَّع المقاعد بين الأحزاب بنسبة أصواتها (طريقة دوندت) وتذهب إلى أعضاء كل قائمة بالترتيب. إذا كانت القائمة أقصر من اللازم تنتقل مقاعدها الزائدة إلى القوائم الأخرى.",
+  cl_projection: "توقّع: المقاعد ({n}) موزّعة بطريقة دوندت على الأصوات المحتسبة حتى الآن. ليست النتيجة.",
+  cl_seats: "المقاعد",
+  cl_seats_proj: "المقاعد المتوقعة",
+  cl_names_n: "{n} أسماء",
+  cl_not_elected: "{n} لم يُنتخبوا",
+  cl_more: "+{n} آخرون",
+  cl_no_lists: "لم يسجّل أي حزب قائمة بعد.",
+  cl_elected_title: "القوائم والمنتخبون"
+ }
+};
+
 export function pT(key, vars) {
   const lang = getLang() || 'en';
-  let s = DICT[lang]?.[key] ?? DICT.en[key] ?? key;
+  let s = DICT[lang]?.[key] ?? CL_DICT[lang]?.[key] ?? DICT.en[key] ?? CL_DICT.en[key] ?? key;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
   return s;
 }

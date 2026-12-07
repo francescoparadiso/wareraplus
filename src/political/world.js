@@ -91,7 +91,7 @@ export async function showWorldView({ onPick } = {}) {
           const s = Date.parse(e.votesStartAt), en = Date.parse(e.votesEndAt);
           open.push({
             cid, id: e._id, t: e.type === 'president' ? 'P' : 'C', s, e: en,
-            v: e.votesCount || 0, n: (e.candidates || []).length,
+            v: e.votesCount || 0, n: e.candidateCount ?? (e.candidates || []).length,
             phase: s && now < s ? 'candidacy' : 'voting',
           });
         }
