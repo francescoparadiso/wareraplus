@@ -111,6 +111,17 @@ nessuna dipendenza), non col browser interno (screenshot a ~800 px) e sul
   `#statsRow`, `#presGovernmentPanel` e il toast "Fetching…" (risalire
   all'antenato `position: fixed`); ritagliare da `.app > header.header` al
   fondo di `#presRacePanel`. Viewport 1400 px, dpr 1,5 → ~1956 px.
+- **Congresso: la vista Senato a tutto schermo** (richiesta del proprietario,
+  2026-11-07: «sono migliori» del riquadro Composizione del Parlamento).
+  `?section=political&country=<id>&senate=1`, viewport 1600×1100, dpr 1,5;
+  attendere `#senateOverlay.active` e ~7 s; ritagliare da `top` di
+  `#senateOverlay` (sotto la barra menù) → 2400×1584. Senza Chrome va bene
+  Edge headless (`msedge.exe --headless=new`); la lingua si forza con
+  `localStorage we_lang='en'` prima della navigazione
+  (`Page.addScriptToEvaluateOnNewDocument`). ⚠️ Il riquadro del Senato conta
+  solo i partiti con seggi («total votes» 340 contro 344 cast in Germania) e
+  la colonna di destra solo i voti degli eletti: dichiararlo nella nota sui
+  dati se il testo usa i voti totali.
 - Mappa Migrazioni (WebGL): flag `--use-angle=swiftshader
   --enable-unsafe-swiftshader --ignore-gpu-blocklist`, dpr 1,5, ~35 s di
   attesa; la mappa si sposta trascinando col mouse (`Input.dispatchMouseEvent`)
@@ -176,3 +187,28 @@ nessuna dipendenza), non col browser interno (screenshot a ~800 px) e sul
   repo**: nel repo c'è solo l'HTML finale (`presidential-november-2026.html`;
   le immagini stanno su Imgur, non nel repo). Rifarlo è un'ora di lavoro; se si vuole averlo
   sotto mano per i prossimi articoli, conviene metterlo in `tools/articles/`.
+
+## Congresso a liste (dal 7 dicembre 2026)
+
+- Il congresso non si elegge più per candidato (`type: 'congress'`) ma per **lista**
+  (`type: 'congressList'`): `lists[] = {party, members[], seats, registeredAt,
+  registeredBy}`, `votes` = mappa **partito→voti**, seggi con **D'Hondt**, massimo
+  50 (`congressMaxSeats` in `gameConfig`), una lista non vince più seggi dei nomi
+  che ha (il resto scorre ai quozienti successivi: Iraq), gli eletti sono i primi
+  nomi della lista e un nome non più eleggibile si salta. Registrazione 24 h
+  (dalle 00:00 del 5), voto dalle 00:00 del 6 alle 00:00 del 7. I nomi possono
+  entrare in lista anche dopo la registrazione (SAW Party, Marocco).
+- ⚠️ **La Political View non lo conosce ancora**: filtra `e.type === 'congress'`
+  (`src/political/congress.js`, `panel/parliamentChart.js`, `senate.js`…), quindi
+  non mostra il parlamento di dicembre. Finché non lo impara, i grafici si
+  disegnano: `tools/articles/congressCharts.cjs` (emiciclo + tabella per nazione,
+  panoramica, partito del presidente) e si scattano con Edge headless.
+- `tools/articles/arcana.cjs` genera l'HTML nel formato "Copy HTML" (span
+  utente/partito/paese, colori, callout). Il resto del flusso (modello dati,
+  testo) era in una cartella di lavoro: riscriverlo costa meno di un'ora con questi due.
+- Dall'editor di Arcana: **callout** (`<div data-callout="info|success|warning|error">`),
+  **collapsible** (`details.tiptap-collapsible`), **spoiler**, tabelle, YouTube/TikTok
+  e **sondaggi** (`<div data-poll-id=…>`). Il sondaggio però si crea nel gioco
+  (`poll.createPoll`, serve il login di chi scrive: 2-10 opzioni, durata, paese
+  opzionale) e Arcana lo tiene "as is": da qui non si può fabbricare. Nell'articolo di
+  dicembre le domande stanno in un callout come testo.

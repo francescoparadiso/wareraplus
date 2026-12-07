@@ -252,7 +252,7 @@ export async function fetchPartiesForCountryViaCache(countryId) {
     const res = await workerGet(`/trpc/party.getManyPaginated?input=${encodeURIComponent(JSON.stringify({ countryId, page: 1, limit: 100 }))}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = (await res.json())?.result?.data;
-    return Array.isArray(raw) ? raw : (raw?.items || raw?.docs || raw?.results || raw?.data || []);
+    return _normList(Array.isArray(raw) ? raw : (raw?.items || raw?.docs || raw?.results || raw?.data || []));
   }
 }
 
@@ -293,6 +293,60 @@ export async function fetchPartiesDetailViaCache(partyIds) {
 // secondo. Fallback diretto al Worker se il server di cache non risponde,
 // stesso schema di fetchPartiesForCountryViaCache/fetchPartiesDetailViaCache.
 
+/** WarEra+: dal 6-7 dicembre 2026 il congresso si elegge per LISTA di partito:
+ *  `type: 'congressList'`, `lists[]` (partito, nomi, seggi) e `votes` = mappa
+ *  PARTITO→voti, non più candidato→voti. Tutta Political (parlamento, Senato,
+ *  storico, simulatore, pannello nazione, ticker) legge `type === 'congress'`
+ *  con `candidates[]` e `votes` per candidato: invece di toccare ogni vista,
+ *  qui si traduce la forma nuova in quella vecchia, UNA volta, all'ingresso dei
+ *  dati. Un congresso per candidato (tutti i precedenti) passa invariato.
+ *
+ *  Traduzione: i candidati sono gli eletti più il primo nome di ogni lista
+ *  rimasta senza seggi; i voti della lista stanno sul PRIMO nome, così ogni
+ *  somma per partito delle viste torna al voto di lista.
+ *  ⚠️ Il voto per candidato non esiste più: il primo nome porta i voti di tutta
+ *  la lista, non i suoi (`listMode` lo segnala dove si mostrano voti per persona). */
+export function normalizeCongressList(e) {
+  if (!e || e.type !== 'congressList' || !Array.isArray(e.lists)) return e;
+  const partyVotes = e.votes || {};
+  const electedSet = new Set((e.electedCandidates || []).map(String));
+  const candidates = [];
+  const votes = {};
+  for (const l of e.lists) {
+    const names = (l.members || []).map(String);
+    let seated = 0;
+    const first = candidates.length;
+    for (const u of names) {
+      if (electedSet.size ? !electedSet.has(u) : seated >= (l.seats || 0)) continue;
+      candidates.push({ user: u, voteCount: 0, isElected: true, party: l.party });
+      seated++;
+    }
+    if (!seated && names[0]) candidates.push({ user: names[0], voteCount: 0, isElected: false, party: l.party });
+    if (candidates.length > first) {
+      votes[candidates[first].user] = partyVotes[l.party] || 0;
+      candidates[first].voteCount = partyVotes[l.party] || 0;   // anche chi legge solo `voteCount` (ticker, mappa) trova i voti di lista
+    }
+  }
+  // candidateCount = i NOMI in lista (quelli che il gioco chiama candidati), non i pochi
+  // `candidates` tradotti qui sopra.
+  const candidateCount = e.lists.reduce((s, l) => s + (l.members || []).length, 0);
+  return { ...e, type: 'congress', listMode: true, listVotes: partyVotes, candidateCount, candidates, votes };
+}
+const _normList = (arr) => (Array.isArray(arr) ? arr.map(normalizeCongressList) : arr);
+
+/** Come `_normList` ma per l'esito grezzo di una `election.getElections` presa da
+ *  trpcBatch (array, oppure {items|docs|results|data}): i ripieghi che NON passano
+ *  dal server di cache devono tradurre la forma a liste allo stesso modo. */
+export function normalizeElectionsAny(r) {
+  if (Array.isArray(r)) return _normList(r);
+  if (r && typeof r === 'object') {
+    for (const k of ['items', 'docs', 'results', 'data']) {
+      if (Array.isArray(r[k])) return { ...r, [k]: _normList(r[k]) };
+    }
+  }
+  return r;
+}
+
 /** election.getElections per una nazione — array grezzo, stessa forma
  *  attesa da ENDPOINT_MAP['/elections'] in political/api.js (json.items).
  *
@@ -309,7 +363,7 @@ export async function fetchElectionsForCountryViaCache(countryId) {
   try {
     const json = await _fetchCacheJson(`/elections?countryId=${encodeURIComponent(countryId)}`);
     if (!Array.isArray(json.data)) throw new Error('cache /elections: forma inattesa');
-    return json.data;
+    return _normList(json.data);
   } catch (err) {
     const input = JSON.stringify({ countryId, limit: ELECTIONS_API_MAX_LIMIT });
     const res = await workerGet(`/trpc/election.getElections?input=${encodeURIComponent(input)}`);
@@ -334,7 +388,7 @@ export async function fetchElectionsForCountriesViaCache(countryIds) {
   const json = await _fetchCacheJson(`/elections?${qs}`);
   const data = json?.data;
   if (!data || Array.isArray(data)) throw new Error('cache /elections: countryIds non supportato');
-  return data;
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, _normList(v)]));
 }
 
 /** WarEra+: solo le elezioni NON ancora chiuse, di tutte le nazioni, in una
@@ -348,7 +402,7 @@ export async function fetchOpenElectionsViaCache() {
   if (!json?.open || !json.data || Array.isArray(json.data)) {
     throw new Error('cache /elections: open non supportato');
   }
-  return json.data;
+  return Object.fromEntries(Object.entries(json.data).map(([k, v]) => [k, _normList(v)]));
 }
 
 /** election.getElection — dettaglio pieno di una elezione (candidati,
@@ -384,13 +438,13 @@ function _electionDetailIsCoherent(data) {
 export async function fetchElectionDetailViaCache(electionId) {
   try {
     const json = await _fetchCacheJsonRaw(`/election/${encodeURIComponent(electionId)}`);
-    if (json.data && _electionDetailIsCoherent(json.data)) return json.data;
+    if (json.data && _electionDetailIsCoherent(json.data)) return normalizeCongressList(json.data);
     if (json.data) throw new Error(`cache /election: snapshot incoerente (chiusa ma status "${json.data.status}")`);
     throw new Error('cache /election: non ancora disponibile'); // mai vista dal server, poll non ancora passato
   } catch (err) {
     const res = await workerGet(`/trpc/election.getElection?input=${encodeURIComponent(JSON.stringify({ electionId }))}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json())?.result?.data ?? null;
+    return normalizeCongressList((await res.json())?.result?.data ?? null);
   }
 }
 
@@ -408,7 +462,7 @@ export async function fetchElectionDetailsViaCache(electionIds) {
   try {
     const qs = `ids=${encodeURIComponent(electionIds.join(','))}`;
     const json = await _fetchCacheJsonRaw(`/elections-detail?${qs}`);
-    return (json?.data && typeof json.data === 'object') ? json.data : {};
+    return (json?.data && typeof json.data === 'object') ? Object.fromEntries(Object.entries(json.data).map(([k, v]) => [k, normalizeCongressList(v)])) : {};
   } catch (err) {
     return {};
   }

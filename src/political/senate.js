@@ -929,12 +929,17 @@ function _renderPartySidebar(seats) {
   });
   const parties = Array.from(partyMap.values()).sort((a, b) => b.seats - a.seats);
   const totalSeats = seats.length;
+  // WarEra+: congresso a LISTE (cacheClient.js: normalizeCongressList). Nessun voto per
+  // persona (userVotes è null per tutti): si mostra il voto della LISTA, che sta sul seggio
+  // (partyVotes), e accanto a ogni persona niente, invece di una colonna di "0".
+  const listMode = seats.every(s => s.userVotes == null);
+  if (listMode) parties.forEach(p => { p.totalVotes = p.members.find(m => m.partyVotes != null)?.partyVotes || 0; });
 
   sidebar.innerHTML = parties.map(p => {
     p.members.sort((a, b) => (b.userVotes || 0) - (a.userVotes || 0));
     const seatPct = totalSeats ? ((p.seats / totalSeats) * 100).toFixed(1) : '0.0';
     const membersHtml = p.members.map(m => {
-      const pct = p.totalVotes > 0 ? ((m.userVotes || 0) / p.totalVotes * 100).toFixed(1) : '0.0';
+      const pct = listMode ? '' : (p.totalVotes > 0 ? ((m.userVotes || 0) / p.totalVotes * 100).toFixed(1) + '%' : '0.0%');
       const avatar = m.avatarUrl
         ? `<span class="sps-avatar" style="background-image:url('${m.avatarUrl}')"></span>`
         : `<span class="sps-avatar sps-avatar-fallback">${(m.username || '?')[0].toUpperCase()}</span>`;
@@ -942,8 +947,8 @@ function _renderPartySidebar(seats) {
         <div class="sps-member" data-uid="${m.userId || ''}">
           ${avatar}
           <span class="sps-member-name">${escapeHtml(m.username || '—')}</span>
-          <span class="sps-member-votes">${_fmt(m.userVotes || 0)}</span>
-          <span class="sps-member-pct">${pct}%</span>
+          <span class="sps-member-votes">${listMode ? '' : _fmt(m.userVotes || 0)}</span>
+          <span class="sps-member-pct">${pct}</span>
         </div>`;
     }).join('');
 
