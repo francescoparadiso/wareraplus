@@ -25,7 +25,7 @@
 import { trpcCall, cacheKey, cacheGet, cacheSet } from '../shared/trpcClient.js';
 import { CACHE_TTL_SHORT, CACHE_TTL_LONG, csvColorMap } from './config.js';
 import { showLoading, hideLoading } from './loading.js';
-import { fetchPartiesForCountryViaCache, fetchPartiesDetailViaCache, fetchElectionsForCountryViaCache, fetchElectionDetailViaCache } from '../diplomacy/cacheClient.js';
+import { fetchPartiesForCountryViaCache, fetchPartiesDetailViaCache, fetchElectionsForCountryViaCache, fetchElectionDetailViaCache, normalizeCongressList, normalizeElectionsAny } from '../diplomacy/cacheClient.js';
 
 const CACHE_NAMESPACE = 'pol';
 
@@ -60,7 +60,16 @@ async function _localFetchImpl(path, params, { useCache, ttl }) {
   const key = cacheKey(CACHE_NAMESPACE, path, params);
   if (useCache) {
     const cached = cacheGet(key);
-    if (cached) return cached;
+    // WarEra+: un'elezione salvata in localStorage da una versione PRIMA del congresso a liste
+    // (dal 5 dicembre 2026) è ancora un `congressList` grezzo: senza questa traduzione la vista
+    // dice "Unknown election type: congressList" finché la cache non scade (fino a 1 ora).
+    // Idempotente: una già tradotta ha type 'congress' e passa com'è.
+    if (cached) {
+      const p = path.replace('/api/', '').replace(/^\//, '');
+      if (p === 'election') return normalizeCongressList(cached);
+      if (p === 'elections') return normalizeElectionsAny(cached);
+      return cached;
+    }
   }
 
   const cleanPath = '/' + path.replace('/api/', '').replace(/^\//, '');
