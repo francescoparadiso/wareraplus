@@ -93,6 +93,11 @@ async function chiediBilancio() {
     render();
   } catch (err) {
     console.warn('WarEra+ mu: bilancio non disponibile', err);
+    // WarEra+: un errore di rete o un 5xx (frequenti da mobile) non deve
+    // togliere la linguetta fino al prossimo ricaricamento: si riprova alla
+    // prossima apertura della vista. Un 401/403 invece è una risposta vera
+    // (sessione scaduta, nessuna unità tua): inutile richiederla.
+    if (!err?.stato || err.stato >= 500) bilancioChiesto = false;
   }
 }
 
