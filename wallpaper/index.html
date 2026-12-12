@@ -9,10 +9,18 @@
   senza ripubblicare niente. Cosa fa il sito in modalità sfondo:
   src/app/wallpaperMode.js.
 
-  ⚠️ Niente iframe: nel browser di Wallpaper Engine (CEF 146, provato il
-  2026-10-12) qualunque iframe di un altro sito va in crash appena arriva
-  la risposta, anche example.com. Per questo si naviga la pagina intera
-  (location.replace) e da lì le proprietà le riceve il sito stesso.
+  ⚠️ Niente iframe e niente navigazione. Nel browser di Wallpaper Engine
+  (CEF 146, provato il 2026-10-12) qualunque iframe di un altro sito va in
+  crash appena arriva la risposta, anche example.com. E dall'aggiornamento
+  dell'11 dicembre 2026 anche `location.replace` / `Page.navigate` verso un
+  sito esterno finiscono in net::ERR_ABORTED (provato con example.com): lo
+  sfondo restava su "Loading…" per sempre. Resta una strada: scaricare
+  l'HTML del sito e SCRIVERLO in questa pagina (document.write), con
+  <base href> sul sito perché script e risorse si risolvano là. In questa
+  pagina `location` è un file:// e senza query (replaceState non può
+  cambiarla), quindi query, frammento e indirizzo del sito passano al sito
+  in tre variabili globali, __WP_SEARCH__ / __WP_HASH__ / __WP_SITE__
+  (src/shared/wallpaper.js). Da lì le proprietà le riceve il sito stesso.
 
   Qui stanno solo tre cose:
   1. le proprietà di Wallpaper Engine (project.json) → parametri dell'URL;
@@ -67,6 +75,7 @@
     })();
     if (LOCAL_SITE) CHANNELS.live = CHANNELS.dev = LOCAL_SITE;
     const RETRY_MS = 15000;
+    const FETCH_TIMEOUT_MS = 20000;
 
     // Valori di partenza: gli stessi di project.json, servono solo se la
     // pagina si apre fuori da Wallpaper Engine (prova in un browser).
@@ -88,7 +97,7 @@
     let started = false;
     let retryTimer = null;
 
-    function siteUrl(base) {
+    function siteQuery() {
       const q = new URLSearchParams({
         wallpaper: '1',
         view: props.view,
@@ -105,23 +114,39 @@
       });
       // `focus` e non `country`: ?country= è il deep-link del sito (vuole un id).
       if (props.country) q.set('focus', props.country);
-      const key = props.apiKey ? `#k=${encodeURIComponent(props.apiKey)}` : '';
-      return `${base}/?${q}${key}`;
+      return `?${q}`;
     }
 
-    // Prima di partire: il sito risponde? `no-cors` basta a sapere se la
-    // rete c'è (una risposta opaca arriva, un errore di rete no).
+    // Scarica l'HTML del sito (con un tempo massimo: senza, una rete che non
+    // risponde lasciava lo sfondo su "Loading…" per sempre) e lo scrive qui.
+    // Se la rete non c'è ancora — Wallpaper Engine parte con Windows — si
+    // ritenta da soli.
     async function go() {
       clearTimeout(retryTimer);
       const base = CHANNELS[props.channel] || CHANNELS.live;
+      let html;
       try {
-        await fetch(`${base}/manifest.webmanifest`, { mode: 'no-cors', cache: 'no-store' });
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+        const r = await fetch(`${base}/`, { cache: 'no-store', signal: ctl.signal });
+        clearTimeout(to);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        html = await r.text();
+        if (!/<head[\s>]/i.test(html)) throw new Error('not the site');
       } catch {
         waitingText.textContent = 'Waiting for an internet connection…';
         retryTimer = setTimeout(go, RETRY_MS);
         return;
       }
-      location.replace(siteUrl(base));
+      window.__WP_SEARCH__ = siteQuery();
+      window.__WP_HASH__ = props.apiKey ? `#k=${encodeURIComponent(props.apiKey)}` : '';
+      window.__WP_SITE__ = base;
+      // <base> per primo: script e fogli di stile del sito hanno percorsi
+      // relativi alla radice, e qui la pagina è un file://.
+      html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${base}/">`);
+      document.open();
+      document.write(html);
+      document.close();
     }
 
     function start() {

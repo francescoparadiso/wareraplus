@@ -19,7 +19,7 @@
        sotto. Dieci minuti come lo state firmato del server. -->
   <script>
     try {
-      if (/(^#|&)wp_auth(_error)?=/.test(location.hash)) {
+      if (window.__WP_SEARCH__ === undefined && /(^#|&)wp_auth(_error)?=/.test(location.hash)) {
         var r = JSON.parse(sessionStorage.getItem('wp_auth_query') || 'null');
         sessionStorage.removeItem('wp_auth_query');
         if (r && typeof r.q === 'string' && r.q.charAt(0) === '?' && Date.now() - r.t < 600000 && !location.search) {
@@ -28,7 +28,7 @@
       }
     } catch (e) {}
   </script>
-  <script>if (/[?&]wallpaper=1(&|$)/.test(location.search)) document.documentElement.classList.add('wp-wallpaper');</script>
+  <script>if (/[?&]wallpaper=1(&|$)/.test(window.__WP_SEARCH__ || location.search)) document.documentElement.classList.add('wp-wallpaper');</script>
   <!-- WarEra+ sfondo: NIENTE service worker nello sfondo. Uno sfondo resta
        acceso per giorni senza ricaricarsi, e il service worker del live
        gli serve il bundle del deploy precedente finche' non si ricarica

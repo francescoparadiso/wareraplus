@@ -11,8 +11,10 @@
    ⚠️ NIENTE IFRAME, e non per scelta: nel browser di Wallpaper Engine
    (CEF 146, provato il 2026-10-12) QUALUNQUE iframe di un altro sito va
    in crash appena arriva la risposta — anche example.com. L'involucro
-   quindi naviga la pagina intera verso il sito (location.replace), e da
-   lì è il sito stesso a ricevere le proprietà da Wallpaper Engine.
+   quindi porta il sito nella propria pagina, e da lì è il sito stesso a
+   ricevere le proprietà da Wallpaper Engine. ⚠️ Dal 2026-12-11 anche la
+   navigazione (location.replace) è bloccata da Wallpaper Engine: l'involucro
+   scarica l'HTML e lo scrive con document.write, vedi shared/wallpaper.js.
 
    ⚠️ E NIENTE <select> VISIBILI: lo stesso browser va in crash su un
    <select> nativo dentro un antenato posizionato (fixed/absolute). La
@@ -55,6 +57,7 @@ import { state } from '../diplomacy/state.js';
 import { getLang, setLang, getSupportedLangs } from '../shared/i18n.js';
 import { animationsOn, setAnimationsOn } from '../shared/motion.js';
 import { setUserApiKey, userApiKeyStatus, userKeyCall } from '../shared/trpcProxy.js';
+import { PAGE_SEARCH, PAGE_HASH, IS_EMBEDDED, SITE_ORIGIN } from '../shared/wallpaper.js';
 import { pauseMapBackgroundWork, resumeMapBackgroundWork } from './mapIdle.js';
 
 const HINT_KEY = 'we_wallpaper_hint_seen';
@@ -287,7 +290,7 @@ function normalizeProps(raw) {
 
 /** Le stesse proprietà dall'URL dell'iframe (tutte tranne la chiave). */
 function propsFromUrl() {
-  const q = new URLSearchParams(window.location.search);
+  const q = new URLSearchParams(PAGE_SEARCH);
   const raw = {};
   // `focus` e non `country`: ?country= è già il deep-link del sito (un id,
   // apre il pannello — main.js), qui c'è un nome scritto a mano.
@@ -318,9 +321,12 @@ function queryFor(p) {
 
 /** La chiave dal frammento `#k=…`, poi il frammento sparisce. */
 function takeKeyFromHash() {
-  const m = /[#&]k=([^&]*)/.exec(window.location.hash);
+  const m = /[#&]k=([^&]*)/.exec(PAGE_HASH);
   if (!m) return '';
-  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* idem */ }
+  // Nell'involucro il frammento è una variabile e non sta nell'URL: la si
+  // cancella e basta (replaceState su un file:// non lo accetta).
+  if (IS_EMBEDDED) { try { window.__WP_HASH__ = ''; } catch { /* idem */ } }
+  else try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* idem */ }
   try { return decodeURIComponent(m[1]); } catch { return ''; }
 }
 
@@ -349,9 +355,12 @@ export function initWallpaperEarly() {
       // "Versione" cambiata: si va sull'altro sito, con le stesse
       // proprietà nell'URL (la chiave di nuovo nel frammento).
       const ch = changed?.channel?.value;
-      if (ch && CHANNELS[ch] && CHANNELS[ch] !== window.location.origin
-          && /^https:/.test(window.location.origin)) {
+      if (ch && CHANNELS[ch] && CHANNELS[ch] !== SITE_ORIGIN && /^https:/.test(SITE_ORIGIN)) {
         _props = normalizeProps(fromWallpaperEngine(changed));
+        // Nell'involucro basta ricaricare la pagina locale: all'avvio Wallpaper
+        // Engine rimanda tutte le proprietà, canale compreso, e l'involucro
+        // scarica il sito giusto. Sul sito normale si va all'altro indirizzo.
+        if (IS_EMBEDDED) { window.location.reload(); return; }
         const k = _props.apiKey ? `#k=${encodeURIComponent(_props.apiKey)}` : '';
         window.location.replace(`${CHANNELS[ch]}/?${queryFor(_props)}${k}`);
         return;
@@ -581,7 +590,7 @@ function buildInfoUi() {
 function renderInfo() {
   _infoBtn.title = tw('info');
   _infoBtn.setAttribute('aria-label', tw('info'));
-  const site = `${window.location.origin}/`;
+  const site = `${SITE_ORIGIN}/`;
   _infoEl.innerHTML = `
     <div class="wp-wallpaper-info-title">${tw('title')}</div>
     <p>${tw('body')}</p>

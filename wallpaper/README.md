@@ -6,6 +6,34 @@ contiene il tool**: `index.html` porta la pagina dello sfondo sul sito con
 cartella si ripubblica solo se cambiano le proprietà (`project.json`) o
 l'involucro stesso.
 
+## ⚠️ Dal 2026-12-11 Wallpaper Engine blocca ogni navigazione
+
+Dopo l'aggiornamento di Wallpaper Engine (libcef del 10 dicembre) **qualunque
+navigazione della pagina dello sfondo verso un altro indirizzo finisce in
+`net::ERR_ABORTED`**: `location.replace`, `location.href`, `Page.navigate` dal
+debugger, anche verso `example.com` o un altro file locale. Solo
+`location.reload()` della stessa pagina passa. Il vecchio involucro, che
+navigava verso il sito, restava quindi su "Loading…" per sempre.
+
+Ora `index.html` scarica l'HTML del sito, mette `<base href>` sul sito e lo
+**scrive nella propria pagina** (`document.write`): script e risorse si
+caricano dal sito, la pagina resta un `file://`. Conseguenze, già gestite:
+
+- `location` è un `file://` senza query e `replaceState` non la può cambiare:
+  query, frammento (chiave API) e indirizzo del sito passano al sito in
+  `window.__WP_SEARCH__` / `__WP_HASH__` / `__WP_SITE__`
+  (`src/shared/wallpaper.js`: `PAGE_SEARCH`, `PAGE_HASH`, `SITE_ORIGIN`);
+- il cambio di **Versione** (live/dev) dalle proprietà ricarica la pagina
+  locale: all'avvio Wallpaper Engine rimanda tutte le proprietà e l'involucro
+  scarica il sito del canale giusto;
+- il service worker non c'è (impossibile su file://), come già voluto;
+- l'HTML scaricato ha un tempo massimo di 20 s e si ritenta ogni 15 s.
+
+**Si ripubblica sul Workshop**: l'involucro è nella cartella dello sfondo,
+non sul sito. Il sito (live) deve avere prima le modifiche di
+`src/shared/wallpaper.js` e `index.html`, altrimenti non riconosce
+`__WP_SEARCH__` e si mostra come sito normale.
+
 ## Due crash del browser di Wallpaper Engine (CEF 146)
 
 Trovati il 2026-10-12 col debugger remoto, entrambi riprodotti con pagine
@@ -39,8 +67,8 @@ La cartella non entra nella build di Vite né nel deploy Vercel.
 ## File
 
 - `index.html` — l'involucro: aspetta la prima chiamata di Wallpaper
-  Engine (tutte le proprietà) e la rete, poi porta la pagina sul sito con
-  le proprietà nell'URL e la chiave API nel frammento `#k=…`.
+  Engine (tutte le proprietà) e la rete, poi scrive nella pagina l'HTML del
+  sito con le proprietà in `__WP_SEARCH__` e la chiave API in `__WP_HASH__`.
 - `project.json` — titolo, descrizione, proprietà (con le etichette in
   inglese e italiano, le altre lingue di Wallpaper Engine ricadono
   sull'inglese).

@@ -869,14 +869,17 @@ function _syncUrl(ts) {
   url.searchParams.set('tm', String(Math.round(ts)));
   // history.state e non null: la voce può essere la sentinella del tasto
   // Indietro (backNav.js), e azzerarne lo stato la renderebbe anonima.
-  history.replaceState(history.state, '', url);
+  // WarEra+: nello sfondo di Wallpaper Engine la pagina è un file:// e lì
+  // replaceState verso un altro URL lancia (shared/wallpaper.js): l'URL non
+  // è un dato che conti, si salta.
+  try { history.replaceState(history.state, '', url); } catch { /* file:// */ }
 }
 
 function _clearUrl() {
   const url = new URL(window.location.href);
   if (!url.searchParams.has('tm')) return;
   url.searchParams.delete('tm');
-  history.replaceState(history.state, '', url);
+  try { history.replaceState(history.state, '', url); } catch { /* file:// */ }
 }
 
 // _applyToken: ogni chiamata a _fetchAndRender si prende un numero
