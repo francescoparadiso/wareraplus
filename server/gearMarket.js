@@ -173,12 +173,18 @@ function initGearMarket(tools) {
       a INTEGER, b INTEGER, price REAL NOT NULL
     ) WITHOUT ROWID`);
     db.exec('CREATE INDEX IF NOT EXISTS sales_code_ts ON sales (code, ts)');
+    // WarEra+ (2026-12-15): senza un indice su `ts` da solo, MIN/MAX(ts), la lettura di un giorno
+    // di vendite e il DELETE per potare erano tre scansioni complete della tabella (169 MB) a
+    // ogni giro, sincrone: l'event loop si fermava 30-75 s ai minuti :08/:18/:28... (node-cron
+    // 'missed execution' nel log, /visits a 19 s misurati). Con l'indice sono ricerche.
+    db.exec('CREATE INDEX IF NOT EXISTS sales_ts ON sales (ts)');
     db.exec(`CREATE TABLE IF NOT EXISTS events (
       day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
       n INTEGER NOT NULL, q REAL NOT NULL,
       PRIMARY KEY (day, kind, key)
     ) WITHOUT ROWID`);
     db.exec('CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID');
+    db.exec('CREATE INDEX IF NOT EXISTS seen_ts ON seen (ts)');   // il DELETE di potatura a ogni giro
     db.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID');
     // Storico dei prezzi: vedi "LO STORICO DEI PREZZI" in testa. Mai potato.
     db.exec(`CREATE TABLE IF NOT EXISTS daily (
