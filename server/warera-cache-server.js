@@ -4447,7 +4447,11 @@ app.get('/visits', (req, res) => {
   });
 });
 
-app.get('/health', (req, res) => res.json({
+// WarEra+ (2026-12-15): /health e' una fotografia di ~20 riepiloghi, e molti rileggono e
+// riparsano da disco decine di MB di JSON (archivio battaglie, mosse cittadini, storico
+// giornaliero): misurato 6-8 s in locale sul VPS, tutti con l'event loop fermo e un
+// picco di memoria su una macchina gia' in swap. Il risultato si tiene 60 s.
+function _buildHealth() { return {
   status: 'ok',
   now: Date.now(),
   // Solo se c'e', mai il valore: serve a verificare dopo un deploy che
@@ -4513,7 +4517,12 @@ app.get('/health', (req, res) => res.json({
   battleNations: statoBattleNations(),
   // Classifiche intere (getRankingPage): righe, `complete`, ora dell'ultima.
   fullRanking: fullRankingHealth(),
-}));
+}; }
+let _healthCache = null, _healthAt = 0;
+app.get('/health', (req, res) => {
+  if (!_healthCache || Date.now() - _healthAt > 60 * 1000) { _healthCache = _buildHealth(); _healthAt = Date.now(); }
+  res.json({ ..._healthCache, now: Date.now() });
+});
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`Cache server WarEra+ in ascolto su http://127.0.0.1:${PORT}`);
