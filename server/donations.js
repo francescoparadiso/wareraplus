@@ -316,9 +316,16 @@ function readDonationsByCountry(days = 30) {
   return json;
 }
 
+// WarEra+ (2026-12-15): /health girava questo COUNT a ogni richiesta (~1 s) e bloccava
+// l'event loop; il riepilogo si ricalcola al massimo ogni 10 minuti.
+let _statusV = null, _statusAt = 0;
 function readDonationsStatus() {
   if (!db) return { attivo: false };
-  const v = db.prepare('SELECT COUNT(*) AS n, MIN(ts) AS min, MAX(ts) AS max FROM don').get();
+  if (!_statusV || Date.now() - _statusAt > 10 * 60 * 1000) {
+    _statusV = db.prepare('SELECT COUNT(*) AS n, MIN(ts) AS min, MAX(ts) AS max FROM don').get();
+    _statusAt = Date.now();
+  }
+  const v = _statusV;
   let campioni = [];
   try { campioni = JSON.parse(_meta('samples') || '[]'); } catch { /* ignorato */ }
   // I NOMI dei campi, non i valori: dicono se la classificazione ha capito.

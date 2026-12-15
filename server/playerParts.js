@@ -264,10 +264,15 @@ function readCitizensWealth(ids, giorni = 400) {
 }
 
 /** Per /health. */
+// WarEra+ (2026-12-15): il COUNT(*) costava ~1,5 s a ogni /health (event loop fermo).
+// Le righe cambiano una volta al giorno: si ricalcola al massimo ogni 10 minuti.
+let _righe = null, _righeAt = 0;
 function statoPlayerParts() {
   const giorni = Object.keys(_agg().days).sort();
-  let righe = null;
-  if (db) { try { righe = db.prepare('SELECT COUNT(*) AS n FROM parts').get().n; } catch (_) { /* */ } }
+  let righe = _righe;
+  if (db && (_righe === null || Date.now() - _righeAt > 10 * 60 * 1000)) {
+    try { righe = _righe = db.prepare('SELECT COUNT(*) AS n FROM parts').get().n; _righeAt = Date.now(); } catch (_) { /* */ }
+  }
   return {
     attivo: !!db,
     giorni: giorni.length,

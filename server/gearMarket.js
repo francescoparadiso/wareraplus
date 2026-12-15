@@ -709,9 +709,16 @@ async function readGearMarket() {
   return _model.data;
 }
 
+// WarEra+ (2026-12-15): quel COUNT/MIN/MAX su sales (nessun indice su ts da solo) costava
+// ~5 s a ogni /health, con l'event loop fermo. Si ricalcola al massimo ogni 10 minuti.
+let _statusV = null, _statusAt = 0;
 function statoGearMarket() {
   if (!db) return { attivo: false };
-  const v = db.prepare('SELECT COUNT(*) AS n, MIN(ts) AS min, MAX(ts) AS max FROM sales').get();
+  if (!_statusV || Date.now() - _statusAt > 10 * 60 * 1000) {
+    _statusV = db.prepare('SELECT COUNT(*) AS n, MIN(ts) AS min, MAX(ts) AS max FROM sales').get();
+    _statusAt = Date.now();
+  }
+  const v = _statusV;
   const ev = db.prepare('SELECT kind, SUM(n) AS n FROM events GROUP BY kind').all();
   const lp = Number(_meta('lastPoll'));
   return {
