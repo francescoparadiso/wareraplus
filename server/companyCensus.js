@@ -419,10 +419,27 @@ function _aliquote() {
 
 /** Un giro di batch a blocchi, con la pausa fra l'uno e l'altro. Ritorna
  *  i risultati nello stesso ordine degli input (null dove è fallita). */
-async function _aBlocchi(proc, inputs, dimensione) {
+async function _aBlocchi(proc, inputs, dimensione, riduci) {
   const out = [];
-  await _perBlocchi(proc, inputs, dimensione, (res) => { out.push(...res); });
+  // WarEra+ (2026-12-21): `riduci` snellisce ogni risultato appena arriva. Il
+  // giro teneva in memoria gli oggetti INTERI di ~138.000 aziende (company.getById)
+  // per usarne sei campi: con la rosa a tutte le aziende e il giro che dura
+  // più di due ore il cache-server toccava il limite di heap (~489 MB) e
+  // veniva abortito (SIGABRT "heap out of memory" quasi ogni notte da inizio
+  // dicembre), tanto più che alle 05:00 partiva anche player-parts.
+  await _perBlocchi(proc, inputs, dimensione, (res) => {
+    for (const r of res) out.push(riduci ? riduci(r) : r);
+  });
   return out;
+}
+
+/** I soli campi di un'azienda che il giro usa (vedi `_aBlocchi`). */
+function _aziendaSnella(c) {
+  if (!c?._id || !c.itemCode) return null;
+  return {
+    _id: c._id, itemCode: c.itemCode, region: c.region,
+    workerCount: c.workerCount, disabledAt: c.disabledAt, estimatedValue: c.estimatedValue,
+  };
 }
 
 /** Come _aBlocchi, ma consegna ogni blocco a `suBlocco(risultati, inizio)`
@@ -476,8 +493,8 @@ async function runCompanyCensus({ motivo = 'programmato', forza = false } = {}) 
 
     // 2. Il dettaglio: risorsa, regione, dipendenti.
     const dettagli = await _aBlocchi('company.getById',
-      idAziende.map((companyId) => ({ companyId })), CHUNK_IDS);
-    const aziende = dettagli.filter((c) => c?._id && c.itemCode);
+      idAziende.map((companyId) => ({ companyId })), CHUNK_IDS, _aziendaSnella);
+    const aziende = dettagli.filter(Boolean);
     const prima = store.coverage?.companies || 0;
     if (prima && aziende.length < prima * MIN_RISPETTO_PRIMA) {
       console.warn(`[company-census] ${aziende.length} aziende contro ${prima} del giro prima: giro scartato`);
