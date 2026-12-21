@@ -1009,6 +1009,9 @@ function readCompanyCount({ countryId = null, days = 90 } = {}) {
   return out;
 }
 
+/** Il censimento è in corso? (lo guarda il giro della ricchezza, vedi cron) */
+function censimentoInCorso() { return _inCorso; }
+
 /** Per /health. */
 function statoCompanyCensus() {
   const store = _read();
@@ -1042,4 +1045,5 @@ module.exports = {
   readEmployeeHappiness,
   readCompanyCount,
   statoCompanyCensus,
+  censimentoInCorso,
 };

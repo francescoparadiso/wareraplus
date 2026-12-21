@@ -265,7 +265,7 @@ const { initBattleNations, readBattleNations, statoBattleNations } = require('./
 // giorno di notte, partendo dai cittadini attivi del censimento. Vedi il
 // blocco in testa a server/companyCensus.js.
 const {
-  initCompanyCensus, runCompanyCensus, companyCensusDovuto, readCompanyCensus, readCompanyAbroad, readEmployeeBenchmarks, readEmployeeHappiness, readCompanyCount, statoCompanyCensus,
+  initCompanyCensus, runCompanyCensus, companyCensusDovuto, readCompanyCensus, readCompanyAbroad, readEmployeeBenchmarks, readEmployeeHappiness, readCompanyCount, statoCompanyCensus, censimentoInCorso,
 } = require('./companyCensus');
 // WarEra+ tornei: tabellone e forza delle squadre (danno settimanale dei
 // loro iscritti) gia' calcolata, per non far scaricare a ogni browser la
@@ -2809,7 +2809,19 @@ cron.schedule('8,18,28,38,48,58 * * * *', () => { pollGearMarket().catch(err => 
 // getUserById, ~12 minuti) parte fra le 05:00 e le 06:59 italiane, dopo il
 // censimento aziende che tiene occupata la chiave fino a li'. Ogni dieci
 // minuti controlla se il giorno e' gia' fatto: quasi sempre non fa niente.
-cron.schedule('*/10 5-6 * * *', sweepSeDovuto, { timezone: 'Europe/Rome' });
+// WarEra+ (2026-12-21): non insieme al censimento aziende. Dal 20 novembre il
+// censimento chiede la rosa a TUTTE le aziende e dura più di due ore
+// (03:20 → ~05:40 italiane): alle 05:00 i due giri si sovrapponevano e la
+// memoria toccava il limite di heap (SIGABRT quasi ogni notte da inizio
+// dicembre). Il cron passa ogni 10 minuti fino alle 06:59: il giro parte
+// appena il censimento ha finito e in due ore ne ha il tempo (~9 minuti).
+cron.schedule('*/10 5-6 * * *', () => { if (censimentoInCorso()) return; sweepSeDovuto(); }, { timezone: 'Europe/Rome' });
+
+// Memoria, ogni 5 minuti nel log: per sapere quale giro la gonfia (vedi sopra).
+cron.schedule('*/5 * * * *', () => {
+  const m = process.memoryUsage();
+  console.log(`[mem] heap ${Math.round(m.heapUsed / 1048576)} MB, rss ${Math.round(m.rss / 1048576)} MB${censimentoInCorso() ? ' (censimento aziende in corso)' : ''}`);
+});
 
 // WarEra+ tornei: ogni 3 minuti, al secondo :20 (lontano dai cron al
 // minuto pieno). Tabellone e squadre dell'ultimo torneo di ogni tipo; la
