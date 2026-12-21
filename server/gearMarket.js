@@ -197,6 +197,17 @@ function initGearMarket(tools) {
     db = null;
     console.error('[gear-market] database non aperto:', err.message);
   }
+
+  // WarEra+ (2026-12-21): il modello si costruisce prima che qualcuno lo chieda e si
+  // tiene fresco da solo. Dopo un riavvio la PRIMA richiesta lo aspettava 46 s (database
+  // da 256 MB freddo, in swap), cioè un timeout garantito per il primo utente.
+  if (db) {
+    const t = setTimeout(() => {
+      readGearMarket().catch(() => {});
+      setInterval(() => readGearMarket().catch(() => {}), MODEL_TTL_MS + 5000).unref();
+    }, 20000);
+    t.unref();
+  }
 }
 
 function _meta(k) {
