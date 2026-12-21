@@ -678,11 +678,20 @@ async function readGearPriceHistory(code, step = 'day') {
 
 let _model = null;
 
-function _buildModel() {
+// WarEra+ (2026-12-21): il modello si costruisce A PEZZI e in coda. Prima era
+// un ciclo sincrono su tutti i pezzi, lanciato dalla prima richiesta dopo la
+// scadenza: sul database da 256 MB teneva fermo l'event loop 10-20 s (misurato:
+// /gear-market a 19,8 s), e in quei secondi ogni altra richiesta del server
+// andava in timeout (`signal is aborted` nel browser). Ora cede il controllo a
+// ogni pezzo e chi chiede nel frattempo riceve l'ultimo modello.
+let _building = null;
+const _cede = () => new Promise(r => setImmediate(r));
+async function _buildModel() {
   const dal = Date.now() - MODEL_DAYS * 86400_000;
   const curves = {};
   const sel = db.prepare('SELECT price, a, b FROM sales WHERE code = ? AND ts >= ?');
   for (const [code, g] of Object.entries(_gear)) {
+    await _cede();
     const righe = sel.all(code, dal).map(r => ({ price: r.price, a: r.a, b: r.b }));
     const info = { r: g.rarity, k: g.kind, keys: g.keys, lo: g.lo, hi: g.hi, n: righe.length };
     if (righe.length >= 3) {
@@ -711,7 +720,10 @@ function _buildModel() {
 async function readGearMarket() {
   if (!db) return { available: false, reason: 'database spento' };
   if (!_gear && !await _loadConfig()) return { available: false, reason: 'configurazione di gioco non letta' };
-  if (!_model || Date.now() - _model.builtAt > MODEL_TTL_MS) _buildModel();
+  if (!_model) { _building = _building || _buildModel().finally(() => { _building = null; }); await _building; }
+  else if (Date.now() - _model.builtAt > MODEL_TTL_MS && !_building) {
+    _building = _buildModel().catch(err => console.error('[gear-market] modello:', err.message)).finally(() => { _building = null; });
+  }
   return _model.data;
 }
 
