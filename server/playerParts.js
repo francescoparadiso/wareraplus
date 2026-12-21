@@ -133,7 +133,13 @@ async function sweepPlayerParts({ motivo = 'programmato', forza = false } = {}) 
       } catch (_) {
         res = blocco.map(() => null);
       }
+      // WarEra+ (2026-12-21): se una riga fa lanciare l'INSERT la transazione restava
+      // APERTA e ogni tentativo dopo moriva con «cannot start a transaction within a
+      // transaction» (9 volte nei log), cioè la ricchezza di quel giorno non si scriveva
+      // più fino al riavvio. Ora si annulla e si va avanti.
+      try { db.exec('ROLLBACK'); } catch (_) { /* nessuna transazione aperta: va bene */ }
       db.exec('BEGIN');
+      try {
       blocco.forEach((it, k) => {
         const w = res[k]?.stats?.wealth;
         if (!w || !Number.isFinite(Number(w.total))) { falliti++; return; }
@@ -147,6 +153,11 @@ async function sweepPlayerParts({ motivo = 'programmato', forza = false } = {}) 
         if (it.mu) { const r = perUnita[it.mu] || (perUnita[it.mu] = [0, 0, 0]); r[0] += m; r[1] += tot; r[2]++; }
       });
       db.exec('COMMIT');
+      } catch (e) {
+        try { db.exec('ROLLBACK'); } catch (_) { /* già chiusa */ }
+        console.error('[player-parts] blocco annullato:', e.message);
+        falliti += blocco.length;
+      }
       await sleep(PAUSA_MS);
     }
 
