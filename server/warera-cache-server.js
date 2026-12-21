@@ -649,9 +649,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // (misurato il 2026-11-08: 4,1 KB di URL, 300 KB di risposta).
 async function trpcBatch(calls, { useWorker = false, maxBatch = MAX_BATCH, _attempt = 1 } = {}) {
   if (!calls || !calls.length) return [];
-  if (calls.length > maxBatch) {
+  // WarEra+ (2026-12-21): oltre al numero di chiamate si guarda la LUNGHEZZA
+  // dell'URL. Le chiamate con input lunghi (battleRanking.getRanking: ~190
+  // caratteri ciascuna una volta codificata, battleOrder.getByBattle…) a 100
+  // per batch superano gli ~8 KB e WarEra risponde 431 a TUTTO il batch: nel
+  // log del VPS erano 8.318 `Batch HTTP 431` in 31 ore, cioè classifiche e
+  // ordini delle battaglie mai arrivati, senza nessun errore visibile.
+  const URL_BUDGET = 6500;
+  let tooLong = calls.length > maxBatch;
+  if (!tooLong) {
+    let len = 0;
+    for (const [proc, params] of calls) len += proc.length + 1 + encodeURIComponent(JSON.stringify(params || {})).length + 8;
+    tooLong = len > URL_BUDGET && calls.length > 1;
+  }
+  if (tooLong) {
     const chunks = [];
-    for (let i = 0; i < calls.length; i += maxBatch) chunks.push(calls.slice(i, i + maxBatch));
+    let cur = [], len = 0;
+    for (const call of calls) {
+      const l = call[0].length + 1 + encodeURIComponent(JSON.stringify(call[1] || {})).length + 8;
+      if (cur.length && (cur.length >= maxBatch || len + l > URL_BUDGET)) { chunks.push(cur); cur = []; len = 0; }
+      cur.push(call); len += l;
+    }
+    if (cur.length) chunks.push(cur);
     const results = [];
     for (const chunk of chunks) results.push(...(await trpcBatch(chunk, { useWorker, maxBatch })));
     return results;
