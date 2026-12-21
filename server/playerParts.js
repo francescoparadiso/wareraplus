@@ -75,6 +75,12 @@ function initPlayerParts(tools) {
   if (!DatabaseSync) { console.warn('[player-parts] node:sqlite non disponibile: modulo spento'); return; }
   try {
     db = new DatabaseSync(path.join(tools.cacheDir, 'player-parts.sqlite'));
+    // WarEra+ (2026-12-21): WAL come donations e gearMarket. Il backup della
+    // domenica (04:00 UTC = 05:00 italiane, `VACUUM INTO`) cade dentro la
+    // finestra del giro, e col journal classico chi legge blocca chi scrive:
+    // «database is locked» il 13 e il 20 dicembre, con i giorni persi.
+    db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA busy_timeout = 5000');
     db.exec(`CREATE TABLE IF NOT EXISTS parts (
       uid TEXT NOT NULL, day TEXT NOT NULL,
       c INTEGER, e INTEGER, w INTEGER, i INTEGER, m INTEGER, o INTEGER,
