@@ -595,7 +595,12 @@ function migrate() {
   // un'altra unita') il watcher rimette la richiesta in coda come nuova riga e
   // qui scrive l'id di quella rubata. Serve a non riaccodare due volte la stessa
   // e a dire "rimessa in coda dopo un furto" sulla carta.
-  for (const [nome, tipo] of [['apert_min_damage', 'INTEGER'], ['apert_budget', 'REAL'], ['burst_damage', 'INTEGER'], ['requeue_of', 'INTEGER']]) {
+  // 2026-12-22 — `cancelled_by` / `cancel_reason`: chi ha ritirato la richiesta
+  // e perché. Prima un ritiro era solo `status = 'cancelled'`: andava bene finché
+  // ritirava chi l'aveva chiesta, ma il governo che annulla una richiesta altrui
+  // deve poter dire "annullata da X: motivo", alla carta e al comandante.
+  for (const [nome, tipo] of [['apert_min_damage', 'INTEGER'], ['apert_budget', 'REAL'], ['burst_damage', 'INTEGER'], ['requeue_of', 'INTEGER'],
+    ['cancelled_by', 'INTEGER'], ['cancel_reason', 'TEXT']]) {
     if (!colReq.includes(nome)) {
       db.exec(`ALTER TABLE request ADD COLUMN ${nome} ${tipo}`);
       console.log(`[plusApi] migrazione: aggiunta request.${nome}`);

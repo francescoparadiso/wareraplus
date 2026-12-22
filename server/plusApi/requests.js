@@ -43,11 +43,11 @@ const {
 } = require('./db');
 const { calcolaEffettivi } = require('./roles');
 const { puoChiedere } = require('./policy');
-const { segnalaApertura } = require('./watcher');
+const { segnalaApertura, smettiDiGuardare } = require('./watcher');
 const { notificaComandanti } = require('./dm');
 const {
   avvisa, avvisaCarta, urlWebhookValido,
-  testoNuovaRichiesta, testoApprovata, testoRifiutata, testoAperta,
+  testoNuovaRichiesta, testoApprovata, testoRifiutata, testoAperta, testoAnnullata,
 } = require('./notify');
 
 /** Forma esposta al client: nomi in camelCase e nessun id interno che non
@@ -76,6 +76,10 @@ function pubblica(r) {
     richiedente: r.richiedente || null,
     approvatore: r.approvatore || null,
     apritore: r.apritore || null,
+    // Chi l'ha ritirata/annullata e perche' (dal 2026-12-22; prima: null).
+    annullatore: r.annullatore || null,
+    annullataDaRichiedente: r.cancelled_by != null && r.cancelled_by === r.requested_by,
+    motivoAnnullo: r.cancel_reason || null,
   };
 }
 
@@ -85,7 +89,10 @@ function conNomi(r) {
     const a = getAccountById(id);
     return a ? (a.war_username || a.discord_username) : null;
   };
-  return { ...r, richiedente: nome(r.requested_by), approvatore: nome(r.approved_by), apritore: nome(r.opened_by) };
+  return {
+    ...r, richiedente: nome(r.requested_by), approvatore: nome(r.approved_by), apritore: nome(r.opened_by),
+    annullatore: nome(r.cancelled_by),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -232,20 +239,39 @@ async function azioneAperta(identita, id) {
   return { codice: 200, corpo: { richiesta: pubblica(conNomi(agg)) } };
 }
 
-// ── Ritirare ───────────────────────────────────────────────────────────
-async function azioneRitira(identita, id) {
+// ── Ritirare / annullare ───────────────────────────────────────────────
+// La stessa porta per due gesti: il comandante che ritira la PROPRIA richiesta
+// e il governo che ANNULLA una richiesta in coda o già approvata (2026-12-22).
+// Il secondo porta un motivo facoltativo, e lo deve sapere chi aspettava: va
+// nel canale dell'unità e in privato ai comandanti, come un'approvazione.
+// Un'asta già segnata aperta si annulla lo stesso (il governo l'ha chiusa in
+// gioco, o ha cambiato idea): qui si smette di guardarla, altrimenti il watcher
+// la rimetterebbe in coda al primo "rubata".
+async function azioneRitira(identita, id, motivo) {
   const r = getRichiesta(Number(id));
   if (!r) return { codice: 404, corpo: { error: 'richiesta_inesistente' } };
-  if (['cancelled', 'closed'].includes(r.status)) return { codice: 409, corpo: { error: 'gia_chiusa' } };
+  // Rifiutata o con un esito del gioco = già finita: non c'è niente da annullare.
+  if (['cancelled', 'closed', 'rejected'].includes(r.status) || r.esito) return { codice: 409, corpo: { error: 'gia_chiusa' } };
 
   const cap = await capacitaDi(identita);
   const suo = r.requested_by === identita.id;
-  const puo = suo || cap.chiedePer.includes(r.mu_id) || cap.approvaPer.includes(r.country_id) || cap.admin;
-  if (!puo) return { codice: 403, corpo: { error: 'non_autorizzato' } };
+  const dellUnita = cap.chiedePer.includes(r.mu_id);
+  const governo = cap.approvaPer.includes(r.country_id) || cap.admin;
+  if (!(suo || dellUnita || governo)) return { codice: 403, corpo: { error: 'non_autorizzato' } };
 
-  const agg = aggiornaRichiesta(r.id, { status: 'cancelled' });
-  audit(identita.id, 'request.cancel', `request:${r.id}`, null);
+  // E' un annullo "del governo" quando chi agisce non sta dalla parte dell'unita':
+  // il ministro che ritira la richiesta della propria unita' la sta solo ritirando.
+  const daGoverno = !suo && !dellUnita;
+  const perche = String(motivo || '').trim().slice(0, 300) || null;
+  const agg = aggiornaRichiesta(r.id, { status: 'cancelled', cancelled_by: identita.id, cancel_reason: perche });
+  smettiDiGuardare(r.id);
+  audit(identita.id, daGoverno ? 'request.cancel.government' : 'request.cancel', `request:${r.id}`, perche ? { motivo: perche } : null);
   avvisaCarta(r.country_id, agg, 'ritirata');
+  if (daGoverno) {
+    const chi = nomeDi(identita);
+    avvisa('mu', r.mu_id, testoAnnullata(agg, chi), { tipo: 'annullata', requestId: r.id });
+    notificaComandanti(agg, 'annullata', chi, identita.id);
+  }
   return { codice: 200, corpo: { richiesta: pubblica(conNomi(agg)) } };
 }
 
@@ -396,7 +422,7 @@ function buildRequestsRouter({ requireAuth, risolviIdentita, bloccaScrittureSott
   router.post('/:id/approve', async (req, res) => rispondi(res, await azioneDecidi(req.identita, req.params.id, 'approved')));
   router.post('/:id/reject', async (req, res) => rispondi(res, await azioneDecidi(req.identita, req.params.id, 'rejected')));
   router.post('/:id/opened', async (req, res) => rispondi(res, await azioneAperta(req.identita, req.params.id)));
-  router.post('/:id/cancel', async (req, res) => rispondi(res, await azioneRitira(req.identita, req.params.id)));
+  router.post('/:id/cancel', async (req, res) => rispondi(res, await azioneRitira(req.identita, req.params.id, req.body?.motivo)));
 
   // ── Svuotare il tavolo ─────────────────────────────────────────────────
   // Cancella SOLO le righe gia' concluse: quelle ancora aperte sono lavoro

@@ -178,6 +178,15 @@ function testoRifiutata(r, chi) {
     + `Battle: ${r.battle_label || r.battle_id}\nBy ${chi}.`;
 }
 
+/** Il governo ha annullato una richiesta (in coda o già approvata). */
+function testoAnnullata(r, chi) {
+  return `**Cancelled by the government** — ${r.mu_nome || r.mu_id}\n`
+    + `Battle: ${r.battle_label || r.battle_id}\n`
+    + `Min damage ${num(r.min_damage)}${burst(r)} · budget ${num(r.budget)}\n`
+    + `By ${chi}.${r.cancel_reason ? `\n> ${r.cancel_reason.slice(0, 200)}` : ''}`
+    + `${r.opened_at ? '\nThe auction had already been opened: do not bid on it.' : ''}`;
+}
+
 /** L'avviso che conta: parte quando il ministro spunta "aperta", cioè
  *  potenzialmente PRIMA che l'asta esista. Nessun polling potrà mai
  *  battere questo, perché non si può rilevare una cosa che non c'è
@@ -242,6 +251,6 @@ function testoConfiniAlleanza(eventi, nomePaese, nomeAlleanza) {
 
 module.exports = {
   avvisa, avvisaCarta, urlWebhookValido, segnaBotVivo, botVivo, statoBot,
-  testoNuovaRichiesta, testoRiaccodata, testoApprovata, testoRifiutata, testoAperta,
+  testoNuovaRichiesta, testoRiaccodata, testoApprovata, testoRifiutata, testoAperta, testoAnnullata,
   testoConfini, testoConfiniAlleanza,
 };

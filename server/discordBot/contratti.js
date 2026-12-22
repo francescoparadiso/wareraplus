@@ -18,7 +18,8 @@
 
    Per tutti        Request a contract · Edit mine · Withdraw mine · Refresh ·
                     Show all
-   Per il governo   Pending (decidere da qui) · Open/Close desk · Who's tagged
+   Per il governo   Pending (decidere da qui) · Cancel a request · Open/Close desk ·
+                    Who's tagged
 
    Oltre allo sportello, ogni richiesta nuova arriva come CARTA col suo
    Approva / Rifiuta e i tag: lo sportello è il quadro d'insieme, la carta è
@@ -197,7 +198,17 @@ function statoCarta(r) {
     return { chiave: r.esito, testo: `${ESITI[r.esito]}${r.esito === 'altra_unita' ? ' — the contract was stolen' : ''}` };
   }
   if (r.status === 'rejected') return { chiave: 'rifiutata', testo: `Rejected by ${r.approvatore || '?'}` };
-  if (r.status === 'cancelled') return { chiave: 'ritirata', testo: 'Withdrawn' };
+  if (r.status === 'cancelled') {
+    // Ritirata da chi l'ha chiesta (o dalla sua unita') o annullata dal governo:
+    // il server dice chi (dal 2026-12-22; le righe di prima non lo sanno).
+    if (!r.annullatore || r.annullataDaRichiedente) {
+      return { chiave: 'ritirata', testo: r.annullatore ? `Withdrawn by ${r.annullatore}` : 'Withdrawn' };
+    }
+    return {
+      chiave: 'ritirata',
+      testo: `Cancelled by ${r.annullatore}${r.motivoAnnullo ? ` — "${String(r.motivoAnnullo).slice(0, 200)}"` : ''}`,
+    };
+  }
   if (r.status === 'approved' && r.openedAt) {
     return { chiave: 'aperta', testo: `Auction opened by ${r.apritore || '?'} — checking the result` };
   }
@@ -251,12 +262,18 @@ function bottoniCarta(r) {
       new ButtonBuilder().setCustomId(`wp:reject:${r.id}`).setLabel('Reject').setStyle(ButtonStyle.Danger),
     )];
   }
+  // "Cancel" (dal 2026-12-22) apre un modulo col motivo facoltativo: la carta sta nel
+  // canale del governo, ed e' il governo ad annullare. Chi preme senza poterlo fare
+  // riceve il rifiuto del server. Vale anche a asta gia' aperta: il bot smette di
+  // seguirla e il comandante viene avvisato di non fare offerte.
+  const annulla = new ButtonBuilder().setCustomId(`wp:gcx:${r.id}`).setLabel('Cancel').setEmoji('🗑️').setStyle(ButtonStyle.Danger);
   if (r.status === 'approved' && !r.openedAt) {
     return [new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`wp:opened:${r.id}`).setLabel('I opened the auction').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(`wp:cancel:${r.id}`).setLabel('Withdraw').setStyle(ButtonStyle.Secondary),
+      annulla,
     )];
   }
+  if (r.status === 'approved') return [new ActionRowBuilder().addComponents(annulla)];
   return [];
 }
 
@@ -1238,6 +1255,55 @@ function attach(client, opz = {}) {
       : i.update({ content: '', ...cartaPayload(r, r.nomePaese) });
   }
 
+  // ── Cancel a request (il governo annulla) ─────────────────────────────
+  // Dal 2026-12-22. Una richiesta IN CODA o GIA' APPROVATA (anche con l'asta
+  // segnata aperta) si annulla dal pannello Government o dal bottone "Cancel"
+  // della carta. Sempre passando da un modulo: il motivo e' facoltativo, ma il
+  // modulo e' anche la conferma — un annullo per sbaglio non si disfa.
+  // Il server decide chi puo' (governo della nazione che paga, admin) e avvisa
+  // l'unita' nel suo canale e i comandanti in privato.
+  async function onAnnullaElenco(i, p) {
+    await i.deferReply({ flags: EPHEMERAL });
+    const d = await datiDiPannello(p);
+    if (!d) return i.editReply(ERRORI.gioco_non_raggiungibile);
+    // Prima quelle approvate (sono le piu' urgenti da fermare), poi la coda dalla piu' vecchia.
+    const peso = (r) => (r.status === 'approved' ? 0 : 1);
+    const lista = d.richieste.filter(vivaR)
+      .sort((a, b) => peso(a) - peso(b) || (a.createdAt || 0) - (b.createdAt || 0)).slice(0, 25);
+    if (!lista.length) return i.editReply('There is no request in the queue or approved to cancel.');
+    const fase = (r) => (r.status === 'pending' ? '⏳ in queue' : r.openedAt ? '🔨 auction opened' : '✅ approved');
+    return i.editReply({
+      content: 'Which request do you want to **cancel**? You can add a reason on the next step; the unit is told.',
+      components: [new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder().setCustomId('wp:gcxpick').setPlaceholder('Pick one…').addOptions(lista.map((r) => ({
+          label: `${r.muNome || '?'} — ${r.battleLabel || r.battleId}`.slice(0, 100),
+          description: descrizioneVoce(r, [fase(r), dannoConBurst(r), `budget ${num(r.budget)}`]),
+          value: String(r.id),
+        }))))],
+    });
+  }
+
+  const moduloAnnullo = (id) => new ModalBuilder().setCustomId(`wp:gcxm:${id}`).setTitle('Cancel this request').addComponents(
+    campo('motivo', 'Reason, shown to the unit (optional)', { lungo: true, max: 300, segnaposto: 'e.g. budget is over, front moved, wrong side' }),
+  );
+
+  // Dal menu del pannello o dal bottone "Cancel" della carta: si apre il modulo.
+  const onAnnullaScelta = (i) => i.showModal(moduloAnnullo(Number(i.values[0])));
+  const onAnnullaBottone = (i) => i.showModal(moduloAnnullo(Number(i.customId.split(':')[2])));
+
+  async function onInvioAnnullo(i) {                      // modulo `wp:gcxm:<id>`
+    const id = Number(i.customId.split(':')[2]);
+    const motivo = i.fields.getTextInputValue('motivo').trim();
+    await i.deferReply({ flags: EPHEMERAL });
+    const r = await api('POST', '/azione', { discordId: i.user.id, azione: 'cancel', requestId: id, motivo });
+    if (!r.ok) return i.editReply(messaggioErrore(r));
+    // Carta e sportello si riscrivono da soli (evento carta_ritirata dal server).
+    const q = r.json.richiesta || {};
+    return i.editReply(`Request **cancelled**: ${q.muNome || '?'} on ${q.battleLabel || q.battleId || '?'}.`
+      + `${q.openedAt ? '\nThe auction was already opened in game: **close it there too** if it is still running.' : ''}`
+      + `${q.annullataDaRichiedente ? '' : '\nThe unit has been told in its channel and by DM (if linked).'}`);
+  }
+
   // ── Open / Close desk ─────────────────────────────────────────────────
   //
   // CHIUDERE e' un clic. APRIRE passa dal modulo dei tetti (danno massimo e taglia
@@ -1302,7 +1368,7 @@ Only **new** requests and edits are checked; what is already in the queue stays.
   // e' effimero e non e' lo sportello.
   const COMANDI_GOVERNO = {
     pend: onInAttesa, desk: onSportello, deskopen: onApriSportello,
-    tags: onChiTaggo, burst: onChiediBurst, limits: onLimiti,
+    tags: onChiTaggo, burst: onChiediBurst, limits: onLimiti, cancel: onAnnullaElenco,
   };
 
   async function onGoverno(i, p) {
@@ -1316,18 +1382,22 @@ Only **new** requests and edits are checked; what is already in the queue stays.
     const d = await datiDiPannello(p);
     const inAttesa = d ? d.richieste.filter((x) => vivaR(x) && x.status === 'pending').length : 0;
     const b = (azione, label, emoji, stile) => new ButtonBuilder().setCustomId(`wp:gv:${azione}:${p.key}`).setLabel(label).setEmoji(emoji).setStyle(stile);
-    const bottoni = [];
-    if (approva) bottoni.push(b('pend', `Pending (${inAttesa})`, '🗳️', inAttesa ? ButtonStyle.Success : ButtonStyle.Secondary));
-    if (gestisce) bottoni.push(d?.aperto === false
+    // Due righe: Discord ne ammette 5 bottoni l'una, e con "Cancel a request" sono 6.
+    // Sopra le richieste (decidere, annullare, burst), sotto lo sportello.
+    const richieste = [];
+    const sportello = [];
+    if (approva) richieste.push(b('pend', `Pending (${inAttesa})`, '🗳️', inAttesa ? ButtonStyle.Success : ButtonStyle.Secondary));
+    if (approva) richieste.push(b('cancel', 'Cancel a request', '🗑️', ButtonStyle.Secondary));
+    if (approva || gestisce) richieste.push(b('burst', 'Ask burst', '⚡', ButtonStyle.Secondary));
+    if (gestisce) sportello.push(d?.aperto === false
       ? b('deskopen', 'Open desk', '🔓', ButtonStyle.Success)
       : b('desk', 'Close desk', '🔒', ButtonStyle.Danger));
-    bottoni.push(b('tags', "Who's tagged", '📣', ButtonStyle.Secondary));
-    if (approva || gestisce) bottoni.push(b('burst', 'Ask burst', '⚡', ButtonStyle.Secondary));
-    if (gestisce) bottoni.push(b('limits', 'Limits', '📏', ButtonStyle.Secondary));
-    const cosa = [approva ? 'decide requests' : null, gestisce ? 'open/close the desk and set limits' : null].filter(Boolean).join(', ');
+    if (gestisce) sportello.push(b('limits', 'Limits', '📏', ButtonStyle.Secondary));
+    sportello.push(b('tags', "Who's tagged", '📣', ButtonStyle.Secondary));
+    const cosa = [approva ? 'decide and cancel requests' : null, gestisce ? 'open/close the desk and set limits' : null].filter(Boolean).join(', ');
     return i.editReply({
       content: `🏛️ **Government controls** — only what you can do: ${cosa}.`,
-      components: [new ActionRowBuilder().addComponents(bottoni)],
+      components: [richieste, sportello].filter((x) => x.length).map((x) => new ActionRowBuilder().addComponents(x)),
     });
   }
 
@@ -1729,6 +1799,7 @@ Only **new** requests and edits are checked; what is already in the queue stays.
         else if (id.startsWith('wp:rq:')) await onInvioRichiesta(i);
         else if (id.startsWith('wp:ed:')) await onInvioModifica(i);
         else if (id.startsWith('wp:limm:')) await onInvioLimiti(i);
+        else if (id.startsWith('wp:gcxm:')) await onInvioAnnullo(i);
         return;
       }
       if (i.isStringSelectMenu()) {
@@ -1737,6 +1808,7 @@ Only **new** requests and edits are checked; what is already in the queue stays.
         else if (id === 'wp:pick') await onScelta(i);
         else if (id === 'wp:mine:edit') await onSceltaMia(i, 'edit');
         else if (id === 'wp:mine:wd') await onSceltaMia(i, 'wd');
+        else if (id === 'wp:gcxpick') await onAnnullaScelta(i);
         else if (id.startsWith('wp:decide:') || id.startsWith('wp:decideq:')) {
           const [, tipo, scope, scopeId] = id.split(':');
           await onSceltaDaDecidere(i, { scope, scopeId }, tipo === 'decideq');
@@ -1744,7 +1816,8 @@ Only **new** requests and edits are checked; what is already in the queue stays.
         return;
       }
       if (i.isButton()) {
-        if (/^wp:(approve|reject|opened|cancel):\d+$/.test(id)) { await onBottoneCarta(i); return; }
+        if (/^wp:(approve|reject|opened|cancel):\d+$/.test(id)) { await onBottoneCarta(i); return; }   // cancel: carte vecchie
+        if (/^wp:gcx:\d+$/.test(id)) { await onAnnullaBottone(i); return; }
         if (id === 'wp:reg:check') { await onRegistraControlla(i); return; }
         if (id === 'wp:reg:start') { await onRegistra(i); return; }         // dal promemoria: apre il modulo
         if (id === 'wp:myq') { await rispondiCoda(i, 'unit', false); return; } // dal promemoria: la coda della mia unita'

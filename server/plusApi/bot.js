@@ -401,7 +401,7 @@ function buildBotRouter() {
 
   // ── Un bottone: approva / rifiuta / aperta / ritira ────────────────────
   router.post('/azione', async (req, res) => {
-    const { discordId, azione, requestId } = req.body || {};
+    const { discordId, azione, requestId, motivo } = req.body || {};
     const fn = AZIONI[azione];
     if (!fn) return res.status(400).json({ error: 'azione_sconosciuta' });
     const id = await identitaDaDiscord(discordId);
@@ -409,7 +409,8 @@ function buildBotRouter() {
 
     const esito = azione === 'approve' ? await fn(id.account, requestId, 'approved')
       : azione === 'reject' ? await fn(id.account, requestId, 'rejected')
-        : await fn(id.account, requestId);
+        : azione === 'cancel' ? await fn(id.account, requestId, motivo)   // motivo: l'annullo del governo
+          : await fn(id.account, requestId);
     audit(id.account.id, 'bot.azione', `request:${Number(requestId) || 0}`, { azione, codice: esito.codice });
     res.status(esito.codice).json(esito.corpo);
   });

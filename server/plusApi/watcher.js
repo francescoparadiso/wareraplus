@@ -377,6 +377,13 @@ function segnalaApertura(requestId) {
   programma(requestId, 'raffica', Date.now());
 }
 
+/** Una richiesta annullata non si guarda più: senza questo il verdetto la
+ *  chiuderebbe come `closed` e, se l'asta va a un'altra unità, la RIMETTEREBBE
+ *  in coda e taggherebbe il governo (riaccodaRubata / allarme). */
+function smettiDiGuardare(requestId) {
+  togli(requestId);
+}
+
 function statoWatcher() {
   return {
     inCoda: coda.length,
@@ -399,4 +406,4 @@ function initWatcher({ dataDir }) {
   return { segnalaApertura, statoWatcher };
 }
 
-module.exports = { initWatcher, segnalaApertura, statoWatcher, SWEEP_MS, riaccodaRubata, verdetto };
+module.exports = { initWatcher, segnalaApertura, smettiDiGuardare, statoWatcher, SWEEP_MS, riaccodaRubata, verdetto };

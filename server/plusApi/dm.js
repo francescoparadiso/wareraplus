@@ -53,6 +53,11 @@ function testoDM(tipo, r, chi, paese) {
     return `✅ **Your contract was approved**\n${dove}\n${cifre}\n`
       + `Approved by ${chi}. Wait for the auction to open, then bid.`;
   }
+  if (tipo === 'annullata') {
+    return `🗑️ **Your contract request was cancelled by the government**\n${dove}\n${cifre}\n`
+      + `Cancelled by ${chi}.${r.cancel_reason ? `\n> ${r.cancel_reason.slice(0, 300)}` : ''}`
+      + `${r.opened_at ? '\nThe auction had already been opened: **do not bid on it**.' : ''}`;
+  }
   if (tipo === 'rubata') {
     // `r` e' la richiesta NUOVA, quella rimessa in coda dal watcher.
     // `chi` e' l'unita' che l'ha presa ("Gutian Legion (Iraq)"), o "another unit" se non si sa.

@@ -17,7 +17,7 @@ link) e i bottoni. Tutto il resto si fa da lì.
 | **Edit mine** | chi ha chiesto | corregge una richiesta **ancora in attesa** (dopo l'approvazione i numeri non cambiano: si ritira e si rifà) |
 | **Withdraw mine** | chi ha chiesto | ritira una propria richiesta |
 | **Refresh** · 📋 **Show all (N more)** | tutti | riscrive lo sportello · elenca tutto quello che non entra |
-| 🏛️ **Government** (· n waiting) | tutti lo vedono, **lo usa il governo** | apre un pannello **privato** con SOLO i comandi che chi preme può usare: 🗳️ *Pending* e ⚡ *Ask burst* (chi approva), 🔒 *Open / Close desk* e 📏 *Limits* (chi gestisce la nazione), 📣 *Who's tagged* (tutti). Chiudere lo sportello vieta nuove richieste, da Discord e **dal sito**; **aprire** passa dal modulo dei tetti (vedi sotto). A chi non è del governo il bot risponde con una frase |
+| 🏛️ **Government** (· n waiting) | tutti lo vedono, **lo usa il governo** | apre un pannello **privato** con SOLO i comandi che chi preme può usare: 🗳️ *Pending*, 🗑️ *Cancel a request* e ⚡ *Ask burst* (chi approva), 🔒 *Open / Close desk* e 📏 *Limits* (chi gestisce la nazione), 📣 *Who's tagged* (tutti). Chiudere lo sportello vieta nuove richieste, da Discord e **dal sito**; **aprire** passa dal modulo dei tetti (vedi sotto). A chi non è del governo il bot risponde con una frase |
 
 ⚠️ Un messaggio di Discord è **identico per tutti**: non si possono mostrare certi bottoni solo a certe persone. Per questo sullo sportello ce n'è uno solo, e i comandi veri stanno nel pannello privato (`GET /bot/permessi`, `wp:gv:<azione>:<board>`). Le **carte** delle richieste (Approve / Reject) stanno nel canale del governo e restano visibili a chi ci scrive: chi non può approvare riceve un rifiuto se preme.
 
@@ -71,6 +71,25 @@ per nome, senza tag.
 Se il bot non chiede nulla per 90 secondi, gli avvisi tornano ai **webhook** (se
 ce n'è uno). Quando un ambito ha un canale del bot, il webhook di quell'ambito
 tace, altrimenti ogni avviso comparirebbe due volte.
+
+## Annullare una richiesta: 🗑️ *Cancel a request* (governo)
+
+Dal 2026-12-22 il governo può annullare una richiesta **in coda** o **già approvata**,
+anche con l'asta già segnata aperta. Due strade, stesso modulo:
+
+- nel pannello privato 🏛️ *Government*, **Cancel a request** → menu delle richieste
+  vive della board (prima le approvate, poi la coda dalla più vecchia);
+- sulla **carta** di una richiesta approvata, il bottone 🗑️ **Cancel** (al posto del
+  vecchio *Withdraw*; le carte già scritte col vecchio bottone continuano a funzionare).
+
+Il modulo chiede un **motivo facoltativo** e fa da conferma. Il server
+(`azioneRitira` in `plusApi/requests.js`) lascia annullare chi approva per la nazione
+che paga, o l'admin; scrive chi e perché (`request.cancelled_by` / `cancel_reason`,
+migrazione automatica), **smette di seguire l'asta** (altrimenti il watcher la
+rimetterebbe in coda al primo "rubata") e, se chi annulla non è dell'unità, avvisa
+l'unità nel suo canale e i comandanti **in privato** ("do not bid" se l'asta era aperta).
+La carta diventa "Cancelled by X — motivo". ⚠️ L'asta **in gioco** non si chiude da qui:
+il bot lo ricorda a chi annulla.
 
 ## Tetti alle richieste: 📏 *Limits* (governo)
 
