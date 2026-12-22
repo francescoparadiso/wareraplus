@@ -676,6 +676,9 @@ wareraPlus/
     │   │                          un'alleanza (Statistiche alleanze) somma le serie delle nazioni
     │   │                          membre. ⚠️ Una nazione senza riga a inizio finestra si riempie
     │   │                          all'indietro col primo valore noto, e la nota lo dichiara.
+    │   │                          Dal 2026-12-22 solo la LETTURA dello storico (scalini,
+    │   │                          somma di più nazioni, finestra): il disegno, uno per
+    │   │                          nazione e alleanza, è in playstyleOverview.js.
     │   ├── nationHead.js        ← NUOVO (2026-12-22) — la parte alta della scheda: la
     │   │                          nazione come riga ingrandita della classifica dei danni
     │   │                          settimanali (3 sopra e 3 sotto, 2+2 su telefono) e il
@@ -1346,6 +1349,10 @@ wareraPlus/
     │   │                          posto). Il parlamento di Political si anima da sé
     │   │                          (parliament.js: _prevSeats, i seggi scivolano fra due
     │   │                          elezioni). Tutto sotto motion.js.
+    │   │                          Dal 2026-12-22 anche righe, barre e profilo degli
+    │   │                          Approfondimenti (MOVES): una vista nuova aggiunge lì i
+    │   │                          suoi selettori. Si anima ciò che compare, mai un
+    │   │                          ridisegno; a metà animazione riprende da dov'era.
     │   ├── motion.js           ← NUOVO — interruttore unico "Animazioni" (Impostazioni,
     │   │                          `we_animations`): ferma comete, trattini, monete,
     │   │                          impulsi, battiti, ping, navi e particelle; restano
@@ -1375,6 +1382,8 @@ wareraPlus/
     │   │                          alleanze): vsRow (tiro alla fune), vsGroup, vsFighter,
     │   │                          vsHero, countUpScore. Nato dal versus dei giocatori;
     │   │                          stile in styles/versus.css, importato da qui.
+    │   │                          ⚠️ chi ridisegna per un dato arrivato dopo passa da
+    │   │                          vsAfterIntro: un ridisegno a metà intro la spegne.
     │   ├── wallpaper.js        ← NUOVO — solo il flag IS_WALLPAPER (?wallpaper=1),
     │   │                          letto da main.js, analytics.js, countryPanel.js
     │   └── trpcClient.js       ← client tRPC unificato: trpcBatchManual (stile Diplomacy)

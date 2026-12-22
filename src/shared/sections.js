@@ -36,6 +36,7 @@
    chiudere una scheda sarebbe un modo di perdersi.
    ══════════════════════════════════════════════════════════════ */
 
+import { playRise } from './reveal.js';
 import { getLang } from './i18n.js';
 
 // Titoli che aprono una sezione FLOW (titolo + fratelli seguenti).
@@ -318,6 +319,7 @@ function bindContainer(parent, quiet) {
     if (!u) return;
     const closed = !h.classList.contains('wp-sec-closed');
     quiet(() => setClosed(u, closed));
+    if (!closed) playRise(u.body);
     const s = slot(containerKey(parent));
     s.closed = s.closed.filter(k => k !== u.key);
     if (closed) s.closed.push(u.key);

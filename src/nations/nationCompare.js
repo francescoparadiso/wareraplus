@@ -30,7 +30,7 @@
 import { natT } from './i18n.js';
 import { METRICS, metricValue } from './metrics.js';
 import { escapeHtml, flagImg, fmtCompact } from '../mu/ui.js';
-import { vsRow, vsGroup, vsTally, vsFighter, vsHero, countUpScore } from '../shared/versus.js';
+import { vsRow, vsGroup, vsTally, vsFighter, vsHero, countUpScore, vsAfterIntro } from '../shared/versus.js';
 import { animationsOn } from '../shared/motion.js';
 
 let _lastSides = null;   // l'ultimo schieramento completo disegnato: l'intro parte solo su uno nuovo
@@ -48,6 +48,7 @@ let _lastSides = null;   // l'ultimo schieramento completo disegnato: l'intro pa
    ══════════════════════════════════════════════════════════════ */
 let _ps = null;          // /mu-playstyle-by-country, o {} se il server manca
 let _psInCorso = false;
+let _ridisegna = null;   // l'ultimo disegno, coi suoi schieramenti di adesso
 
 function caricaBuild(onReady) {
   if (_ps || _psInCorso) return;
@@ -212,6 +213,12 @@ export function renderNationCompare(host, ctx) {
     return vsRow(label, agg(a, m), agg(b, m), { fmt: m.fmt, lower, neutral: m.cmp === 0 });
   };
 
+  // Le build si chiedono al PRIMO lato scelto: col secondo di solito ci sono
+  // già, e il versus nasce completo. Se arrivano a intro in corso si aspetta
+  // che finisca; se nel frattempo la vista è stata ridisegnata non serve più.
+  if (!_ps && (a.length || b.length)) caricaBuild(() => vsAfterIntro(() => _ridisegna?.()));
+  _ridisegna = () => { if (host.isConnected && host.querySelector('.wp-vs-scope')) renderNationCompare(host, ctx); };
+
   let section = '';
   let intro = false;
   if (bothSides) {
@@ -222,7 +229,6 @@ export function renderNationCompare(host, ctx) {
 
     // Build dei giocatori: le QUOTE sono neutre, i CONTEGGI no (più giocatori
     // da guerra = più forza militare).
-    if (!_ps) caricaBuild(() => { if (host.isConnected) renderNationCompare(host, ctx); });
     const pa = sommaBuild(a), pb = sommaBuild(b);
     if (pa && pb) {
       const pct = v => v.toFixed(1) + '%';

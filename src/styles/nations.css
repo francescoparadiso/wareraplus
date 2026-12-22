@@ -280,6 +280,7 @@ body.light-theme .wp-nat-crow > :first-child {
 .wp-nat-statcard-value { font-variant-numeric: tabular-nums; }
 
 /* ── Scheda nazione: «Stile di gioco» ─────────────────────────── */
+.wp-nat-mix-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; font-size: var(--ins-fs-small, 13px); color: var(--wp-ov-text-dim); }
 .wp-nat-mix-bar { display: flex; gap: 3px; height: 18px; }
 .wp-nat-mix-bar span { flex-basis: 0; min-width: 3px; }
 .wp-nat-mix-bar span:first-child { border-radius: 4px 0 0 4px; }
@@ -631,10 +632,6 @@ body.light-theme .wp-nat-pill-diff strong { color: #24292f; }
    Carta, selettore, legenda e tooltip sono quelli delle curve del danno;
    qui solo i riquadri (una tinta per gruppo, via --c) e il cursore. */
 .wp-nat-trend:empty { display: none; margin: 0; }
-.wp-nat-trend-stats { display: flex; flex-wrap: wrap; gap: 16px 56px; margin: 14px 0 18px; }
-.wp-nat-trend-tile strong { color: var(--c); }
-body.light-theme .wp-nat-trend-tile strong { color: var(--c); }
-.wp-nat-trend-hit { fill: transparent; cursor: crosshair; }
 .wp-nat-trend-cursor { stroke: rgba(255, 255, 255, .35); stroke-width: 1; pointer-events: none; }
 .wp-nat-trend-cursor[hidden] { display: none; }
 body.light-theme .wp-nat-trend-cursor { stroke: rgba(0, 0, 0, .3); }
@@ -700,7 +697,7 @@ body.light-theme .wp-nat-trend-cursor { stroke: rgba(0, 0, 0, .3); }
 @media (max-width: 560px) {
   .wp-nat-page { padding: 20px 16px 88px; }
   .wp-nat-tabs { gap: 0 20px; }
-  .wp-nat-pill-stats, .wp-nat-trend-stats, .wp-nat-lab-tiles { gap: 14px 28px; }
+  .wp-nat-pill-stats, .wp-nat-lab-tiles { gap: 14px 28px; }
   .wp-nat-table { --wp-nat-cols: minmax(118px, 1.2fr) repeat(15, minmax(68px, .75fr)); }
   .wp-nat-ctable { --wp-nat-ccols: minmax(118px, 1.3fr) 48px 40px 56px 86px repeat(5, minmax(70px, .8fr)); }
   .wp-nat-th, .wp-nat-cth { min-height: 32px; }

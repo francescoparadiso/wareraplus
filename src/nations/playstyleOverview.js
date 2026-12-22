@@ -1,7 +1,10 @@
 /* ══════════════════════════════════════════════════════════════
-   WarEra+ — Statistiche nazioni: «Giocatori nel tempo» della scheda
+   WarEra+ — Statistiche nazioni: «Giocatori nel tempo» (nazione e alleanza)
    ------------------------------------------------------------------
-   PROPOSTA (branch prova-plugin, 2026-12-22). Prima erano due sezioni con
+   Un disegno solo per la scheda di una nazione e per quella di un'alleanza
+   (richiesta dell'utente, 2026-12-22): il soggetto è { _id } per una nazione,
+   { _id, ids, title: false, caption } per un gruppo, di cui si sommano le
+   serie. Prima erano due sezioni con
    gli stessi quattro gruppi: la ciambella (adesso) e un grafico a linee
    sovrapposte (nel tempo), ognuna con la sua legenda, più i riquadri che
    ripetevano i numeri. Qui è una cosa sola: una barra con la divisione di
@@ -21,15 +24,15 @@
    giri del server non sono nello stesso istante. Senza storico restano barra
    e numeri; senza elenco i numeri sono l'ultimo punto dello storico.
 
-   Lettura dello storico (scalini, copertura, finestra) in playstyleTrend.js,
-   che resta il grafico della pagina alleanza.
+   Lettura dello storico (scalini, somma, copertura, finestra) in
+   playstyleTrend.js.
    ══════════════════════════════════════════════════════════════ */
 
 import { natT } from './i18n.js';
-import { fetchPlaystyleHistory } from '../mu/api.js';
+import { fetchPlaystyleHistory, fetchPlaystyleHistoryAll } from '../mu/api.js';
 import { trackEvent } from '../shared/analytics.js';
 import { escapeHtml } from '../mu/ui.js';
-import { RANGES, fmtDate, rangeLabel, setTrendHours, since, toRows, trendHours, windowPoints } from './playstyleTrend.js';
+import { RANGES, fmtDate, mergeSeries, rangeLabel, setTrendHours, since, toRows, trendHours, windowPoints } from './playstyleTrend.js';
 
 const GROUPS = ['war', 'eco', 'mixed', 'undecided'];
 const H = 92, PAD_T = 8, PAD_B = 18, PAD_L = 34, PAD_R = 6;
@@ -41,8 +44,9 @@ const num = v => v.toLocaleString(lang());
 function instOf(host, nation) {
   if (host._wpMix?.nation._id !== nation._id || !host._wpMix.host.isConnected) {
     host._wpMix?.ro?.disconnect();
-    host._wpMix = { host, nation, counts: null, rows: null, ro: null, w: 0 };
+    host._wpMix = { host, nation, counts: null, rows: null, filled: false, ro: null, w: 0 };
   }
+  if (nation.caption) host._wpMix.caption = nation.caption;
   return host._wpMix;
 }
 
@@ -57,9 +61,12 @@ export function setPlaystyleCounts(host, nation, counts) {
 export async function loadPlaystyleHistory(host, nation) {
   const inst = instOf(host, nation);
   if (!inst.counts) host.innerHTML = `<div class="wp-nat-curve-loading">${escapeHtml(natT('trendLoading'))}</div>`;
-  const rows = toRows(await fetchPlaystyleHistory(nation._id, since()));
+  const { rows, filled } = nation.ids
+    ? mergeSeries(await fetchPlaystyleHistoryAll(nation.ids, since()))
+    : { rows: toRows(await fetchPlaystyleHistory(nation._id, since())), filled: false };
   if (host._wpMix !== inst) return;   // nazione cambiata nel frattempo
   inst.rows = rows;
+  inst.filled = filled;
   paint(inst);
 }
 
@@ -72,13 +79,13 @@ function paint(inst) {
   const total = GROUPS.reduce((s, g) => s + now[g], 0) || 1;
   const pct = g => Math.round((now[g] / total) * 100);
 
-  host.innerHTML = `
-    <h3 class="wp-nat-section-title" data-sec="mix">
-      ${escapeHtml(natT('trendTitle'))}
-      ${pts ? `<div class="wp-nat-tools"><div class="wp-nat-curve-range" role="group">
+  const range = pts ? `<div class="wp-nat-tools"><div class="wp-nat-curve-range" role="group">
         ${RANGES.map(h => `<button type="button" data-h="${h}" class="${h === trendHours() ? 'active' : ''}" aria-pressed="${h === trendHours()}">${escapeHtml(rangeLabel(h))}</button>`).join('')}
-      </div></div>` : ''}
-    </h3>
+      </div></div>` : '';
+  host.innerHTML = `
+    ${inst.nation.title === false
+      ? `<div class="wp-nat-mix-head"><span>${escapeHtml(inst.caption || '')}</span>${range}</div>`   // il titolo lo mette la sezione
+      : `<h3 class="wp-nat-section-title" data-sec="mix">${escapeHtml(natT('trendTitle'))}${range}</h3>`}
     <div class="wp-nat-mix-bar" role="img" aria-label="${escapeHtml(GROUPS.map(g => `${natT(g)} ${pct(g)}%`).join(', '))}">
       ${GROUPS.filter(g => now[g] > 0).map(g => `<span style="flex-grow:${now[g]};background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span>`).join('')}
     </div>
@@ -92,6 +99,7 @@ function paint(inst) {
       <div class="wp-nat-lv-tip" hidden></div>
     </div>
     ${pts?.[0].partial ? `<p class="wp-nat-curve-note">${escapeHtml(natT('trendCoverage').replace('{date}', fmtDate(pts[0].at)))}</p>` : ''}
+    ${pts && inst.filled ? `<p class="wp-nat-curve-note">${escapeHtml(natT('trendGroupFill'))}</p>` : ''}
     ${pts ? `<p class="wp-nat-curve-note">${escapeHtml(natT('trendNote'))}</p>` : ''}`;
 
   if (!pts) return;

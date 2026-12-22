@@ -11,7 +11,7 @@ import { withAlpha } from './utils.js';
 import { bT } from './blocStatsI18n.js';
 // WarEra+ — il Faction 1 vs 2 nello stile del versus, comune a tutti i
 // confronti (vedi cmpStats più sotto).
-import { vsRow, vsGroup, vsTally, vsFighter, vsHero, countUpScore } from '../shared/versus.js';
+import { vsRow, vsGroup, vsTally, vsFighter, vsHero, countUpScore, vsAfterIntro } from '../shared/versus.js';
 import { animationsOn } from '../shared/motion.js';
 import { ensureDailyDamage, sumCountryDamageToday, dailyDamageLabel } from '../shared/dailyDamage.js';
 // WarEra+ 2026-11-08 — risorse strategiche: dal 7 novembre danno abilità a
@@ -733,7 +733,6 @@ function renderBlocDetail() {
     <div class="ins-topline"><button type="button" class="ins-link" id="bs-detail-back"><span aria-hidden="true">←</span> ${bT('Back to alliances')}</button></div>
     ${detailHeadHtml(bloc)}
     ${(() => { try { return secHtml('bonuses', bT('Alliance bonuses'), bonusSectionHtml(bloc), closed); } catch (err) { console.warn('WarEra+ bonus d\u2019alleanza:', err); return ''; } })()}
-    ${secHtml('mobilization', bT('Mobilization'), '', closed, 'bloc-popup-ps')}
     ${secHtml('trend', bT('Players over time'), '', closed, 'bloc-detail-trend')}
     ${secHtml('wealth', bT('Wealth over time'), '', closed, 'bloc-detail-wealth')}
     ${secHtml('curves', bT('Hourly damage & pilled players'), '', closed, 'bloc-popup-curves')}
@@ -774,19 +773,17 @@ function renderBlocDetail() {
   drawCurves();
   wireSections(page, { curves: drawCurves });
 
-  // WarEra+ — giocatori guerra / economia nel tempo (2026-10-29): lo storico
-  // delle nazioni membre sommato, come nella scheda nazione. Dato pubblico
-  // (/mu-playstyle-history), quindi NON dietro al cancello dei governi come i
-  // grafici del danno. Si monta una volta sola: se la sezione è chiusa il
-  // grafico si ridisegna da sé quando prende larghezza (ResizeObserver).
-  const trendHost = page.querySelector('#bloc-detail-trend');
-  if (trendHost && bloc.members.length) {
-    import('../nations/playstyleTrend.js')
-      .then(m => m.renderGroupPlaystyleTrend(trendHost, { ids: bloc.members.map(x => x.id) }))
-      .catch(err => {
-        console.warn('WarEra+ blocStats: andamento guerra/eco non disegnato:', err.message);
-        trendHost.innerHTML = '';
-      });
+  // WarEra+ — «Giocatori nel tempo», lo STESSO della scheda nazione
+  // (nations/playstyleOverview.js): la barra di adesso e una curva per gruppo,
+  // con lo storico delle nazioni membre sommato. Assorbe la vecchia sezione
+  // Mobilitazione, che era la stessa barra. Dato pubblico
+  // (/mu-playstyle-history), quindi niente cancello dei governi.
+  const mixHost = page.querySelector('#bloc-detail-trend');
+  const mix = { _id: `bloc|${bloc.id}`, ids: bloc.members.map(x => x.id), title: false };
+  if (mixHost && mix.ids.length) {
+    import('../nations/playstyleOverview.js')
+      .then(m => m.loadPlaystyleHistory(mixHost, mix))
+      .catch(err => console.warn('WarEra+ blocStats: andamento guerra/eco non disegnato:', err.message));
   }
 
   // WarEra+ — la ricchezza nel tempo (2026-11-22): i tesori delle nazioni
@@ -804,19 +801,15 @@ function renderBlocDetail() {
       });
   }
 
-  // La barra della mobilitazione: subito se i dati ci sono, altrimenti
+  // I conteggi di adesso: subito se i dati ci sono, altrimenti
   // quando arrivano (e allora anche la colonna War % si riempie).
   whenPlaystyle(async () => {
     if (!page.isConnected) return;
     conQuote();
     const ps = blocPlaystyle(bloc);
-    const host = page.querySelector('#bloc-popup-ps');
-    if (host && ps) {
-      const { playstyleBarHtml } = await import('../mu/playstyle.js');
-      const labels = { war: bT('war'), eco: bT('economy'), mixed: bT('hybrid'), undecided: bT('no points spent') };
-      // Il titolo "Mobilitazione" è l'intestazione della sezione: qui solo il campione.
-      host.innerHTML = '<div class="bs-popup-ps-sub">' + bT('builds of {n} players', { n: fmt(ps.known, 0, true) }) + '</div>'
-        + playstyleBarHtml(ps, labels);
+    if (mixHost && ps) {
+      const { setPlaystyleCounts } = await import('../nations/playstyleOverview.js');
+      setPlaystyleCounts(mixHost, { ...mix, caption: bT('builds of {n} players', { n: fmt(ps.known, 0, true) }) }, ps);
     }
     const rows = page.querySelector('#bloc-popup-rows');
     if (rows) rows.innerHTML = nationsTable(sortKey, sortDir);
@@ -1430,8 +1423,10 @@ function ensurePlaystyleData() {
       psByCountry = data || {};
       const host = document.getElementById('bs-alliance-table');
       if (host) host.outerHTML = allianceTableHtml();
-      const cmp = document.getElementById('bs-fcmp-stats');
-      if (cmp && currentTab === 'faction1vs2') cmp.outerHTML = cmpStats(aggFaction(faction1Blocs), aggFaction(faction2Blocs));
+      vsAfterIntro(() => {   // a intro in corso la taglierebbe
+        const cmp = document.getElementById('bs-fcmp-stats');
+        if (cmp && currentTab === 'faction1vs2') cmp.outerHTML = cmpStats(aggFaction(faction1Blocs), aggFaction(faction2Blocs));
+      });
       _psWaiters.forEach(fn => { try { fn(); } catch { /* una vista chiusa nel frattempo */ } });
       _psWaiters.clear();
     })

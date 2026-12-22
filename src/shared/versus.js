@@ -31,6 +31,17 @@ import { escapeHtml } from '../mu/ui.js';
 /** Quanto dura l'intro, ultima animazione di versus.css compresa. */
 export const VS_INTRO_MS = 2900;
 
+/* Un ridisegno durante l'intro la spegne a metà: succedeva alla prima
+   apertura, quando le build dei giocatori arrivavano dal server mezzo
+   secondo dopo. Chi ridisegna per un dato arrivato passa di qui. */
+let _introUntil = 0;
+export function vsIntroStarted() { _introUntil = Date.now() + VS_INTRO_MS; }
+/** Esegue `fn` adesso, o appena finita l'intro in scena. */
+export function vsAfterIntro(fn) {
+  const wait = _introUntil - Date.now();
+  if (wait > 0) setTimeout(fn, wait); else fn();
+}
+
 /** Una voce del duello. `win` = 1 (A), 2 (B), 0 (pari o non confrontabile).
  *  `counted` è falso per le voci neutre, che non entrano nel punteggio. */
 export function vsRow(label, va, vb, { fmt = (v) => String(v), subA = '', subB = '', lower = false, neutral = false } = {}) {
@@ -120,6 +131,7 @@ export function vsHero({ a, b, winsA, winsB, verdict = '', intro = false, center
 /** Il punteggio dell'intro conta da 0 al valore vero, dopo lo schianto
  *  del VS (stesso ritardo di wp-vs-pop in versus.css). */
 export function countUpScore(root) {
+  vsIntroStarted();
   const els = [...root.querySelectorAll('.wp-vs-hero [data-to]')];
   if (!els.length) return;
   const t0 = performance.now() + 950, dur = 700;

@@ -97,13 +97,13 @@ body.light-theme :is(.wp-political-overlay, #bloc-stats-page, .bs-popup, .bs-mer
 .wp-ins.wp-ins { --wp-ov-text-dim: #9ba6b2; }
 body.light-theme .wp-ins.wp-ins { --wp-ov-text-dim: #556070; }
 
-/* Le particelle restano ai lati della pagina e non passano più dietro ai
-   numeri: senza i riquadri a coprirle disturberebbero la lettura. Sotto
-   i ~1380 px di finestra non c'è margine, quindi non si vedono. */
+/* Le particelle: piene ai lati, più tenui dietro ai numeri, che senza
+   riquadri le hanno proprio sotto. Mai spente: sullo schermo stretto, dove
+   margine non ce n'è, sparirebbero del tutto. */
 .wp-ins > .wp-overlay-bg {
   --m: max(1px, calc(50% - 690px));
-  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent var(--m), transparent calc(100% - var(--m)), #000 100%);
-  mask-image: linear-gradient(90deg, #000 0, transparent var(--m), transparent calc(100% - var(--m)), #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, .5) var(--m), rgba(0, 0, 0, .5) calc(100% - var(--m)), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, rgba(0, 0, 0, .5) var(--m), rgba(0, 0, 0, .5) calc(100% - var(--m)), #000 100%);
 }
 
 /* Chiudi / sposta (shared/sections.js) DOPO il titolo e in sordina: prima
@@ -132,6 +132,22 @@ body.light-theme .wp-ins.wp-ins { --wp-ov-text-dim: #556070; }
 .wp-ins.wp-ins :is(.wp-ecn-secsub, .wp-btl-headsub, .wp-trn-sub, .wp-mu-subtitle, .wp-ply-sub, .wp-ac-lead, .wp-guide-intro, .wp-tools-intro) {
   margin: 6px 0 0; font-size: var(--ins-fs-body); line-height: 1.45; color: var(--wp-ov-text-dim); max-width: 78ch;
 }
+
+/* ── Movimento: i comandi rispondono, la linguetta scelta tira il suo filo ──
+   Gli ingressi (righe, barre, numeri, grafici) stanno in shared/reveal.js. */
+:where(.wp-ins) :where(button, a, select, input, summary, .bs-card, .wp-tools-card, .wp-crf-card, .wp-trn-card) { transition: background-color .16s, color .16s, border-color .16s, opacity .16s; }
+:where(.wp-ins) :where(tbody tr, .wp-nat-row, .wp-mu-row) { transition: background-color .16s; }
+body:not(.wp-no-motion) .wp-ins button:active { scale: .985; }
+.wp-ins.wp-ins.wp-ins.wp-ins .wp-in-tab {
+  border-bottom-color: transparent;
+  background: linear-gradient(var(--wp-ov-accent), var(--wp-ov-accent)) 50% 100% / 100% 2px no-repeat border-box;
+  animation: wp-in-tab .28s cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes wp-in-tab { from { background-size: 0 2px; } }
+/* Un pannello che si apre senza essere riscritto (scheda nazione, Economia). */
+.wp-ins [role="tabpanel"] { animation: wp-in-panel .26s ease-out; }
+@keyframes wp-in-panel { from { opacity: 0; translate: 0 8px; } }
+body.wp-no-motion .wp-ins [role="tabpanel"] { animation: none; }
 
 /* ── Linguette: della sezione, e della scheda aperta (.ins-dtabs) ── */
 .wp-ins.wp-ins :is(.wp-ecn-tabs, .wp-btl-tabs, .wp-trn-tabs, .wp-mu-tabs, .bs-tabs, .wp-ply-tabs, .wp-btl-dtabs) {

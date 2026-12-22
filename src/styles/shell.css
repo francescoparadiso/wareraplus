@@ -4087,16 +4087,31 @@ body.wp-no-motion .battle-marker.wp-bm-flash-defender { animation: none; }
    per linee, barre, aree e candele allo stesso modo, senza sapere cosa c'è
    dentro); le ciambelle ruotano entrando. Il badge del cambiamento sta
    sopra la scheda (assoluto): non deve spostare niente mentre compare. */
-.wp-draw-in { animation: wp-draw-wipe 750ms cubic-bezier(.2, .7, .2, 1) both; }
+.wp-draw-in { animation: wp-draw-wipe 750ms cubic-bezier(.2, .7, .2, 1) var(--wp-in-d, 0ms) both; }
 @keyframes wp-draw-wipe {
   from { clip-path: inset(0 100% 0 0); }
   to   { clip-path: inset(0 0 0 0); }
 }
-.wp-draw-spin { animation: wp-draw-spin 650ms cubic-bezier(.2, .7, .2, 1) both; transform-origin: 50% 50%; }
+.wp-draw-spin { animation: wp-draw-spin 650ms cubic-bezier(.2, .7, .2, 1) var(--wp-in-d, 0ms) both; transform-origin: 50% 50%; }
 @keyframes wp-draw-spin {
   from { opacity: 0; transform: rotate(-120deg) scale(.82); }
   to   { opacity: 1; transform: none; }
 }
+/* Gli ingressi degli Approfondimenti (MOVES in reveal.js). Usano `translate`
+   e `scale` da soli, non `transform`: chi ne ha già uno suo lo conserva. */
+.wp-in-rise { animation: wp-in-rise 340ms cubic-bezier(.2, .7, .2, 1) var(--wp-in-d, 0ms) both; }
+@keyframes wp-in-rise { from { opacity: 0; translate: 0 10px; } }
+.wp-in-grow { transform-origin: 0 50%; animation: wp-in-grow 620ms cubic-bezier(.2, .8, .2, 1) var(--wp-in-d, 0ms) both; }
+[dir="rtl"] .wp-in-grow { transform-origin: 100% 50%; }
+@keyframes wp-in-grow { from { scale: 0 1; } }
+.wp-in-up { transform-origin: 50% 100%; animation: wp-in-up 520ms cubic-bezier(.2, .8, .2, 1) var(--wp-in-d, 0ms) both; }
+@keyframes wp-in-up { from { scale: 1 0; } }
+.wp-in-pop { animation: wp-in-pop 380ms cubic-bezier(.3, 1.6, .5, 1) var(--wp-in-d, 0ms) both; }
+@keyframes wp-in-pop { from { scale: 0; } }
+/* Nel profilo la barra parte dalla linea di metà classifica. */
+.ins-prof-bar.wp-in-grow { transform-origin: 100% 50%; }
+.ins-prof-bar.wp-in-grow[style^="left:50"] { transform-origin: 0 50%; }
+body.wp-no-motion :is(.wp-in-rise, .wp-in-grow, .wp-in-up, .wp-in-pop, .wp-in-tab) { animation: none; }
 .wp-num-counting { font-variant-numeric: tabular-nums; }
 .wp-num-delta {
   position: absolute; top: 2px; right: 4px;

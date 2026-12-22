@@ -31,6 +31,17 @@
    AGGIORNAMENTO sul posto (prezzi ogni 5 minuti, battaglia in corso ogni
    minuto, cambio di periodo): niente sipario, o lampeggerebbe a ogni giro.
 
+   ── Il resto degli Approfondimenti (2026-12-22) ─────────────
+   Dentro `.wp-ins` entrano anche righe, barre, il profilo della testata e
+   il filo della linguetta scelta (MOVES qui sotto). Regola unica:
+     · si anima ciò che COMPARE — vista aperta, linguetta o soggetto
+       cambiati (viewKey), un blocco arrivato dal server;
+     · non si anima un ridisegno della stessa vista (un ordinamento, un
+       filtro, un dato aggiornato);
+     · un ridisegno A METÀ animazione la fa riprendere da dov'era, con un
+       ritardo negativo. Quasi ogni scheda si ridisegna due o tre volte nel
+       primo secondo, mentre arrivano i dati: senza, si vedrebbe uno scatto.
+
    Tutto spento con l'interruttore "Animazioni" (shared/motion.js): i
    numeri compaiono subito, il badge del cambiamento resta (è
    un'informazione, non un effetto), il CSS toglie il sipario
@@ -47,10 +58,20 @@ const NUM_SELECTOR = [
   '.wp-pv-nz-cella > strong',  // area riservata: danno, colpo di tutti
   '#wp-political-root .stat-value', // Political: seggi, voti, affluenza
 ].join(', ');
+// Gli altri numeri degli Approfondimenti: contano entrando, ma senza il badge
+// "+12K". Lì il valore cambia anche perché si è scelto un altro periodo, e una
+// differenza fra periodi non è una variazione.
+const QUIET_NUM_SELECTOR = [
+  '.ins-me-val', '.ins-prof-val', '.wp-nat-mix-num > strong',
+  '.wp-ply-stat > strong', '.wp-btl-card > strong', '.wp-btl-face-dmg', '.wp-ecn-kpi > strong',
+  '.wp-ac-stat-num', '.bs-sv', '.wp-trn-statv',
+].map(x => `.wp-ins ${x}`).join(', ');
+const ALL_NUM = `${NUM_SELECTOR}, ${QUIET_NUM_SELECTOR}`;
 
 const CHART_SELECTOR = [
   '.wp-btl-chart', '.bs-cv-svg', '.wp-ecn-chart', '.wp-mkt-chart',
   '.wp-nat-curve-svg', '.wp-nat-lab-chart', '.wp-nat-lv-svg',
+  '.wp-ecn-mchart', '.wp-ply-wchart', '.wp-vs-chart', '.wp-btl-tl-main', '.wp-nat-spark', '.wp-mw-scintilla', '.wp-crf-spark',
   '.wp-mig-tl-svg', '.wp-pol-ch', '.wp-pol-strip', '.wp-pv-nz-grafico',
 ].join(', ');
 const DONUT_SELECTOR = '.wp-nat-donut, .bs-donut';
@@ -59,11 +80,44 @@ const DONUT_SELECTOR = '.wp-nat-donut, .bs-donut';
 // così la Germania e l'Italia non si scambiano i valori di partenza.
 const CONTEXTS = [
   ['#wp-country-panel', '.wp-panel-name'],
-  ['#wp-nations-overlay', 'h2, h1'],
-  ['#wp-mu-overlay', '.wp-mu-detail-name, h2, h1'],
+  ['#wp-nations-overlay', '.ins-me-name, h2, h1'],
+  ['#wp-mu-overlay', '.ins-me-name, .wp-mu-detail-name, h2, h1'],
+  ['#bloc-stats-page', '.ins-me-name, h1'],
+  ['#wp-players-overlay', '.ins-me-name, h1'],
+  ['#wp-battles-overlay', 'h2.ins-sr, h1'],
+  ['#wp-economy-overlay', 'h1'], ['#wp-tournament-overlay', 'h1'], ['#wp-accordi-overlay', 'h1'],
   ['#wp-private-root', 'h2, h1'],
   ['#wp-political-root', '#wp-political-title, h1'],
 ];
+
+/* Cosa entra, e come. `cls` è la classe CSS (shell.css), `ms` la durata,
+   `step` il ritardo fra un fratello e il successivo, `max` quanti fratelli si
+   muovono: oltre lo schermo nessuno li vede, e cinquecento righe animate
+   costerebbero e basta. */
+const each = (list) => list.map(x => `.wp-ins ${x}`).join(', ');
+const MOVES = [
+  { cls: 'wp-in-rise', ms: 340, step: 22, max: 16, sel: each([
+    '.ins-near', '.ins-me', '.ins-prof-row', 'tbody > tr',
+    '.wp-nat-row', '.wp-nat-crow', '.wp-nat-ccard', '.wp-nat-lab-row', '.wp-nat-bar-row', '.wp-nat-mut-row', '.wp-nat-ecot-row', '.wp-nat-cmpt-row',
+    '.wp-mu-row', '.wp-mu-rank-row', '.wp-mu-mt-row', '.wp-ecn-row', '.wp-ecn-mrow', '.wp-crf-card',
+    '.wp-trn-card', '.wp-trn-rrow', '.wp-trn-opp', '.wp-ac-card', '.wp-ac-riga', '.wp-tools-card', '.wp-guide-card',
+    '.wp-ply-skill', '.wp-ply-gearslot', '.wp-ply-polcard', '.bs-card', '.bs-wi', '.bs-hbar-row', '.wp-btl-brow',
+  ]) },
+  { cls: 'wp-in-grow', ms: 620, step: 22, max: 40, sel: each([
+    '.wp-btl-fill', '.wp-btl-brow-bar > i', '.wp-btl-flowbar > i', '.bs-hbar-fill', '.bs-nshare > i',
+    '.wp-nat-bar-fill', '.wp-nat-lab-bar > span', '.wp-nat-ecot-bar > i', '.wp-nat-topd-track > i',
+    '.wp-trn-oppbar > span', '.wp-trn-predbar > i', '.wp-trn-predbar > b', '.wp-ply-skbar > i', '.wp-res-bar > i',
+    '.ins-prof-bar',
+  ]) },
+  { cls: 'wp-in-up', ms: 520, step: 14, max: 60, sel: each(['.wp-nat-sa-bar', '.wp-mw-barra-riemp']) },
+  { cls: 'wp-in-pop', ms: 380, step: 22, max: 40, wait: 260, sel: each(['.ins-prof-dot']) },
+  // Le barre divise in parti si scoprono intere: far crescere ogni pezzo per
+  // conto suo mostrerebbe per mezzo secondo proporzioni sbagliate.
+  { cls: 'wp-draw-in', ms: 750, step: 18, max: 40, sel: each([
+    '.wp-ps-bar', '.wp-mu-comp-bar', '.bs-tbl-build', '.wp-nat-mut-split', '.wp-nat-mix-bar', '.wp-btl-face-bar',
+  ]) },
+];
+const MOVE_SELECTOR = MOVES.map(m => m.sel).join(', ');
 
 const DURATION = 750;
 // Grafici già visti in un giro precedente dell'osservatore. Solo la loro
@@ -71,6 +125,10 @@ const DURATION = 750;
 // ridisegnato alla misura giusta nello STESSO giro (candele dei Prezzi) è
 // ancora un'apertura, e va animato.
 const knownCharts = new WeakSet();
+const signature = new WeakMap(); // elemento già visto → la sua firma
+const startedAt = new Map();     // firma → quando è partita l'ultima volta
+const lastView = new WeakMap();  // sezione → cosa si stava guardando
+const counting = new Map();      // chiave di un numero → { from, start }, mentre sale
 const memory = new Map();   // chiave → ultimo valore numerico
 const written = new WeakMap(); // elemento → testo che abbiamo scritto noi
 
@@ -178,14 +236,18 @@ function animateNumber(el) {
   const key = keyOf(el);
   const prev = memory.get(key);
   memory.set(key, f.value);
-  if (prev === f.value) return;
+  // Stesso valore, ma il ridisegno è arrivato mentre stava ancora salendo:
+  // riprende da dov'era invece di saltare in fondo.
+  const run = prev === f.value ? counting.get(key) : null;
+  if (prev === f.value && !(run && performance.now() - run.start < DURATION)) return;
 
-  if (prev !== undefined) showDelta(el, f.value - prev, f);
+  if (prev !== undefined && !run && el.matches(NUM_SELECTOR)) showDelta(el, f.value - prev, f);
   if (!animationsOn()) return;
 
-  const from = prev ?? 0;
+  const from = run ? run.from : prev ?? 0;
   const to = f.value;
-  const start = performance.now();
+  const start = run ? run.start : performance.now();
+  counting.set(key, { from, start });
   el.classList.add('wp-num-counting');
   const step = (now) => {
     // L'elemento è stato riscritto da altri (o è uscito dal documento):
@@ -204,8 +266,7 @@ function animateNumber(el) {
       el.classList.remove('wp-num-counting');
     }
   };
-  write(el, node, `${f.prefix}${format(from, f)}${f.suffix}`);
-  requestAnimationFrame(step);
+  step(performance.now());
   // Rete di sicurezza: in una scheda nascosta requestAnimationFrame non
   // scatta, e il numero resterebbe a metà (o a zero). Allo scadere si
   // scrive comunque il valore vero, se nessun altro l'ha già riscritto.
@@ -214,6 +275,7 @@ function animateNumber(el) {
       write(el, node, text);
       el.classList.remove('wp-num-counting');
     }
+    counting.delete(key);
   }, DURATION + 250);
 }
 
@@ -223,13 +285,103 @@ function classesOf(svg) {
   return String(svg.getAttribute('class') || '').split(/\s+/).filter(Boolean);
 }
 
-function revealChart(svg, replaced) {
+/** Mette la classe e la toglie a fine animazione. `delay` in ms, anche
+ *  negativo (l'animazione è già a quel punto). L'evento risale dai figli:
+ *  conta solo quello dell'elemento. */
+function play(el, cls, delay = 0) {
+  el.classList.remove(cls);
+  el.style.setProperty('--wp-in-d', `${Math.round(delay)}ms`);
+  el.classList.add(cls);
+  const end = (e) => {
+    if (e.target !== el) return;
+    el.removeEventListener('animationend', end);
+    el.classList.remove(cls);
+    el.style.removeProperty('--wp-in-d');
+  };
+  el.addEventListener('animationend', end);
+}
+
+function revealChart(svg, replaced, fresh) {
   if (!animationsOn()) return;
-  if (classesOf(svg).some(c => replaced.has(c))) return; // aggiornamento sul posto
-  const cls = svg.matches(DONUT_SELECTOR) ? 'wp-draw-spin' : 'wp-draw-in';
-  svg.classList.remove(cls);
-  svg.classList.add(cls);
-  svg.addEventListener('animationend', () => svg.classList.remove(cls), { once: true });
+  const spin = svg.matches(DONUT_SELECTOR);
+  const now = performance.now();
+  const cls = classesOf(svg);
+  const key = `svg|${cls.join('.')}`;
+  let delay = 0;
+  if (!fresh && cls.some(c => replaced.has(c))) {          // aggiornamento sul posto…
+    const run = now - (startedAt.get(key) ?? -Infinity);
+    if (run > (spin ? 650 : 750)) return;
+    delay = -run;                                          // …ma si stava ancora disegnando
+  } else startedAt.set(key, now);
+  play(svg, spin ? 'wp-draw-spin' : 'wp-draw-in', delay);
+}
+
+// ── Righe, barre, linguette ───────────────────────────────────────────
+
+/** Che cosa si sta guardando in una sezione: il soggetto e le linguette
+ *  scelte. Finché non cambia, ciò che si riscrive è un ridisegno. */
+function viewKey(root) {
+  const title = root.querySelector('.ins-me-name, h2.ins-sr')?.textContent.trim() || '';
+  const tabs = [...root.querySelectorAll('[role="tab"].active, .wp-nat-tab.active')].map(t => t.dataset.tab || t.dataset.ntab || t.id || t.textContent.trim());
+  return { title, tabs: tabs.join('|') };
+}
+
+function signOf(el, i) {
+  let own = el.classList[0];
+  if (!own || own.startsWith('wp-in-')) own = `${el.parentElement?.classList[0] || el.closest('table')?.classList[0] || ''}>${el.tagName}`;
+  return `${MOVES[i].cls}|${el.closest('.wp-ins')?.id}|${own}`;
+}
+
+function revealMoves(els, gone, freshOf) {
+  const on = animationsOn();
+  const now = performance.now();
+  const nth = new Map();   // contenitore → quanti figli già partiti in questo giro
+  const starts = new Map();
+  for (const el of els) {
+    if (signature.has(el) || !el.isConnected) continue;    // solo spostato: un ordinamento
+    const i = MOVES.findIndex(m => el.matches(m.sel));
+    if (i < 0) continue;
+    const m = MOVES[i];
+    const sign = signOf(el, i);
+    signature.set(el, sign);
+    if (!on) continue;
+    let from = 0;
+    if (gone.has(sign) && !freshOf(el)) {
+      from = now - (startedAt.get(sign) ?? -Infinity);
+      if (from > m.ms + (m.wait || 0) + m.step * m.max) continue;
+    } else starts.set(sign, now);
+    // Le barre di una riga stanno in genitori diversi: si conta per firma.
+    const group = m.cls === 'wp-in-rise' ? el.parentElement : sign;
+    const k = nth.get(group) || 0;
+    nth.set(group, k + 1);
+    if (k >= m.max) continue;
+    const delay = (m.wait || 0) + k * m.step - from;
+    if (delay + m.ms > 0) play(el, m.cls, delay);
+  }
+  starts.forEach((t, k) => startedAt.set(k, t));
+}
+
+/** Per chi fa comparire qualcosa senza riscriverlo (una sezione riaperta). */
+export function playRise(els) {
+  if (!animationsOn()) return;
+  [...els].slice(0, 16).forEach((el, k) => play(el, 'wp-in-rise', k * 22));
+}
+
+function onClick(e) {
+  const root = e.target.closest?.('.wp-ins');
+  if (!root) return;
+  const tab = e.target.closest('[role="tab"]');
+  if (tab && !tab.classList.contains('active')) {
+    // Il clic di solito ridisegna la barra: la linguetta scelta si cerca dopo.
+    const list = tab.closest('[role="tablist"]')?.classList[0];
+    requestAnimationFrame(() => {
+      const now = list && root.querySelector(`.${CSS.escape(list)} [role="tab"].active`);
+      if (now && animationsOn()) play(now, 'wp-in-tab');
+    });
+    return;
+  }
+  const sum = e.target.closest('summary');
+  if (sum && !sum.parentElement.open) requestAnimationFrame(() => playRise([...sum.parentElement.children].filter(c => c !== sum && c.isConnected)));
 }
 
 // ── L'osservatore ─────────────────────────────────────────────────────
@@ -244,35 +396,56 @@ function onMutations(records) {
   const nums = new Set();
   const charts = new Set();
   const replaced = new Set();
+  const moves = new Set();
+  const gones = new Set();
+  const roots = new Map();   // sezione toccata → la vista è cambiata?
   for (const r of records) {
     if (r.type === 'characterData') {
       const el = r.target.parentElement;
-      if (el?.matches(NUM_SELECTOR)) nums.add(el);
+      if (el?.matches(ALL_NUM)) nums.add(el);
       continue;
     }
-    if (r.target.nodeType === Node.ELEMENT_NODE && r.target.matches(NUM_SELECTOR)) nums.add(r.target);
+    if (r.target.nodeType === Node.ELEMENT_NODE && r.target.matches(ALL_NUM)) nums.add(r.target);
+    const inIns = r.target.closest?.('.wp-ins');
+    if (inIns && !roots.has(inIns)) {
+      const was = lastView.get(inIns), is = viewKey(inIns);
+      roots.set(inIns, { title: was?.title !== is.title, any: was?.title !== is.title || was?.tabs !== is.tabs });
+      lastView.set(inIns, is);
+    }
     r.removedNodes.forEach(n => {
       if (n.nodeType !== Node.ELEMENT_NODE) return;
       const gone = new Set();
       collect(n, `${CHART_SELECTOR}, ${DONUT_SELECTOR}`, gone);
       gone.forEach(svg => { if (knownCharts.has(svg)) classesOf(svg).forEach(c => replaced.add(c)); });
+      if (inIns) {
+        // Fuori dal documento i selettori con .wp-ins non valgono più: si
+        // riconoscono dalla firma presa quando sono comparsi.
+        if (signature.has(n)) gones.add(signature.get(n));
+        for (const c of n.getElementsByTagName('*')) if (signature.has(c)) gones.add(signature.get(c));
+      }
     });
     r.addedNodes.forEach(n => {
-      collect(n, NUM_SELECTOR, nums);
+      collect(n, ALL_NUM, nums);
+      if (inIns) collect(n, MOVE_SELECTOR, moves);
       collect(n, `${CHART_SELECTOR}, ${DONUT_SELECTOR}`, charts);
     });
   }
+  // La testata è del soggetto, non della linguetta: cambiando scheda alcune
+  // viste la riscrivono, ma non è una novità.
+  const freshOf = (el) => !!roots.get(el.closest('.wp-ins'))?.[el.closest('.ins-top') ? 'title' : 'any'];
   nums.forEach(el => { if (el.isConnected) animateNumber(el); });
+  revealMoves(moves, gones, freshOf);
   charts.forEach(svg => {
     if (!svg.isConnected) return;
     knownCharts.add(svg);
-    revealChart(svg, replaced);
+    revealChart(svg, replaced, freshOf(svg));
   });
 }
 
 export function initReveal() {
   if (!document.body || initReveal._on) return;
   initReveal._on = true;
+  document.addEventListener('click', onClick, true);
   new MutationObserver(onMutations).observe(document.body, {
     childList: true, subtree: true, characterData: true,
   });
