@@ -110,10 +110,9 @@ function historyHtml(d) {
 
   const head = `<div class="panel wp-pol-hist-head">
       <div>
-        <div class="wp-pol-hist-title">📜 ${escapeHtml(pT('history_title'))}${country ? ` — ${escapeHtml(country)}` : ''}</div>
+        <div class="wp-pol-hist-title">${escapeHtml(pT('history_title'))}${country ? ` — ${escapeHtml(country)}` : ''}</div>
         <div class="wp-pol-dim">${escapeHtml(pT('history_sub', { n: finished.length, date: first ? fmtDate(first, true) : '—' }))}</div>
       </div>
-      <button type="button" class="btn-load" data-wp-nation="${escapeHtml(d.countryId)}">📊 ${escapeHtml(pT('open_nation'))}</button>
     </div>`;
 
   return `${head}

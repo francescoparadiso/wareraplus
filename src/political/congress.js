@@ -52,8 +52,11 @@ import {
 } from './config.js';
 import { localFetch } from './api.js';
 import { startHeavyOperation, endHeavyOperation } from './loading.js';
+// WarEra+ 2026-12-22: testata e linguette, testi tradotti, seggi in evidenza.
+import { latestOf, preferredType, currentTab, renderHead, setHeadPresident, electedPresidentId } from './nav.js';
+import { prT } from './presI18n.js';
 import { showView, showSkeleton, hideSkeleton, resetStats, fillStat, setStatus, safeDestroy } from './ui.js';
-import { render as parliamentRender } from './parliament.js';
+import { render as parliamentRender, focusSeats } from './parliament.js';
 import { observeParliamentResize } from './panels.js';
 import { SenateView } from './senate.js';
 // WarEra+: intervallo di incertezza della proiezione seggi, calibrato sulla
@@ -67,7 +70,9 @@ import { renderGovernmentPanel } from './governmentView.js';
 
 // Dipendenze cross-modulo iniettate da main.js (Stage 8) — vedi header.
 let _loadElection = null;
-export function setCongressDeps({ loadElection } = {}) {
+let _openParty = null;
+export function setCongressDeps({ loadElection, openParty } = {}) {
+  _openParty = openParty;
   if (loadElection) _loadElection = loadElection;
 }
 
@@ -82,7 +87,6 @@ export let lastElectedCount = null;
 // non i 100 dei soli partiti entrati): tabella e grafici dividono per questo, come fa il gioco.
 let listVotesTotal = null;
 export let lastListMode = false;   // WarEra+: l'elezione mostrata è a liste → il simulatore divide con D'Hondt
-let _prevCongressPartyCount = null; // mai letto altrove, resta privato
 
 /* ── COLOR HELPER: hex/rgb string → rgba() con alpha, per sfondi card ── */
 export function hexToRgba(color, alpha = 1) {
@@ -116,7 +120,7 @@ export async function loadElectionsHistory() {
       const opt = document.createElement('option');
       opt.value = e._id;
       const emoji = e.type === 'president' ? '👤' : '🏛️';
-      const date = new Date(e.createdAt).toLocaleDateString('it');
+      const date = new Date(e.createdAt).toLocaleDateString(document.documentElement.lang || undefined);
       opt.textContent = `${emoji} ${e.type === 'president' ? 'Presidential' : 'Congress'} · ${date}`;
       select.appendChild(opt);
     });
@@ -150,7 +154,8 @@ export async function loadElectionsHistory() {
     renderTimeline(timelineRange(congressElections));
 
     if (items.length > 0) {
-      const latest = [...items].reverse()[0];
+      // WarEra+: chi cambia nazione stando sul Governo o sul Parlamento ci resta.
+      const latest = latestOf(preferredType(), { started: currentTab() === 'sim' }) || [...items].reverse()[0];
       select.value = latest._id;
       if (_loadElection) await _loadElection(latest._id);
     }
@@ -204,6 +209,7 @@ export async function loadPartiesForCountry(countryId) {
       getPartyColor(p._id); // popola partyColorMap se assente (stringToColor interno a getPartyColor)
       partyNamesMap.set(p._id, p.name);
     });
+    renderHead();   // il partito al governo adesso ha un nome
     endHeavyOperation();
     return parties;
   } catch (err) {
@@ -266,7 +272,7 @@ export function renderTimeline(congressElections) {
   if (panel) panel.style.display = '';
 
   safeDestroy('timelineChart');
-  const labels = congressElections.map(e => new Date(e.createdAt).toLocaleDateString('it', { month: 'short', year: '2-digit' }));
+  const labels = congressElections.map(e => new Date(e.createdAt).toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', year: '2-digit' }));
   const electionIds = congressElections.map(e => e._id);
   const canvas = document.getElementById('timelineChart');
   if (!canvas) return;
@@ -285,8 +291,8 @@ export function renderTimeline(congressElections) {
         tooltip: {
           ...T.tt,
           callbacks: {
-            title: items => `Elezione ${items[0].label}`,
-            label: item => item.dataset.label ? `${item.dataset.label}: ${item.parsed.y} seggi` : '',
+            title: items => pT('election_d', { d: items[0].label }),
+            label: item => item.dataset.label ? `${item.dataset.label}: ${pT('seats_n', { n: item.parsed.y })}` : '',
           },
         },
       },
@@ -354,32 +360,44 @@ async function loadTimelineData(elections, electionIds) {
     const data = partySeatsPerElection.map(m => m[pid] || 0);
     if (data.every(v => v === 0)) continue;
 
-    const pointRadii = electionIds.map(eid => (eid === currentCongressElectionId) ? 7 : 5);
+    const pointRadii = electionIds.map(eid => (eid === currentCongressElectionId) ? 5 : 2.5);
     datasets.push({
       label: name, data, borderColor: color, backgroundColor: color + '18',
-      borderWidth: 2.5, pointRadius: pointRadii, pointHoverRadius: pointRadii.map(r => r + 3),
+      borderWidth: 2, pointRadius: pointRadii, pointHoverRadius: pointRadii.map(r => r + 3),
       pointBackgroundColor: color, pointBorderColor: color + 'cc', pointBorderWidth: 1.5,
-      tension: 0.35, fill: true,
+      // WarEra+: senza riempimento e con linee dritte. Quindici aree una
+      // sull'altra coprivano le linee, e la curva morbida inventava valori fra
+      // un'elezione e la successiva.
+      tension: 0, fill: false,
     });
 
     if (data.length >= 2) {
       const movingAvg = data.map((v, i) => i === 0 ? v : Math.round((data[i - 1] + data[i]) / 2));
       datasets.push({
         label: '', data: movingAvg, borderColor: color, backgroundColor: 'transparent',
-        borderWidth: 1.5, borderDash: [4, 3], pointRadius: 0, pointHoverRadius: 3, tension: 0.3, fill: false,
+        borderWidth: 1.5, borderDash: [4, 3], pointRadius: 0, pointHoverRadius: 3, tension: 0.15, fill: false,
+        hidden: true,   // la media si vede quando il partito è da solo (soloParty)
       });
     }
 
-    const item = document.createElement('div');
+    const item = document.createElement('button');
+    item.type = 'button';
     item.className = 'tl-leg-item';
-    item.innerHTML = `<span class="tl-leg-dot" style="background:${color}"></span>${name}`;
+    item.dataset.party = name;
+    item.setAttribute('aria-pressed', 'false');
+    item.innerHTML = `<span class="tl-leg-dot" style="background:${color}"></span>${escapeHtml(name)}`;
+    item.addEventListener('click', () => {
+      const sel = document.getElementById('timelinePartyFilter');
+      sel.value = sel.value === name ? '' : name;
+      sel.onchange?.();
+    });
     legendDiv.appendChild(item);
   }
 
   if (timelineChart && datasets.length) {
     timelineChart.data.datasets = datasets;
     timelineChart.update('active');
-    document.getElementById('timelineBadge').textContent = `${elections.length} elections`;
+    document.getElementById('timelineBadge').textContent = pT('elections_n', { n: elections.length });
 
     // Populate the party filter dropdown
     const filterSelect = document.getElementById('timelinePartyFilter');
@@ -394,22 +412,20 @@ async function loadTimelineData(elections, electionIds) {
       });
       filterSelect.value = currentVal || '';
 
+      // Un partito da solo: la sua linea, con la media mobile tratteggiata.
       filterSelect.onchange = () => {
         const selected = filterSelect.value;
-        if (!timelineChart) return;
-        timelineChart.data.datasets.forEach(ds => {
-          if (!ds.label) return; // skip moving-avg lines (no label)
-          ds.hidden = selected ? ds.label !== selected : false;
+        document.querySelectorAll('#timelineLegend .tl-leg-item').forEach(b => {
+          b.classList.toggle('off', !!selected && b.dataset.party !== selected);
+          b.setAttribute('aria-pressed', selected && b.dataset.party === selected ? 'true' : 'false');
         });
-        // Also hide/show the corresponding moving-avg dataset (the one right after)
-        timelineChart.data.datasets.forEach((ds, i) => {
-          if (!ds.label && i > 0) {
-            const prev = timelineChart.data.datasets[i - 1];
-            if (prev?.label) ds.hidden = prev.hidden;
-          }
+        if (!timelineChart) return;
+        timelineChart.data.datasets.forEach((ds, i, list) => {
+          ds.hidden = ds.label ? !!selected && ds.label !== selected : list[i - 1]?.label !== selected;
         });
         timelineChart.update();
       };
+      if (currentVal) filterSelect.onchange();
     }
   }
 
@@ -425,7 +441,7 @@ function updateTimelineHighlight() {
   if (!timelineChart || !timelineElectionIds.length || !currentCongressElectionId) return;
   timelineChart.data.datasets.forEach(dataset => {
     if (!dataset.label) return;
-    dataset.pointRadius = timelineElectionIds.map(eid => (eid === currentCongressElectionId) ? 7 : 4);
+    dataset.pointRadius = timelineElectionIds.map(eid => (eid === currentCongressElectionId) ? 5 : 2.5);
     dataset.pointHoverRadius = dataset.pointRadius.map(r => r + 2);
   });
   timelineChart.update('none');
@@ -466,6 +482,7 @@ export async function getGovernmentWithDetails(countryId) {
   gov.membersData = members.map(m => ({ ...m, data: userMap[m.user] || null }));
   if (gov.president && userMap[gov.president]) gov.presidentData = userMap[gov.president];
   if (gov.vicePresident && userMap[gov.vicePresident]) gov.vicePresidentData = userMap[gov.vicePresident];
+  if (gov.presidentData) setHeadPresident(countryId, { id: gov.president, name: gov.presidentData.username, avatar: gov.presidentData.avatarUrl, now: true });
   for (const title of ['minOfDefense', 'minOfEconomy', 'minOfForeignAffairs']) {
     const first = governmentMinisters(gov).find(m => m.title === title);
     if (first && userMap[first.user]) gov[title + 'Data'] = userMap[first.user];
@@ -509,31 +526,92 @@ export function renderGovernment(gov) {
   document.getElementById('govBadge').textContent = `${roles.length} roles`;
 }
 
-/* ── PARTY TABLE ── */
-export function renderPartyTable(electedParties, totalSeats) {
+/* ── PARTY TABLE ──
+   WarEra+ 2026-12-22 — accanto ai seggi la variazione sul congresso prima, e
+   la riga si clicca: accende i seggi del partito nell'emiciclo e mostra sotto
+   chi è stato eletto. Passandoci sopra i seggi si accendono soltanto. */
+export function renderPartyTable(electedParties, totalSeats, prev = null) {
   const maxSeats = electedParties.length ? Math.max(...electedParties.map(p => p.seats)) : 1;
   const totalVotes = listVotesTotal || electedParties.reduce((s, p) => s + (p.votes || 0), 0);
-  document.getElementById('partyTableBody').innerHTML = [...electedParties].sort((a, b) => b.seats - a.seats).map((p, rank) => {
+  const body = document.getElementById('partyTableBody');
+  body.innerHTML = [...electedParties].sort((a, b) => b.seats - a.seats).map((p, rank) => {
     const pct  = totalSeats ? ((p.seats / totalSeats) * 100).toFixed(1) : 0;
-    const votePct = totalVotes && p.votes ? ((p.votes / totalVotes) * 100).toFixed(1) : '—';
+    const votePct = totalVotes && p.votes ? `${((p.votes / totalVotes) * 100).toFixed(1)}%` : '—';
     const barW = maxSeats   ? (p.seats / maxSeats * 100).toFixed(1) : 0;
     const leaderAvatar = p.leaderAvatarUrl
-      ? `<img src="${p.leaderAvatarUrl}" class="avatar-small" alt="">`
-      : `<span class="avatar-placeholder">👤</span>`;
+      ? `<img src="${p.leaderAvatarUrl}" class="avatar-small" alt="">` : '';
     const leaderEl = p.leaderId
-      ? `<a href="${APP_BASE}/user/${p.leaderId}" target="_blank" class="leader-link">${leaderAvatar} ${p.leaderName || '—'}</a>`
-      : `<span class="leader-chip">${leaderAvatar} ${p.leaderName || '—'}</span>`;
-    const rankBadge = rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `${rank+1}.`;
-    return `<tr>
-      <td><div class="party-name-cell"><span style="color:var(--text3);font-size:.72rem;min-width:22px;">${rankBadge}</span><span class="party-color-bar" style="background:${p.color}"></span><div class="party-name-stack"><span class="party-name-main">${p.name}</span><span class="party-name-abbr">${p.abbr}</span></div></div></td>
-      <td><div class="seats-bar-wrap"><div class="seats-bar"><div class="seats-bar-fill" style="width:${barW}%;background:${p.color}"></div></div><span class="seats-num">${p.seats}</span></div></td>
+      ? `<a href="${APP_BASE}/user/${p.leaderId}" target="_blank" class="leader-link">${leaderAvatar}<span>${escapeHtml(p.leaderName || '—')}</span></a>`
+      : `<span class="leader-chip">${escapeHtml(p.leaderName || '—')}</span>`;
+    const d = prev ? p.seats - (prev.get(p.id) || 0) : null;
+    const delta = d == null ? '' : `<span class="wp-pol-dseat ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d) || '='}</span>`;
+    return `<tr class="wp-pol-prow" data-pid="${escapeHtml(p.id)}" tabindex="0" aria-expanded="false">
+      <td><div class="party-name-cell"><span class="wp-pol-rank">${rank + 1}</span><span class="party-color-bar" style="background:${p.color}"></span><div class="party-name-stack"><span class="party-name-main" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span><span class="party-name-abbr">${escapeHtml(p.abbr)}</span></div></div></td>
+      <td data-sort="${p.seats}"><div class="seats-bar-wrap"><span class="seats-num">${p.seats}</span>${delta}<div class="seats-bar"><div class="seats-bar-fill" style="width:${barW}%;background:${p.color}"></div></div></div></td>
       <td>${p.members}</td>
       <td>${p.votes.toLocaleString()}</td>
       <td><span class="party-pct">${pct}%</span></td>
-      <td><span class="party-pct" style="color:${p.color}">${votePct}%</span></td>
+      <td><span class="party-pct">${votePct}</span></td>
       <td>${leaderEl}</td>
     </tr>`;
   }).join('');
+  _rowParties = new Map(electedParties.map(p => [String(p.id), p]));
+  wirePartyRows(body);
+  focusParty(null);
+}
+
+let _rowParties = new Map();
+let _focused = null;
+
+function focusParty(pid) {
+  _focused = pid && _rowParties.has(pid) ? pid : null;
+  const p = _focused && _rowParties.get(_focused);
+  document.querySelectorAll('#partyTableBody .wp-pol-prow').forEach(r => {
+    const on = r.dataset.pid === _focused;
+    r.classList.toggle('on', on);
+    r.setAttribute('aria-expanded', on ? 'true' : 'false');
+  });
+  focusSeats(document.getElementById('parliamentContainer'), p?.name);
+  const box = document.getElementById('wpPolPartyFocus');
+  if (!box) return;
+  if (!p) { box.innerHTML = `<p class="wp-pol-focus-hint">${escapeHtml(pT('focus_hint'))}</p>`; return; }
+  box.innerHTML = `
+    <div class="wp-pol-focus-head" style="--pc:${p.color}"><b>${escapeHtml(pT('elected_of', { party: p.name }))}</b>
+      ${p.id === 'independent' ? '' : `<button type="button" class="wp-pol-link" data-open-party="${escapeHtml(p.id)}">${escapeHtml(pT('open_party'))}</button>`}</div>
+    <div class="wp-pol-people">${(p.users || []).map(u => `<a class="wp-pol-person" href="${APP_BASE}/user/${encodeURIComponent(u.userId)}" target="_blank" rel="noopener">
+      ${u.avatarUrl ? `<img src="${escapeHtml(u.avatarUrl)}" alt="" loading="lazy">` : '<i></i>'}<span>${escapeHtml(u.username || pT('unknown'))}</span></a>`).join('')}</div>`;
+}
+
+function wirePartyRows(body) {
+  if (body.dataset.wired) return;
+  body.dataset.wired = '1';
+  const seats = () => document.getElementById('parliamentContainer');
+  const rowOf = (e) => (e.target.closest('a') ? null : e.target.closest('.wp-pol-prow'));
+  body.addEventListener('click', (e) => { const r = rowOf(e); if (r) focusParty(r.dataset.pid === _focused ? null : r.dataset.pid); });
+  body.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const r = rowOf(e);
+    if (r) { e.preventDefault(); focusParty(r.dataset.pid === _focused ? null : r.dataset.pid); }
+  });
+  body.addEventListener('mouseover', (e) => { const r = e.target.closest('.wp-pol-prow'); if (r) focusSeats(seats(), _rowParties.get(r.dataset.pid)?.name); });
+  body.addEventListener('mouseleave', () => focusSeats(seats(), _focused && _rowParties.get(_focused)?.name));
+  document.getElementById('wpPolPartyFocus')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-open-party]');
+    if (b) _openParty?.(b.dataset.openParty);
+  });
+}
+
+/** Seggi per partito nel congresso PRIMA di quello mostrato (dallo storico già
+ *  in memoria). null = non c'è, o la lista è arrivata senza eletti. */
+function previousSeats(election) {
+  const list = electionHistory.filter(e => e.type === 'congress').sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  const prev = list[list.findIndex(e => e._id === election._id) - 1];
+  const elected = (prev?.candidates || []).filter(c => c.isElected);
+  if (!elected.length) return null;
+  const m = new Map();
+  elected.forEach(c => { const pid = String(c.party || c.partyId || 'independent'); m.set(pid, (m.get(pid) || 0) + 1); });
+  m.votes = prev.votesCount || null;
+  return m;
 }
 
 /* ── CONGRESS CHARTS ── */
@@ -572,15 +650,15 @@ export function renderCharts(electedParties) {
               const p = electedParties[i.dataIndex];
               const seatPct = totalSeats ? ((i.raw / totalSeats) * 100).toFixed(1) : 0;
               const votePct = totalVotes && p.votes ? ((p.votes / totalVotes) * 100).toFixed(1) : null;
-              const lines = [`🏛 ${i.raw} seats (${seatPct}%)`];
-              if (votePct) lines.push(`🗳 ${p.votes.toLocaleString()} votes (${votePct}%)`);
-              if (p.members) lines.push(`👥 ${p.members} members`);
-              if (p.leaderName) lines.push(`👑 ${p.leaderName}`);
+              const lines = [`${pT('seats_n', { n: i.raw })} (${seatPct}%)`];
+              if (votePct) lines.push(`${pT('votes_n', { n: p.votes.toLocaleString() })} (${votePct}%)`);
+              if (p.members) lines.push(pT('members_n', { n: p.members }));
+              if (p.leaderName) lines.push(`${t('col_leader')}: ${p.leaderName}`);
               return lines;
             }
           }
         },
-        centerText: { text: `${totalSeats}`, sub: 'seggi', fontSize: 20, color: T.tt.titleColor, subColor: T.tt.bodyColor },
+        centerText: { text: `${totalSeats}`, sub: t('col_seats'), fontSize: 26, color: T.tt.titleColor, subColor: T.tt.bodyColor },
       },
       onClick: (evt, el) => {
         if (!el.length) return;
@@ -615,9 +693,9 @@ export function renderCharts(electedParties) {
             title: i => electedParties[i[0].dataIndex].name,
             label: i => {
               const p = electedParties[i.dataIndex];
-              const lines = [`👥 ${i.raw} members`];
-              if (p.seats) lines.push(`🏛 ${p.seats} seats`);
-              if (p.votes) lines.push(`🗳 ${p.votes.toLocaleString()} votes`);
+              const lines = [pT('members_n', { n: i.raw })];
+              if (p.seats) lines.push(pT('seats_n', { n: p.seats }));
+              if (p.votes) lines.push(pT('votes_n', { n: p.votes.toLocaleString() }));
               return lines;
             }
           }
@@ -658,7 +736,7 @@ export function renderCharts(electedParties) {
               title: i => sorted[i[0].dataIndex].name,
               label: i => {
                 const p = sorted[i.dataIndex];
-                return [`🗳 ${i.raw}% of votes`, `   ${(p.votes || 0).toLocaleString()} total votes`];
+                return [pT('pct_votes', { p: i.raw }), pT('votes_n', { n: (p.votes || 0).toLocaleString() })];
               }
             }
           }
@@ -707,12 +785,12 @@ export function renderAllPartiesChart(allParties) {
             title: i => sorted[i[0].dataIndex].name,
             label: i => {
               const p = sorted[i.dataIndex];
-              const lines = [`👥 ${i.raw} members`];
-              if (p.seats > 0) lines.push(`🏛 ${p.seats} seats`);
+              const lines = [pT('members_n', { n: i.raw })];
+              if (p.seats > 0) lines.push(pT('seats_n', { n: p.seats }));
               if (p.votes > 0) {
                 const allVotes = sorted.reduce((s, x) => s + (x.votes || 0), 0);
                 const votePct = allVotes > 0 ? ((p.votes / allVotes) * 100).toFixed(1) : null;
-                lines.push(`🗳 ${p.votes.toLocaleString()} votes${votePct ? ` (${votePct}%)` : ''}`);
+                lines.push(`${pT('votes_n', { n: p.votes.toLocaleString() })}${votePct ? ` (${votePct}%)` : ''}`);
               }
               return lines;
             },
@@ -732,7 +810,7 @@ export function renderAllPartiesChart(allParties) {
       onClick: (_, el) => { if (el.length) window.open(APP_BASE + '/party/' + sorted[el[0].index].id, '_blank'); },
     },
   }));
-  document.getElementById('badgeAllParties').textContent = allParties.length + ' partiti';
+  document.getElementById('badgeAllParties').textContent = pT('parties_n', { n: allParties.length });
 }
 
 /* ── CONGRESS ELECTION ── */
@@ -776,8 +854,8 @@ export async function loadCongressElection(election) {
   } else {
     let statusText = '', statusClass = '';
     if (now < start) { statusText = t('status_candidacy'); statusClass = 'pres-badge-pending'; }
-    else if (now <= end) { statusText = '🔴 In corso'; statusClass = 'pres-badge-live'; isOngoing = true; }
-    else { statusText = '✅ Closed'; statusClass = 'pres-badge-done'; }
+    else if (now <= end) { statusText = pT('phase_voting'); statusClass = 'pres-badge-live'; isOngoing = true; }
+    else { statusText = prT('pr_done'); statusClass = 'pres-badge-done'; }
 
     if (statusBadge) {
       statusBadge.textContent = statusText;
@@ -791,11 +869,11 @@ export async function loadCongressElection(election) {
         if (congressCountdownInterval) clearInterval(congressCountdownInterval);
         const tick = () => {
           const remaining = new Date(election.votesEndAt) - new Date();
-          if (remaining <= 0) { clearInterval(congressCountdownInterval); countdownEl.textContent = 'Voting ended'; if (_loadElection) _loadElection(election._id); return; }
+          if (remaining <= 0) { clearInterval(congressCountdownInterval); countdownEl.textContent = pT('voting_ended'); if (_loadElection) _loadElection(election._id); return; }
           const h = Math.floor(remaining / 3600000);
           const m = Math.floor((remaining % 3600000) / 60000);
           const s = Math.floor((remaining % 60000) / 1000);
-          countdownEl.textContent = `Closes in ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          countdownEl.textContent = pT('closes_t', { t: [h, m, s].map(x => String(x).padStart(2, '0')).join(':') });
         };
         tick();
         setCongressCountdownInterval(setInterval(tick, 1000));
@@ -830,7 +908,7 @@ export async function loadCongressElection(election) {
     // Mostra container candidati
     const candidatesContainer = document.getElementById('candidatesContainer');
     candidatesContainer.style.display = 'block';
-    document.getElementById('candidatesPhaseTitle').textContent = 'Candidates (Voting in Progress)';
+    document.getElementById('candidatesPhaseTitle').textContent = pT('cand_voting');
 
     // Carica candidati con voti correnti
     const candidatePromises = election.candidates.map(async c => {
@@ -844,7 +922,7 @@ export async function loadCongressElection(election) {
       let votes = c.voteCount || 0;
       if (election.votes && election.votes[String(c.user || c.userId)]) votes = election.votes[String(c.user || c.userId)];
       const level = user?.level ?? user?.lvl ?? user?.leveling?.level ?? null;
-      return { ...c, user, partyName: party?.name || 'Independent', partyAvatarUrl: party?.avatarUrl || null, partyColor: getPartyColor(safePartyId), level, votes, articleData };
+      return { ...c, user, partyName: party?.name || pT('independent'), partyAvatarUrl: party?.avatarUrl || null, partyColor: getPartyColor(safePartyId), level, votes, articleData };
     });
     const candidates = await Promise.all(candidatePromises);
     candidates.sort((a,b) => b.votes - a.votes);
@@ -866,20 +944,20 @@ export async function loadCongressElection(election) {
           <div class="candidate-card-rank">#${idx + 1}</div>
           <img src="${c.user?.avatarUrl || ''}" class="candidate-card-avatar" onerror="this.src=''">
           <div class="candidate-card-info">
-            <div class="candidate-card-name">${escapeHtml(c.user?.username || 'Unknown')}${c.level != null ? ` <span class="candidate-card-level">⭐${c.level}</span>` : ''}</div>
+            <div class="candidate-card-name">${escapeHtml(c.user?.username || pT('unknown'))}${c.level != null ? ` <span class="candidate-card-level">⭐${c.level}</span>` : ''}</div>
             <div class="candidate-card-party">${partyLogoHtml}<span>${escapeHtml(c.partyName)}</span></div>
             <div class="candidate-card-votes">
-              🗳️ <span class="votes-count">${c.votes.toLocaleString()}</span> votes (${pct}%)
+              <span class="votes-count">${pT('votes_n', { n: c.votes.toLocaleString() })}</span> (${pct}%)
               <div style="height:4px; background:var(--s3); border-radius:2px; margin-top:4px;">
                 <div style="width:${barWidth}%; height:100%; background:${c.partyColor}; border-radius:2px;"></div>
               </div>
-              ${c.article ? `<div class="candidate-card-article">📰 <a href="${APP_BASE}/article/${c.article}" target="_blank" rel="noopener">${escapeHtml(c.articleData?.title || 'Read candidacy article')}</a></div>` : ''}
+              ${c.article ? `<div class="candidate-card-article">📰 <a href="${APP_BASE}/article/${c.article}" target="_blank" rel="noopener">${escapeHtml(c.articleData?.title || pT('read_article'))}</a></div>` : ''}
             </div>
           </div>
         </div>
       `;
     }).join('');
-    document.getElementById('candidatesList').innerHTML = html || '<p>No candidates yet.</p>';
+    document.getElementById('candidatesList').innerHTML = html || `<p>${escapeHtml(pT('no_cands'))}</p>`;
     if (election.listMode) {
       document.getElementById('candidatesPhaseTitle').textContent = pT('cl_title');
       document.getElementById('candidatesCount').textContent = (election.lists || []).length;
@@ -894,8 +972,8 @@ export async function loadCongressElection(election) {
     document.getElementById('stat-leader').parentElement.style.display = 'none';
     document.getElementById('stat-enp').parentElement.style.display = 'none';
 
-    setStatus(`Voting in progress · ${t('votes_so_far', { n: totalVotesLive.toLocaleString() })}`, 'loading');
-    document.getElementById('badgeCount').textContent = `Voting · ${election.candidateCount ?? candidates.length} candidates`;
+    setStatus(t('votes_so_far', { n: totalVotesLive.toLocaleString() }), 'loading');
+    document.getElementById('badgeCount').textContent = pT('candidates_n', { n: election.candidateCount ?? candidates.length });
 
     /* ── LIVE SIMULATOR — proietta i seggi con i voti parziali già arrivati ── */
     await renderLiveSimulator(election, candidates, totalVotesLive);
@@ -921,7 +999,7 @@ export async function loadCongressElection(election) {
     // Mostra container candidati
     const candidatesContainer = document.getElementById('candidatesContainer');
     candidatesContainer.style.display = 'block';
-    document.getElementById('candidatesPhaseTitle').textContent = 'Candidates (Candidacy Phase)';
+    document.getElementById('candidatesPhaseTitle').textContent = pT('cand_phase');
 
     // Carica i dettagli dei candidati
     const candidatePromises = election.candidates.map(async c => {
@@ -931,7 +1009,7 @@ export async function loadCongressElection(election) {
       const party = partyId ? await localFetch('/party', { id: partyId }).catch(() => null) : null;
       const articleData = c.article ? await localFetch('/article', { id: c.article }).catch(() => null) : null;
       const safePartyId = partyId || 'independent';
-      return { ...c, user, partyName: party?.name || 'Independent', partyColor: getPartyColor(safePartyId), articleData };
+      return { ...c, user, partyName: party?.name || pT('independent'), partyColor: getPartyColor(safePartyId), articleData };
     });
     const candidates = await Promise.all(candidatePromises);
     document.getElementById('candidatesCount').textContent = candidates.length;
@@ -940,14 +1018,14 @@ export async function loadCongressElection(election) {
       <div class="candidate-card">
         <img src="${c.user?.avatarUrl || ''}" class="candidate-card-avatar" onerror="this.src=''">
         <div class="candidate-card-info">
-          <div class="candidate-card-name">${escapeHtml(c.user?.username || 'Unknown')}</div>
+          <div class="candidate-card-name">${escapeHtml(c.user?.username || pT('unknown'))}</div>
           <div class="candidate-card-party">${c.partyName}</div>
-          <div class="candidate-card-votes">📋 Registered as candidate</div>
-          ${c.article ? `<div class="candidate-card-article">📰 <a href="${APP_BASE}/article/${c.article}" target="_blank" rel="noopener">${escapeHtml(c.articleData?.title || 'Read candidacy article')}</a></div>` : ''}
+          <div class="candidate-card-votes">${escapeHtml(pT('registered'))}</div>
+          ${c.article ? `<div class="candidate-card-article">📰 <a href="${APP_BASE}/article/${c.article}" target="_blank" rel="noopener">${escapeHtml(c.articleData?.title || pT('read_article'))}</a></div>` : ''}
         </div>
       </div>
     `).join('');
-    document.getElementById('candidatesList').innerHTML = html || '<p>No candidates yet.</p>';
+    document.getElementById('candidatesList').innerHTML = html || `<p>${escapeHtml(pT('no_cands'))}</p>`;
     if (election.listMode) {
       document.getElementById('candidatesPhaseTitle').textContent = pT('cl_title');
       document.getElementById('candidatesCount').textContent = (election.lists || []).length;
@@ -962,8 +1040,8 @@ export async function loadCongressElection(election) {
     document.getElementById('stat-leader').parentElement.style.display = 'none';
     document.getElementById('stat-enp').parentElement.style.display = 'none';
 
-    setStatus('Candidacy phase – no votes yet', 'loading');
-    document.getElementById('badgeCount').textContent = `Candidacy · ${election.candidateCount ?? candidates.length} candidates`;
+    setStatus('', '');
+    document.getElementById('badgeCount').textContent = pT('candidates_n', { n: election.candidateCount ?? candidates.length });
     endHeavyOperation();
     return;
   }
@@ -984,9 +1062,9 @@ export async function loadCongressElection(election) {
 
   // Se non ci sono eletti (caso anomalo), mostra messaggio ed esci
   if (!elected.length) {
-    document.getElementById('partyTableBody').innerHTML = '<tr><td colspan="6">No elected candidates available for this election.</td></tr>';
+    document.getElementById('partyTableBody').innerHTML = `<tr><td colspan="7">${escapeHtml(pT('no_results'))}</td></tr>`;
     hideSkeleton();
-    setStatus('Election closed but no results', 'error');
+    setStatus(pT('no_results'), 'error');
     endHeavyOperation(); // bilancia startHeavyOperation
     return;
   }
@@ -1021,10 +1099,18 @@ export async function loadCongressElection(election) {
   elected.forEach(c => { if (c.userId || c.user) allUserIds.add(String(c.userId || c.user)); });
   Object.values(allPartyDetailsMap).forEach(pd => { if (pd?.leader) allUserIds.add(String(pd.leader)); });
 
+  // WarEra+: anche il presidente eletto, per la testata: stesso giro di richieste.
+  const presidentId = electedPresidentId();
+  if (presidentId) allUserIds.add(presidentId);
+
   const userMap = {};
   const _userIdsArr = [...allUserIds];
   const _userResults = await Promise.all(_userIdsArr.map(uid => localFetch('/user', { id: uid }).catch(() => ({}))));
   _userIdsArr.forEach((uid, i) => { userMap[uid] = _userResults[i]; });
+  if (presidentId) {
+    const u = userMap[presidentId];
+    setHeadPresident(election.country || currentCountryId, { id: presidentId, name: u?.username, avatar: u?.avatarUrl });
+  }
 
   // WarEra+: congresso a LISTE (cacheClient.js: normalizeCongressList). Il voto per
   // persona non esiste: il primo nome della lista porta i voti di tutta la lista nei
@@ -1034,7 +1120,7 @@ export async function loadCongressElection(election) {
   const electedParties = Object.keys(partySeatsMap).map(pid => {
     if (!pid) return { id: 'unknown', name: 'Unknown', abbr: 'N/A', seats: 0, members: 0, votes: 0, leaderName: null, leaderAvatarUrl: null, leaderId: null, color: '#6b7280', users: [] };
     const color = getPartyColor(pid);
-    if (pid === 'independent') return { id: pid, name: 'Independent', abbr: 'IND', seats: partySeatsMap[pid], members: 0, votes: partyVotesMap[pid] || 0, leaderName: null, leaderAvatarUrl: null, leaderId: null, color, users: (partyUsersMap[pid] || []).map(uid => ({ userId: uid, ...userMap[uid], votes: candidateVotesMap[uid] ?? null })) };
+    if (pid === 'independent') return { id: pid, name: pT('independent'), abbr: 'IND', seats: partySeatsMap[pid], members: 0, votes: partyVotesMap[pid] || 0, leaderName: null, leaderAvatarUrl: null, leaderId: null, color, users: (partyUsersMap[pid] || []).map(uid => ({ userId: uid, ...userMap[uid], votes: candidateVotesMap[uid] ?? null })) };
     const pd = allPartyDetailsMap[pid] || {};
     const name = pd.name || partyNamesMap.get(pid) || `Party ${pid.slice(-6)}`;
     const leaderId = pd.leader ? String(pd.leader) : null;
@@ -1062,7 +1148,8 @@ export async function loadCongressElection(election) {
   fillStat('stat-leader', electedParties[0]?.name || '—');
 
   /* ── STAT TRENDS vs previous congress election ── */
-  _fillStatTrends(totalSeats, electedParties.length, totalVotes);
+  const prevSeats = previousSeats(election);
+  _fillStatTrends(totalSeats, electedParties.length, totalVotes, prevSeats);
 
   const enp = (() => {
     const sumSq = electedParties.reduce((s, p) => s + (p.seats / totalSeats) ** 2, 0);
@@ -1072,8 +1159,7 @@ export async function loadCongressElection(election) {
   const enpEl = document.getElementById('stat-enp-label');
   if (enpEl) {
     const v = parseFloat(enp);
-    enpEl.textContent = v <= 2.5 ? 'Bipolar' : v <= 4 ? 'Multyparty' : 'Fragmented';
-    enpEl.style.color = v <= 2.5 ? '#22c55e' : v <= 4 ? '#eab308' : '#ef4444';
+    enpEl.textContent = pT(v <= 2.5 ? 'enp_two' : v <= 4 ? 'enp_multi' : 'enp_frag');
   }
 
   await new Promise(resolve => requestAnimationFrame(resolve));
@@ -1087,12 +1173,12 @@ export async function loadCongressElection(election) {
   });
   observeParliamentResize();
   listVotesTotal = election.listMode ? (Object.values(election.listVotes || {}).reduce((s, v) => s + (Number(v) || 0), 0) || election.votesCount || null) : null;
-  renderPartyTable(electedParties, totalSeats);
+  renderPartyTable(electedParties, totalSeats, prevSeats);
   renderCharts(electedParties);
   updateTimelineHighlight();
 
-  const badge = `${electedParties.length} parties · ${totalSeats} seats`;
-  setStatus(badge, '');
+  const badge = pT('parties_seats', { p: electedParties.length, s: totalSeats });
+  setStatus('', '');
   document.getElementById('badgeCount').textContent = badge;
   setLastElectedParties(electedParties);
   lastAllParties = allParties;
@@ -1178,7 +1264,7 @@ async function renderLiveSimulator(election, candidates, totalVotesSoFar) {
   const liveParties = [...allPids].map(pid => {
     const votes = partyVotesLive[pid] || (usingPrevVotes ? (prevVotesMap[pid] || 0) : 0);
     if (pid === 'independent') {
-      return { id: pid, name: 'Independent', abbr: 'IND', seats: prevSeatsMap[pid] || 0, members: 0, votes, color: getPartyColor(pid) };
+      return { id: pid, name: pT('independent'), abbr: 'IND', seats: prevSeatsMap[pid] || 0, members: 0, votes, color: getPartyColor(pid) };
     }
     const pd = allPartyDetailsMap[pid] || {};
     const name = pd.name || partyNamesMap.get(pid) || `Party ${pid.slice(-6)}`;
@@ -1218,16 +1304,16 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
   let totalSeats, seatsNote;
   if (!isNaN(manualSeats) && manualSeats >= MIN_SEATS) {
     totalSeats = Math.min(manualSeats, MAX_SEATS);
-    seatsNote  = 'manual';
+    seatsNote  = pT('sim_manual');
   } else if (electedCount) {
     totalSeats = Math.max(MIN_SEATS, Math.min(MAX_SEATS, electedCount));
-    seatsNote  = 'from electedCount';
+    seatsNote  = pT('sim_official');
   } else if (population) {
     totalSeats = Math.max(MIN_SEATS, Math.min(MAX_SEATS, Math.floor(population / 20) + 2));
-    seatsNote  = `pop/20+2`;
+    seatsNote  = pT('sim_pop');
   } else {
     totalSeats = Math.max(MIN_SEATS, Math.min(MAX_SEATS, totalSeatsCurrent));
-    seatsNote  = 'from election';
+    seatsNote  = pT('sim_official');
   }
   if (seatsInputEl && isNaN(manualSeats)) seatsInputEl.placeholder = totalSeats;
   if (seatsHintEl) seatsHintEl.textContent = seatsNote;
@@ -1242,7 +1328,7 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
 
   document.getElementById('simPopulation').textContent    = population ? population.toLocaleString() : '—';
   document.getElementById('simAvgVotes').textContent      = totalSeats;
-  document.getElementById('simAvgTurnout').textContent    = seatsNote;
+  document.getElementById('simAvgTurnout').textContent    = '';   // l'origine dei seggi è già accanto al campo
   document.getElementById('simExpVoters').textContent     = hasVoters ? expectedVoters.toLocaleString() : '—';
   document.getElementById('simVotesPerSeat').textContent  = projVotesPerSeat ? projVotesPerSeat.toLocaleString() : '—';
   document.getElementById('simVotesToWin').textContent    = votesToWinPres ? votesToWinPres.toLocaleString() : '—';
@@ -1254,13 +1340,13 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
   const refEl = document.getElementById('simHistoricRef');
   if (refEl) {
     if (!recentTurnouts.length) {
-      refEl.innerHTML = '<span style="color:var(--text3);font-size:.72rem;">No historical data yet</span>';
+      refEl.innerHTML = `<span class="wp-pol-dim">${escapeHtml(pT('no_hist'))}</span>`;
     } else {
       refEl.innerHTML = recentTurnouts.map((rt, i) => {
-        const d    = rt.date ? new Date(rt.date).toLocaleDateString('en', { month: 'short', year: '2-digit' }) : `#${i+1}`;
-        const pct  = population ? ((rt.totalVotes / population) * 100).toFixed(0) + '%' : rt.totalVotes.toLocaleString() + ' v';
+        const d    = rt.date ? new Date(rt.date).toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', year: '2-digit' }) : `#${i+1}`;
+        const pct  = population ? ((rt.totalVotes / population) * 100).toFixed(0) + '%' : rt.totalVotes.toLocaleString();
         const last = i === recentTurnouts.length - 1;
-        return `<span class="sim-chip${last ? ' sim-chip-latest' : ''}" title="${d}: ${rt.totalVotes.toLocaleString()} votes">${d} · ${pct}</span>`;
+        return `<span class="sim-chip${last ? ' sim-chip-latest' : ''}" title="${d}: ${escapeHtml(pT('votes_n', { n: rt.totalVotes.toLocaleString() }))}">${d} <b>${pct}</b></span>`;
       }).join('');
     }
   }
@@ -1273,16 +1359,16 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
   if (projBasisEl) {
     if (opts.isLive) {
       if (opts.usingPrevVotes) {
-        projBasisEl.textContent = `📊 no votes yet this round · projecting from the previous congress election's vote share (${totalVotesAll.toLocaleString()} votes)`;
+        projBasisEl.textContent = pT('sim_prev', { n: totalVotesAll.toLocaleString() });
       } else {
         projBasisEl.textContent = totalVotesAll > 0
-          ? `🔴 LIVE · projecting from ${totalVotesAll.toLocaleString()} votes counted so far (voting still in progress)`
-          : '🔴 LIVE · waiting for the first votes to come in';
+          ? pT('sim_live', { n: totalVotesAll.toLocaleString() })
+          : pT('sim_wait');
       }
     } else {
       projBasisEl.textContent = totalVotesAll > 0
         ? t('using_total_votes', { n: totalVotesAll.toLocaleString() })
-        : 'using member share (no vote data)';
+        : pT('sim_members');
     }
   }
 
@@ -1344,7 +1430,7 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
       const deltaStr   = p.delta === 0 ? '=' : (p.delta > 0 ? `+${p.delta}` : `${p.delta}`);
       const deltaColor = p.delta > 0 ? 'var(--green)' : p.delta < 0 ? 'var(--red)' : 'var(--text3)';
       const barW       = (p.projSeats / maxProj * 100).toFixed(1);
-      const votePctStr = p.votePct != null ? p.votePct.toFixed(1) + '%' : (p.memberPct != null ? p.memberPct.toFixed(1) + '% (mbr)' : '—');
+      const votePctStr = p.votePct != null ? p.votePct.toFixed(1) + '%' : (p.memberPct != null ? p.memberPct.toFixed(1) + '%' : '—');
       const projVotesStr = p.projVotes != null ? p.projVotes.toLocaleString() : '—';
       return `
         <div class="sim-party-card">
@@ -1357,10 +1443,10 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
             <div class="sim-pc-bar" style="width:${barW}%;background:${p.color}"></div>
           </div>
           <div class="sim-pc-stats">
-            <span title="Vote share from last election"><span style="color:var(--text3)">🗳</span> ${votePctStr}</span>
+            <span title="${escapeHtml(t('col_pct_votes'))}">${votePctStr}</span>
             <span title="${t('projected_votes_title')}">${hasVoters ? `~${projVotesStr} ${t('votes_suffix')}` : ''}</span>
-            <span class="sim-pc-seats-now" title="Current seats">${p.seats || 0} now</span>
-            <strong class="sim-pc-seats-proj" style="color:${p.color}">${p.projSeats} seats${p.range && p.range.lo !== p.range.hi ? ` <span class="sim-pc-range" title="${pT('sim_interval_title')}">${p.range.lo}–${p.range.hi}</span>` : ''}</strong>
+            <span class="sim-pc-seats-now" >${escapeHtml(pT('now_n', { n: p.seats || 0 }))}</span>
+            <strong class="sim-pc-seats-proj">${escapeHtml(pT('seats_n', { n: p.projSeats }))}${p.range && p.range.lo !== p.range.hi ? ` <span class="sim-pc-range" title="${pT('sim_interval_title')}">${p.range.lo}–${p.range.hi}</span>` : ''}</strong>
           </div>
         </div>`;
     }).join('');
@@ -1392,8 +1478,8 @@ export function renderSimulator(allParties, totalSeatsCurrent, opts = {}) {
   const simBadgeEl = document.getElementById('simBadge');
   if (simBadgeEl) {
     simBadgeEl.textContent = opts.isLive
-      ? `🔴 LIVE projection · ${totalSeats} seats · ${simParties.filter(p => p.projSeats > 0).length} parties`
-      : `${totalSeats} seats · ${simParties.filter(p => p.projSeats > 0).length} parties`;
+      ? pT('live_proj')
+      : pT('parties_seats', { p: simParties.filter(p => p.projSeats > 0).length, s: totalSeats });
   }
 }
 
@@ -1410,39 +1496,20 @@ export function onSimSeatsChange() {
   onExpectedVotersChange();
 }
 
-/* ── STAT TREND HELPER ── */
-function _fillStatTrends(currentSeats, currentParties, currentVotes) {
-  // Trova le ultime 2 elezioni di tipo congress già nello storico
-  const congHistory = electionHistory.filter(e => e.type === 'congress');
-  if (congHistory.length < 2) return; // niente da confrontare
-
-  const prevElection = congHistory[congHistory.length - 2];
-  if (!prevElection) return;
-
-  function setTrend(elId, current, prev, formatter) {
-    const el = document.getElementById(elId);
+/* ── STAT TREND HELPER ──
+   WarEra+ 2026-12-22: il confronto è col congresso prima di quello mostrato.
+   Prima era sempre il penultimo della lista (guardando un'elezione vecchia la
+   confrontava con una dopo), e per i partiti l'ultimo congresso APERTO. */
+function _fillStatTrends(seats, parties, votes, prev) {
+  const put = (id, now, was) => {
+    const el = document.getElementById(id);
     if (!el) return;
-    if (prev == null || prev === 0) { el.textContent = ''; el.className = 'stat-trend neutral'; return; }
-    const delta = current - prev;
-    if (delta === 0) { el.textContent = '= same as prev'; el.className = 'stat-trend neutral'; return; }
-    const sign = delta > 0 ? '↑' : '↓';
-    const cls  = delta > 0 ? 'up' : 'down';
-    el.textContent = `${sign} ${formatter ? formatter(Math.abs(delta)) : Math.abs(delta)} vs prev`;
-    el.className = `stat-trend ${cls}`;
-  }
-
-  // Total seats: confronta con votesCount dell'elezione precedente se disponibile
-  const prevSeats = (prevElection.candidates || []).filter(c => c.isElected).length || null;
-  setTrend('stat-seats-trend', currentSeats, prevSeats, v => v);
-
-  // Parties: non disponibile direttamente nello storico leggero, skip silenzioso
-  // Votes
-  const prevVotes = prevElection.votesCount || null;
-  setTrend('stat-votes-trend', currentVotes, prevVotes, v => v.toLocaleString());
-
-  // Parties trend — approssimato dal numero di partiti eletti precedente
-  // Usiamo un valore in cache se disponibile
-  const cachedPrevParties = _prevCongressPartyCount;
-  setTrend('stat-parties-trend', currentParties, cachedPrevParties, v => v);
-  _prevCongressPartyCount = currentParties;
+    if (!was) { el.textContent = ''; el.className = 'stat-trend neutral'; return; }
+    const d = now - was;
+    el.textContent = d ? pT('vs_prev', { d: `${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString()}` }) : pT('same_prev');
+    el.className = `stat-trend ${d > 0 ? 'up' : d < 0 ? 'down' : 'neutral'}`;
+  };
+  put('stat-seats-trend', seats, prev && [...prev.values()].reduce((a, b) => a + b, 0));
+  put('stat-votes-trend', votes, prev?.votes);
+  put('stat-parties-trend', parties, prev?.size);
 }

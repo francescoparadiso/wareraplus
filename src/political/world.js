@@ -103,7 +103,7 @@ export async function showWorldView({ onPick } = {}) {
   view.innerHTML = `
     <div class="panel wp-pol-hist-head">
       <div>
-        <div class="wp-pol-hist-title">🌍 ${escapeHtml(pT('world_title'))}</div>
+        <div class="wp-pol-hist-title">${escapeHtml(pT('world_title'))}</div>
         <div class="wp-pol-dim">${escapeHtml(pT('world_sub'))}</div>
       </div>
     </div>

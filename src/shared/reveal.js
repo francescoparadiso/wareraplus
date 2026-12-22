@@ -102,19 +102,20 @@ const MOVES = [
     '.wp-mu-row', '.wp-mu-rank-row', '.wp-mu-mt-row', '.wp-ecn-row', '.wp-ecn-mrow', '.wp-crf-card',
     '.wp-trn-card', '.wp-trn-rrow', '.wp-trn-opp', '.wp-ac-card', '.wp-ac-riga', '.wp-tools-card', '.wp-guide-card',
     '.wp-ply-skill', '.wp-ply-gearslot', '.wp-ply-polcard', '.bs-card', '.bs-wi', '.bs-hbar-row', '.wp-btl-brow',
+    '.wp-cl-list', '.wp-gv-card', '.wp-pr-row', '.wp-pol-pres-row', '.sim-party-card', '.wp-pol-person',
   ]) },
   { cls: 'wp-in-grow', ms: 620, step: 22, max: 40, sel: each([
     '.wp-btl-fill', '.wp-btl-brow-bar > i', '.wp-btl-flowbar > i', '.bs-hbar-fill', '.bs-nshare > i',
     '.wp-nat-bar-fill', '.wp-nat-lab-bar > span', '.wp-nat-ecot-bar > i', '.wp-nat-topd-track > i',
     '.wp-trn-oppbar > span', '.wp-trn-predbar > i', '.wp-trn-predbar > b', '.wp-ply-skbar > i', '.wp-res-bar > i',
-    '.ins-prof-bar',
+    '.ins-prof-bar', '.seats-bar-fill', '.wp-cl-bar > i', '.wp-pr-track > i', '.sim-pc-bar',
   ]) },
   { cls: 'wp-in-up', ms: 520, step: 14, max: 60, sel: each(['.wp-nat-sa-bar', '.wp-mw-barra-riemp']) },
   { cls: 'wp-in-pop', ms: 380, step: 22, max: 40, wait: 260, sel: each(['.ins-prof-dot']) },
   // Le barre divise in parti si scoprono intere: far crescere ogni pezzo per
   // conto suo mostrerebbe per mezzo secondo proporzioni sbagliate.
   { cls: 'wp-draw-in', ms: 750, step: 18, max: 40, sel: each([
-    '.wp-ps-bar', '.wp-mu-comp-bar', '.bs-tbl-build', '.wp-nat-mut-split', '.wp-nat-mix-bar', '.wp-btl-face-bar',
+    '.wp-ps-bar', '.wp-mu-comp-bar', '.bs-tbl-build', '.wp-nat-mut-split', '.wp-nat-mix-bar', '.wp-btl-face-bar', '.wp-gv-comp-bar', '.wp-pr-share',
   ]) },
 ];
 const MOVE_SELECTOR = MOVES.map(m => m.sel).join(', ');

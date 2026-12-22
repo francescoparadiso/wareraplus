@@ -18,6 +18,7 @@
 
 import * as d3 from 'd3';
 import { t } from './i18n.js';
+import { pT } from './plusI18n.js';
 import { escapeHtml, APP_BASE } from './config.js';
 // WarEra+: unità militare, stile di gioco e numeri del giocatore nella
 // scheda, da getUserLite (quasi sempre già in cache di Political).
@@ -276,8 +277,8 @@ if (!W || W < (isMobile ? 260 : 340)) {
     .attr('x', textX)
     .attr('y', textY)
     .attr('fill', 'rgba(197,150,74,.7)')
-    .attr('font-size', 9)
-    .attr('font-family', 'Sora, sans-serif')
+    .attr('font-size', 11)
+    .attr('font-family', 'Inter, sans-serif')
     .text('50%+1');
 
   svg.selectAll('g.seat-group')
@@ -357,17 +358,17 @@ if (!W || W < (isMobile ? 260 : 340)) {
       const partyVotesAbs = d.partyVotes != null ? `<div class="tt-row"><span class="tt-label">${t('total_votes_label')}</span><span class="tt-val">${Number(d.partyVotes).toLocaleString()}</span></div>` : '';
       tooltip.innerHTML = `
         <div class="tt-party-header" style="border-left:3px solid ${partyColor};padding-left:8px;margin-bottom:8px;">
-          <div style="font-weight:700;font-size:.85rem;color:${partyColor};">${d.party}</div>
-          <div style="font-size:.7rem;color:var(--text3);margin-top:2px;">${partyTotal} seats · ${partySeatPct}% of parliament</div>
+          <div style="font-weight:700;font-size:13px;color:${partyColor};">${d.party}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px;">${pT('seats_n', { n: partyTotal })} (${partySeatPct}%)</div>
         </div>
-        ${d.username ? `<div class="tt-user" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 8px;background:rgba(255,255,255,0.04);border-radius:6px;">${avatarHtml}<div><strong style="font-size:.82rem;">${d.username}</strong><div style="font-size:.68rem;color:var(--text3);margin-top:1px;">Seat ${d.seatIdx + 1} of ${d.total}</div></div></div>` : `<div style="font-size:.72rem;color:var(--text3);margin-bottom:6px;">Seat ${d.seatIdx + 1} of ${d.total}</div>`}
-        <div class="tt-stats" style="display:flex;flex-direction:column;gap:3px;font-size:.72rem;">
-          <div class="tt-row"><span class="tt-label">Seats</span><span class="tt-val">${partyTotal} / ${totalAll}</span></div>
-          <div class="tt-row"><span class="tt-label">Seat share</span><span class="tt-val" style="color:${partyColor}">${partySeatPct}%</span></div>
+        ${d.username ? `<div class="tt-user" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 8px;background:rgba(255,255,255,0.04);border-radius:6px;">${avatarHtml}<div><strong style="font-size:13px;">${d.username}</strong><div style="font-size:12px;color:var(--text3);margin-top:1px;">${pT('seat_of', { i: d.seatIdx + 1, n: d.total })}</div></div></div>` : `<div style="font-size:12px;color:var(--text3);margin-bottom:6px;">${pT('seat_of', { i: d.seatIdx + 1, n: d.total })}</div>`}
+        <div class="tt-stats" style="display:flex;flex-direction:column;gap:3px;font-size:12px;">
+          <div class="tt-row"><span class="tt-label">${t('col_seats')}</span><span class="tt-val">${partyTotal} / ${totalAll}</span></div>
+          <div class="tt-row"><span class="tt-label">${pT('seat_share')}</span><span class="tt-val" style="color:${partyColor}">${partySeatPct}%</span></div>
           ${partyVotesPct}
           ${partyVotesAbs}
         </div>
-        ${d.userId ? '<div style="font-size:.63rem;color:var(--gold);margin-top:6px;opacity:.8;">click for player card ↗</div>' : ''}
+        ${d.userId ? `<div style="font-size:12px;color:var(--gold);margin-top:6px;opacity:.8;">${pT('open_card')}</div>` : ''}
       `;
     })
     .on('mousemove', event => {
@@ -389,23 +390,22 @@ if (!W || W < (isMobile ? 260 : 340)) {
   svg.append('text')
     .attr('x', cx).attr('y', cy - 6)
     .attr('text-anchor', 'middle')
-    .attr('fill', '#535e72')
-    .attr('font-size', 10)
-    .attr('font-family', 'Sora, sans-serif')
-    .text(`${totalSeats} seggi`);
+    .attr('class', 'wp-pol-seatcount')
+    .attr('font-size', 13)
+    .attr('font-family', 'Inter, sans-serif')
+    .text(pT('seats_n', { n: totalSeats }));
 
   sorted.forEach(p => {
     const seatPct = totalSeats > 0 ? ((p.seats / totalSeats) * 100).toFixed(1) : '0';
     const votePct = totalVotesAll > 0 && p.votes > 0 ? ((p.votes / totalVotesAll) * 100).toFixed(1) : null;
     const el = document.createElement('div');
     el.className = 'leg-item leg-toggle';
-    el.title = `${p.name} — ${p.seats} seats (${seatPct}%)${votePct ? ` · ${votePct}% votes` : ''}`;
+    el.title = `${p.name}: ${pT('seats_n', { n: p.seats })} (${seatPct}%)${votePct ? `, ${pT('pct_votes', { p: votePct })}` : ''}`;
     el.innerHTML = `
       <span class="leg-dot" style="background:${p.color}"></span>
       <span class="leg-name">${p.abbr || p.name}</span>
       <span class="leg-seats">${p.seats}</span>
-      <span class="leg-pct" style="color:${p.color};opacity:.75;font-size:.65rem;margin-left:2px;">${seatPct}%</span>
-      ${votePct ? `<span class="leg-vote-pct" style="font-size:.6rem;color:var(--text3);margin-left:3px;" title="${votePct}% of votes">🗳${votePct}%</span>` : ''}
+      <span class="leg-pct">${seatPct}%</span>
     `;
     el.style.cursor = 'pointer';
     el.addEventListener('click', () => {
@@ -428,6 +428,16 @@ if (!W || W < (isMobile ? 260 : 340)) {
     return { x, y, color: d.color };
   }));
   _lastRenderData = { parties, container, legendContainer, tooltip };
+}
+
+/** WarEra+: accende i seggi di un partito e smorza gli altri (dalla tabella).
+ *  Con le classi e non con l'opacità inline: quella la usano già l'ingresso
+ *  animato e la legenda, e si pesterebbero i piedi. */
+export function focusSeats(container, party) {
+  const svg = d3.select(container).select('svg');
+  if (svg.empty()) return;
+  svg.classed('wp-pol-focused', !!party)
+    .selectAll('g.seat-group').classed('wp-pol-lit', d => d?.party === party);
 }
 
 /* ── PLAYER CARD MODAL ── */
@@ -467,21 +477,21 @@ export function openPlayerCard(d) {
         <div class="pc-bar-track">
           <div class="pc-bar-fill" style="background:${partyColor};width:0%;" data-w="${votePct}"></div>
         </div>
-        <div class="pc-bar-caption">${d.partyRank && d.total > 1 ? (isTopOfParty ? 'Top of the party' : `${votePct}% of the party's top vote-getter`) : ''}</div>
+        <div class="pc-bar-caption">${d.partyRank && d.total > 1 ? (isTopOfParty ? escapeHtml(pT('pc_top')) : escapeHtml(pT('pc_pct_top', { p: votePct }))) : ''}</div>
       </div>
 
       <div class="pc-stats-grid">
         ${d.level != null ? `
-          <div class="pc-stat"><span class="pc-stat-label">Level</span><span class="pc-stat-val">⭐ ${d.level}</span></div>
+          <div class="pc-stat"><span class="pc-stat-label">${pT('pc_level')}</span><span class="pc-stat-val">⭐ ${d.level}</span></div>
         ` : ''}
-        <div class="pc-stat"><span class="pc-stat-label">Seat</span><span class="pc-stat-val">${d.seatIdx + 1} / ${d.total}</span></div>
-        ${d.partyMembers != null ? `<div class="pc-stat"><span class="pc-stat-label">Party members</span><span class="pc-stat-val">${d.partyMembers}</span></div>` : ''}
-        ${seatShare ? `<div class="pc-stat"><span class="pc-stat-label">Party vote share</span><span class="pc-stat-val" style="color:${partyColor}">${seatShare}</span></div>` : ''}
+        <div class="pc-stat"><span class="pc-stat-label">${pT('pc_seat')}</span><span class="pc-stat-val">${d.seatIdx + 1} / ${d.total}</span></div>
+        ${d.partyMembers != null ? `<div class="pc-stat"><span class="pc-stat-label">${pT('pc_members')}</span><span class="pc-stat-val">${d.partyMembers}</span></div>` : ''}
+        ${seatShare ? `<div class="pc-stat"><span class="pc-stat-label">${pT('pc_share')}</span><span class="pc-stat-val" style="color:${partyColor}">${seatShare}</span></div>` : ''}
         ${d.partyVotes != null ? `<div class="pc-stat"><span class="pc-stat-label">${t('party_total_votes_label')}</span><span class="pc-stat-val">${Number(d.partyVotes).toLocaleString()}</span></div>` : ''}
       </div>
 
       <div class="pc-plus"><div class="pc-plus-dim">…</div></div>
-      <a class="pc-profile-link" href="${APP_BASE}/user/${d.userId}" target="_blank" rel="noopener">Open profile ↗</a>
+      <a class="pc-profile-link" href="${APP_BASE}/user/${d.userId}" target="_blank" rel="noopener">${pT('pc_profile')}</a>
     </div>
   `;
   document.body.appendChild(overlay);

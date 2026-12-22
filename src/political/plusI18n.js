@@ -13,6 +13,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { getLang } from './i18n.js';
+import { NAV_DICT } from './navI18n.js';
 
 const DICT = {
   en: {
@@ -663,7 +664,8 @@ const CL_DICT = {
 
 export function pT(key, vars) {
   const lang = getLang() || 'en';
-  let s = DICT[lang]?.[key] ?? CL_DICT[lang]?.[key] ?? DICT.en[key] ?? CL_DICT.en[key] ?? key;
+  let s = DICT[lang]?.[key] ?? CL_DICT[lang]?.[key] ?? NAV_DICT[lang]?.[key]
+    ?? DICT.en[key] ?? CL_DICT.en[key] ?? NAV_DICT.en[key] ?? key;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
   return s;
 }

@@ -10,6 +10,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { updateBackParams } from '../app/backNav.js';
+import { navOnView } from './nav.js';
 
 const NEW_VIEWS = { history: 'wp-pol-history-view', world: 'wp-pol-world-view', votes: 'wp-pol-votes-view' };
 
@@ -24,7 +25,6 @@ export function hideWpPlusViews() {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   }
-  document.querySelectorAll('#wp-political-root .wp-pol-nav-btn.active').forEach(b => b.classList.remove('active'));
 }
 
 /** Nasconde tutto tranne la vista WarEra+ `which`. */
@@ -42,7 +42,5 @@ export function hideOtherViews(which) {
     const el = document.getElementById(id);
     if (el && k !== which) el.style.display = 'none';
   }
-  document.querySelectorAll('#wp-political-root .wp-pol-nav-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.view === which);
-  });
+  navOnView(which);
 }

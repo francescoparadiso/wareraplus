@@ -12,6 +12,7 @@
 
 import TomSelect from 'tom-select';
 import { t } from './i18n.js';
+import { pT } from './plusI18n.js';
 import { escapeHtml, minVotesToWin } from './config.js';
 
 let _endorsementGroups = [];
@@ -120,7 +121,7 @@ function renderEndorsementGroups(members, partyId) {
         <img src="${candidate.avatarUrl || ''}" class="candidate-avatar" onerror="this.src=''">
         <div class="candidate-info">
           <div class="candidate-name">${escapeHtml(candidate.username)}</div>
-          <div class="candidate-role">Candidate</div>
+          <div class="candidate-role">${pT('org_candidate')}</div>
         </div>
         <div class="candidate-stats">
           <span class="supporter-count" title="Includes the candidate's own vote (autovote)">${supporters.length + 1} / ${minVotesToWin}</span>
@@ -130,7 +131,7 @@ function renderEndorsementGroups(members, partyId) {
     ` : `
       <div class="candidate-card empty">
         <div class="candidate-info">
-          <div class="candidate-name">No candidate selected</div>
+          <div class="candidate-name">${pT('org_no_candidate')}</div>
           <button class="select-candidate-btn" data-group-idx="${idx}">+ Select candidate</button>
         </div>
       </div>
@@ -151,11 +152,11 @@ function renderEndorsementGroups(members, partyId) {
     return `
       <div class="endorsement-group-card" data-group-idx="${idx}">
         <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
-          <button class="group-remove" data-group-idx="${idx}" style="background:none;border:none;color:var(--red);font-size:1.2rem;cursor:pointer;">✕</button>
+          <button class="group-remove" data-group-idx="${idx}" style="background:none;border:none;color:var(--red);font-size:18px;cursor:pointer;">✕</button>
         </div>
         ${candidateCard}
         <div class="group-supporters">
-          <div class="supporter-list">${supportersHtml || '<em>No supporters yet</em>'}</div>
+          <div class="supporter-list">${supportersHtml || `<em>${pT('org_no_supporters')}</em>`}</div>
           <div class="add-supporter">
             <select class="supporter-select" data-group-idx="${idx}" style="width:auto;flex:1;">
               <option value="">-- Add supporter --</option>
@@ -193,7 +194,7 @@ function initTomSelectForSupporters(members) {
   document.querySelectorAll('.supporter-select').forEach(select => {
     if (select.tomselect) select.tomselect.destroy();
     const ts = new TomSelect(select, {
-      placeholder: 'Search member...', allowEmptyOption: true, create: false, sortField: 'text',
+      placeholder: pT('org_search'), allowEmptyOption: true, create: false, sortField: 'text',
       render: _tomSelectMemberRender(members),
     });
     // Se il controllo è vicino al fondo dello schermo apri la tendina verso
@@ -262,14 +263,14 @@ function openCandidateSelector(groupIdx, members, partyId) {
   dialog.className = 'candidate-selector-dialog';
   dialog.innerHTML = `
     <div class="dialog-content">
-      <h3>Select Candidate</h3>
+      <h3>${pT('org_select')}</h3>
       <select id="temp-candidate-select" style="width:100%;">
         <option value="">-- Choose candidate --</option>
         ${members.map(m => `<option value="${m._id}">${escapeHtml(m.username)}</option>`).join('')}
       </select>
       <div class="dialog-buttons">
-        <button id="confirm-candidate">Confirm</button>
-        <button id="cancel-candidate">Cancel</button>
+        <button id="confirm-candidate">${pT('org_confirm')}</button>
+        <button id="cancel-candidate">${pT('org_cancel')}</button>
       </div>
     </div>
   `;
@@ -283,7 +284,7 @@ function openCandidateSelector(groupIdx, members, partyId) {
 
   const selectEl = dialog.querySelector('#temp-candidate-select');
   const ts = new TomSelect(selectEl, {
-    placeholder: 'Search member...', allowEmptyOption: true, create: false, sortField: 'text',
+    placeholder: pT('org_search'), allowEmptyOption: true, create: false, sortField: 'text',
     render: _tomSelectMemberRender(members),
   });
   const close = () => { try { ts.destroy(); } catch (_) {} dialog.remove(); };

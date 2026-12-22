@@ -9,6 +9,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { localFetch } from './api.js';
+import { pT } from './plusI18n.js';
 import { getAllCountries } from '../shared/countries.js';
 import { fetchElectionsForCountriesViaCache, fetchOpenElectionsViaCache, normalizeElectionsAny } from '../diplomacy/cacheClient.js';
 import { trpcBatch } from '../diplomacy/utils.js';
@@ -67,10 +68,10 @@ function _rebuildTickerContent() {
   const track = document.getElementById('tickerTrack');
   if (!track) return;
 
-  const msgs = _tickerMessages.length ? _tickerMessages : ['📡 Loading global elections...'];
+  const msgs = _tickerMessages.length ? _tickerMessages : [pT('tk_wait')];
   // triple so we always have content ahead while looping
   const html = [...msgs, ...msgs, ...msgs]
-    .map(msg => `<span class="ticker-message">🔹 ${msg}</span><span class="ticker-sep">✦</span>`)
+    .map(msg => `<span class="ticker-message">${msg}</span><span class="ticker-sep" aria-hidden="true"></span>`)
     .join('');
   track.innerHTML = html;
 
@@ -179,7 +180,7 @@ async function fetchAllElectionsOnce() {
     const messages = relevant.map((r, idx) => {
       const { e, countryName, start, end } = r;
       const detail    = details[idx];
-      const type      = e.type === 'president' ? 'PRES' : 'CONG';
+      const type      = pT(e.type === 'president' ? 'tk_pres' : 'tk_cong');
       // WarEra+ : la data segue la LINGUA SCELTA nell'app, non quella del
       // browser. Con `undefined` un browser italiano scriveva "24 ago"
       // dentro una frase in inglese, dove "ago" si legge come "fa": stessa
@@ -190,8 +191,8 @@ async function fetchAllElectionsOnce() {
 
       if (now < start) {
         const candidateCount = detail?.candidateCount ?? detail?.candidates?.length ?? 0;
-        let msg = `${countryName} ${type} · candidacy open · voting starts ${startDate}`;
-        if (candidateCount > 0) msg += ` (${candidateCount} candidates)`;
+        let msg = pT('tk_cand', { c: countryName, t: type, d: startDate });
+        if (candidateCount > 0) msg += pT('tk_cand_n', { n: candidateCount });
         return msg;
       } else {
         let voterCount = 0;
@@ -202,17 +203,17 @@ async function fetchAllElectionsOnce() {
             voterCount = detail.candidates?.reduce((s, c) => s + (c.voteCount || 0), 0) || 0;
           }
         }
-        let msg = `${countryName} ${type} · 🔴 live · ends ${endDate}`;
-        if (voterCount > 0) msg += ` · ${voterCount.toLocaleString()} votes`;
+        let msg = pT('tk_live', { c: countryName, t: type, d: endDate });
+        if (voterCount > 0) msg += pT('tk_live_n', { n: voterCount.toLocaleString() });
         return msg;
       }
     });
 
-    _tickerMessages = messages.length ? messages.slice(0, 30) : ['✅ No ongoing or upcoming elections worldwide'];
+    _tickerMessages = messages.length ? messages.slice(0, 30) : [pT('tk_none')];
     _rebuildTickerContent();
   } catch (err) {
     console.warn('Ticker error:', err);
-    _tickerMessages = ['⚠️ Unable to load worldwide election data'];
+    _tickerMessages = [pT('tk_err')];
     _rebuildTickerContent();
   }
 }
@@ -272,7 +273,7 @@ export function startTicker() {
     'transform:translateX(0)',
     'padding-left:0',
   ].join(';');
-  container.innerHTML = '<span class="ticker-message">📡 Loading global elections...</span>';
+  container.innerHTML = `<span class="ticker-message">${pT('tk_wait')}</span>`;
 
   // Start RAF loop
   _tickerPos    = 0;

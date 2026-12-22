@@ -47,6 +47,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { t } from './i18n.js';
+import { pT } from './plusI18n.js';
 import {
   escapeHtml, APP_BASE,
   currentCountryId, setCurrentCountryId,
@@ -408,7 +409,7 @@ function _renderSemicircle(seatsIn) {
           ${seat.partyRank ? `<div class="senate-card-hover-row">Rank in party: #${seat.partyRank} of ${seat.total}</div>` : ''}
           ${seat.partyVotesPct != null ? `<div class="senate-card-hover-row">${t('party_vote_share_label')}: ${seat.partyVotesPct}%</div>` : ''}
           ${seat.partyVotes != null ? `<div class="senate-card-hover-row">${t('party_total_votes_label')}: ${_fmt(seat.partyVotes)}</div>` : ''}
-          ${seat.partyMembers != null ? `<div class="senate-card-hover-row">Party members: ${seat.partyMembers}</div>` : ''}
+          ${seat.partyMembers != null ? `<div class="senate-card-hover-row">${pT('pc_members')}: ${seat.partyMembers}</div>` : ''}
           <div class="senate-card-hover-row" style="opacity:.7;margin-top:4px;">click for full profile ↗</div>
         </div>
       `;
@@ -562,7 +563,7 @@ function _buildPartyLabels(arranged, cx, cy, baseRadius, W, H) {
     const nameId = makeArcPath(nameR);
     const nameFontSize = Math.max(9, Math.min(13, arcLenAtName / Math.max(6, (g.name || '?').length * 0.62)));
     const nameText = document.createElementNS(NS, 'text');
-    nameText.setAttribute('font-family', 'Sora, sans-serif');
+    nameText.setAttribute('font-family', 'Inter, sans-serif');
     nameText.setAttribute('font-weight', '700');
     nameText.setAttribute('font-size', nameFontSize.toFixed(1));
     nameText.setAttribute('fill', g.color || '#c5964a');
@@ -581,7 +582,7 @@ function _buildPartyLabels(arranged, cx, cy, baseRadius, W, H) {
     const subId = makeArcPath(subR);
     const subLabel = `${_fmt(g.partyVotes != null ? g.partyVotes : g.votesSum)} ${t('votes_suffix') || 'voti'} · ${g.seatCount} ${t('col_seats') || 'eletti'}`;
     const subText = document.createElementNS(NS, 'text');
-    subText.setAttribute('font-family', 'Sora, sans-serif');
+    subText.setAttribute('font-family', 'Inter, sans-serif');
     subText.setAttribute('font-weight', '500');
     subText.setAttribute('font-size', '8.5');
     subText.setAttribute('fill', '#9aa2b4');
@@ -1009,9 +1010,9 @@ function _injectStyles() {
       overflow-y:auto; padding:16px 14px 20px;
       background: linear-gradient(180deg, rgba(10,8,6,.92), rgba(8,6,5,.88));
       border-left: 1px solid rgba(197,150,74,.15);
-      font-family:"Sora",sans-serif; color:#dde2ec;
+      font-family: inherit; color:#dde2ec;
     }
-    #wp-political-root .sps-empty { margin-top:40%; text-align:center; color:#5f6a80; font-size:.82rem; }
+    #wp-political-root .sps-empty { margin-top:40%; text-align:center; color:#5f6a80; font-size:13px; }
     #wp-political-root .sps-party {
       margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,.06);
     }
@@ -1019,11 +1020,11 @@ function _injectStyles() {
     #wp-political-root .sps-party-header { display:flex; align-items:center; gap:8px; }
     #wp-political-root .sps-dot { width:10px; height:10px; border-radius:50%; flex:0 0 auto; box-shadow:0 0 8px -1px var(--pc); }
     #wp-political-root .sps-party-name {
-      font-size:.8rem; font-weight:700; color:#f2e6c8; flex:1; min-width:0;
+      font-size:12px; font-weight:700; color:#f2e6c8; flex:1; min-width:0;
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     }
-    #wp-political-root .sps-party-seats { font-size:.68rem; font-weight:700; color:#e8c97a; flex:0 0 auto; }
-    #wp-political-root .sps-party-votes { font-size:.66rem; color:#8892a4; margin:3px 0 8px 18px; }
+    #wp-political-root .sps-party-seats { font-size:12px; font-weight:700; color:#e8c97a; flex:0 0 auto; }
+    #wp-political-root .sps-party-votes { font-size:12px; color:#8892a4; margin:3px 0 8px 18px; }
     #wp-political-root .sps-members { display:flex; flex-direction:column; gap:4px; }
     #wp-political-root .sps-member {
       display:flex; align-items:center; gap:7px; padding:5px 6px; border-radius:7px;
@@ -1033,18 +1034,18 @@ function _injectStyles() {
     #wp-political-root .sps-avatar {
       width:22px; height:22px; border-radius:50%; flex:0 0 auto; background-color:#1a1410;
       background-size:cover; background-position:center; border:1px solid rgba(232,201,122,.3);
-      display:flex; align-items:center; justify-content:center; font-size:.62rem; color:#e8c97a;
+      display:flex; align-items:center; justify-content:center; font-size:12px; color:#e8c97a;
     }
-    #wp-political-root .sps-member-name { font-size:.72rem; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    #wp-political-root .sps-member-votes { font-size:.7rem; font-weight:700; color:#e8c97a; flex:0 0 auto; }
-    #wp-political-root .sps-member-pct { font-size:.62rem; color:#8892a4; flex:0 0 auto; width:34px; text-align:right; }
+    #wp-political-root .sps-member-name { font-size:12px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #wp-political-root .sps-member-votes { font-size:12px; font-weight:700; color:#e8c97a; flex:0 0 auto; }
+    #wp-political-root .sps-member-pct { font-size:12px; color:#8892a4; flex:0 0 auto; width:34px; text-align:right; }
 
     #wp-political-root .senate-stats-bar {
       position:absolute; left:0; right:${SIDEBAR_W}px; bottom:0; height:${BOTTOMBAR_H}px; z-index:40;
       display:flex; align-items:center; gap:14px; padding:0 18px;
       background: linear-gradient(180deg, rgba(8,6,5,.9), rgba(6,5,4,.98));
       border-top:1px solid rgba(197,150,74,.12);
-      font-family:"Sora",sans-serif; font-size:.72rem; color:#c9c4b8;
+      font-family: inherit; font-size:12px; color:#c9c4b8;
     }
     #wp-political-root .ssb-chip { white-space:nowrap; }
     #wp-political-root .ssb-chip b { color:#e8c97a; }
@@ -1057,7 +1058,7 @@ function _injectStyles() {
       background: linear-gradient(160deg, rgba(20,16,12,.85), rgba(10,8,6,.8));
       border:1px solid rgba(197,150,74,.18); border-radius:12px;
       backdrop-filter: blur(6px);
-      font-family:"Sora",sans-serif; pointer-events:none;
+      font-family: inherit; pointer-events:none;
       max-width: 320px;
     }
     #wp-political-root .scb-top { display:flex; align-items:center; gap:10px; }
@@ -1065,7 +1066,7 @@ function _injectStyles() {
     #wp-political-root .scb-flag-fallback {
       width:40px; height:28px; border-radius:4px; flex:0 0 auto;
       display:flex; align-items:center; justify-content:center;
-      background: rgba(197,150,74,.15); color:#e8c97a; font-weight:700; font-size:.72rem;
+      background: rgba(197,150,74,.15); color:#e8c97a; font-weight:700; font-size:12px;
       box-shadow:0 0 0 1px rgba(255,255,255,.1);
     }
     /* ── GOVERNMENT BOX: centrata sull'area emiciclo (non sull'intera finestra) ── */
@@ -1089,17 +1090,17 @@ function _injectStyles() {
       border: 1px solid rgba(197,150,74,.22);
       border-radius: 12px;
       backdrop-filter: blur(8px);
-      font-family: "Sora", sans-serif;
+      font-family: inherit;
       pointer-events: auto;
       max-width: 480px;
       min-width: 220px;
     }
     #wp-political-root .scb-gov-title {
-      font-size: .65rem;
+      font-size: 12px;
       font-weight: 700;
       color: #e8c97a;
-      text-transform: uppercase;
-      letter-spacing: .07em;
+      text-transform:none;
+      letter-spacing:0;
       margin-bottom: 2px;
     }
     #wp-political-root .scb-gov-president-row {
@@ -1134,7 +1135,7 @@ function _injectStyles() {
       min-width: 0;
     }
     #wp-political-root .scb-gov-member-name {
-      font-size: .74rem;
+      font-size: 12px;
       font-weight: 700;
       color: #f2e6c8;
       white-space: nowrap;
@@ -1143,14 +1144,14 @@ function _injectStyles() {
       max-width: 110px;
     }
     #wp-political-root .scb-gov-member-president .scb-gov-member-name {
-      font-size: .82rem;
+      font-size: 13px;
       max-width: 140px;
     }
     #wp-political-root .scb-gov-member-role {
-      font-size: .6rem;
+      font-size: 12px;
       color: #8892a4;
-      text-transform: uppercase;
-      letter-spacing: .04em;
+      text-transform:none;
+      letter-spacing:0;
       white-space: nowrap;
     }
     #wp-political-root .scb-gov-member-president .scb-gov-member-role {
@@ -1169,12 +1170,12 @@ function _injectStyles() {
       align-items: center;
       justify-content: center;
       background: rgba(197,150,74,.15);
-      font-size: .8rem;
+      font-size: 12px;
     }
     /* WarEra+ 2026-11-08: governo con molti ministri (fino a 20). */
     #wp-political-root .scb-gov-count {
       display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px;
-      background: rgba(232,201,122,.12); color: #e8c97a; font-size: .6rem;
+      background: rgba(232,201,122,.12); color: #e8c97a; font-size: 12px;
     }
     #wp-political-root .scb-gov-member-role {
       max-width: 150px; overflow: hidden; text-overflow: ellipsis;
@@ -1185,12 +1186,12 @@ function _injectStyles() {
     #wp-political-root .scb-gov-face {
       width: 24px; height: 24px; border-radius: 50%; object-fit: cover;
       box-shadow: 0 0 0 1px rgba(255,255,255,.15); cursor: help;
-      display: inline-flex; align-items: center; justify-content: center; font-size: .7rem;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
     }
     #wp-political-root .scb-gov-more {
       margin-left: 4px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
       border: 1px solid rgba(232,201,122,.3); background: rgba(232,201,122,.08);
-      color: #e8c97a; font: 600 .62rem "Sora", sans-serif; text-transform: uppercase; letter-spacing: .04em;
+      color: #e8c97a; font: 600 12px inherit; text-transform:none; letter-spacing:0;
     }
     #wp-political-root .scb-gov-more:hover { background: rgba(232,201,122,.16); }
     #wp-political-root .scb-gov-list {
@@ -1208,13 +1209,13 @@ function _injectStyles() {
       height: 44px;
       box-shadow: 0 0 0 2px #e8c97a, 0 0 14px -2px rgba(232,201,122,.7);
     }
-    #wp-political-root .scb-name { font-size:1.05rem; font-weight:700; color:#f2e6c8; line-height:1.15; }
+    #wp-political-root .scb-name { font-size:18px; font-weight:700; color:#f2e6c8; line-height:1.15; }
     #wp-political-root .scb-stats { display:flex; flex-wrap:wrap; gap:14px 18px; }
     #wp-political-root .scb-stats-extra { padding-top:8px; border-top:1px solid rgba(197,150,74,.15); }
     #wp-political-root .scb-stat { display:flex; flex-direction:column; min-width:0; }
-    #wp-political-root .scb-stat-val { font-size:1rem; font-weight:700; color:#e8c97a; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px; }
-    #wp-political-root .scb-stats-extra .scb-stat-val { font-size:.86rem; }
-    #wp-political-root .scb-stat-label { font-size:.62rem; color:#8892a4; text-transform:uppercase; letter-spacing:.03em; }
+    #wp-political-root .scb-stat-val { font-size:18px; font-weight:700; color:#e8c97a; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px; }
+    #wp-political-root .scb-stats-extra .scb-stat-val { font-size:14px; }
+    #wp-political-root .scb-stat-label { font-size:12px; color:#8892a4; text-transform:none; letter-spacing:0; }
 
     @media (max-width: 1000px) {
       #wp-political-root .senate-party-sidebar { width:0; padding:0; border:none; overflow:hidden; }

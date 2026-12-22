@@ -3344,6 +3344,9 @@ function _skipPoliticalRoot(el) {
 
 /** Applica le traduzioni a tutti gli elementi con data-i18n* nel documento (shell). */
 export function applyTranslations(root = document) {
+  // WarEra+: <html lang> segue la lingua scelta (era fisso su «it»): lo leggono
+  // le date di molte viste, il correttore e i lettori di schermo.
+  document.documentElement.lang = _lang;
   root.querySelectorAll('[data-i18n]').forEach(el => {
     if (_skipPoliticalRoot(el)) return;
     el.textContent = t(el.getAttribute('data-i18n'));

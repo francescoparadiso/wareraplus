@@ -1602,6 +1602,9 @@ export function getLang() { return _i18nLang; }
 
 function _applyDirection(lang) {
   document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+  // WarEra+: anche la lingua. Il tag <html> diceva sempre «it», e le date
+  // scritte con documentElement.lang uscivano in italiano in tutte le lingue.
+  document.documentElement.lang = lang;
 }
 
 export function setLang(lang) {
@@ -1640,7 +1643,9 @@ function _politicalRoot() {
 export function applyStaticTranslations() {
   const root = _politicalRoot();
   root.querySelectorAll('[data-i18n]').forEach(el => {
-    el.textContent = t(el.getAttribute('data-i18n'));
+    // WarEra+: i testi originali cominciano quasi tutti con un'emoji («📥 Esporta
+    // CSV», «👥 Popolazione»): in una fila di etichette fa rumore e non dice niente.
+    el.textContent = t(el.getAttribute('data-i18n')).replace(/^[^\p{L}\p{N}+—(%]+/u, '');
   });
   root.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     el.placeholder = t(el.getAttribute('data-i18n-placeholder'));

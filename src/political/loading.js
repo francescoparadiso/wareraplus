@@ -21,6 +21,8 @@
    che garantiscono l'ordine di inizializzazione per costruzione.
    ══════════════════════════════════════════════════════════════ */
 
+import { t } from './i18n.js';
+
 let _pendingRequests = 0;
 let _loadingTimer = null;
 let _stuckTimer = null;
@@ -45,7 +47,8 @@ export function showLoading(message = 'Loading...', isManual = false) {
 
   if (_loadingTimer) clearTimeout(_loadingTimer);
 
-  msgSpan.textContent = message;
+  // WarEra+: prima ci finiva il nome dell'endpoint («Fetching /election…»).
+  msgSpan.textContent = t('loading');
   toast.style.opacity = '1';
 
   // Aggiorna barra di progresso (simula indeterminate se non abbiamo percentuale)

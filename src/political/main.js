@@ -36,6 +36,9 @@ import '../styles/political.css';
 // WarEra+: le aggiunte di Political — collegamenti, Storia, Mondo — con il
 // loro foglio di stile e il loro dizionario (non toccano quelli originali).
 import '../styles/politicalPlus.css';
+// Il disegno del 2026-12-22: ultimo, perché ricolora e riordina quello sopra.
+import '../styles/politicalIns.css';
+import { initNav, navOnView, latestOf, renderHead, refreshNavTexts, setShownElection, currentTab } from './nav.js';
 import { initPoliticalLinks } from './links.js';
 import { showHistoryView, isHistoryViewOpen } from './history.js';
 import { showWorldView, isWorldViewOpen } from './world.js';
@@ -105,6 +108,10 @@ let _stopBackgroundCanvas = null;
 // "Caricamento elezione..." senza mai aprire il senato.
 let _resolvePreviousLoad = null;
 
+// WarEra+: chi cambia linguetta mentre un'elezione si carica resta dove è
+// andato. Prima, a dati arrivati, la vista elettorale tornava davanti da sola.
+let _navSeq = 0;
+
 export async function loadElection(id) {
   // Se non viene passato un id, usa quello selezionato nel dropdown
   let electionId = id;
@@ -130,6 +137,7 @@ export async function loadElection(id) {
   // (successo, errore o early-return), così chi fa `await loadElection(id)`
   // (es. SenateView) ottiene davvero i dati aggiornati, invece di risolversi
   // subito e leggere lastElectedParties ancora vecchio.
+  const seq = _navSeq;
   return new Promise(resolveOuter => {
     _resolvePreviousLoad = resolveOuter;
     setPendingRequest({});
@@ -142,6 +150,7 @@ export async function loadElection(id) {
         setPendingRequest({ controller });
 
         const election = await localFetch('/election', { id: electionId });
+        if (seq !== _navSeq) return;
 
         if (congressCountdownInterval) { clearInterval(congressCountdownInterval); setCongressCountdownInterval(null); }
         if (presCountdown) { clearInterval(presCountdown); setPresCountdown(null); }
@@ -154,6 +163,7 @@ export async function loadElection(id) {
           return;
         }
 
+        setShownElection(election);
         const isLatestPresidential = (election.type === 'president' && election._id === latestPresidentialElectionId);
         setCurrentIsLatestPresidential(isLatestPresidential);
 
@@ -195,6 +205,7 @@ async function _onCountryChange(newCountryId) {
   setCurrentCountryId(newCountryId);
   const _historyWasOpen = isHistoryViewOpen();
   const _votesWereOpen = isVotesViewOpen();
+  const _partyWasOpen = currentTab() === 'party';
 
   // BUG FIX: quando questa funzione è invocata programmaticamente da
   // initPoliticalView() (riapertura per una nazione diversa da quella già
@@ -229,8 +240,9 @@ async function _onCountryChange(newCountryId) {
     const countries = await getAllCountries();
     setCurrentCountryData(countries.find(c => c._id === newCountryId) || null);
   } catch (_) { setCurrentCountryData(null); }
+  renderHead();
 
-  setStatus('Loading…', 'loading');
+  setStatus(t('loading'), 'loading');
   try {
     await loadPartiesForCountry(currentCountryId);
     await loadElectionsHistory();
@@ -240,7 +252,7 @@ async function _onCountryChange(newCountryId) {
     trackEvent('country-change', { country: currentCountryId });
   } catch (err) {
     console.error('Error switching country:', err);
-    setStatus('Error loading data', 'error');
+    setStatus(t('generic_error', { msg: err.message }), 'error');
   }
 
   // WarEra+: chi stava guardando la Storia resta sulla Storia, della nazione
@@ -251,12 +263,11 @@ async function _onCountryChange(newCountryId) {
   if (_votesWereOpen) showVotesView(newCountryId);
   _syncTitle(newCountryId);
 
-  if (document.getElementById('party-view').style.display !== 'none') {
-    loadPartiesForSelector();
+  // …e per i Partiti: si apre il primo della nazione nuova.
+  if (_partyWasOpen) {
     setCurrentPartyId(null);
     localStorage.removeItem('preferredPartyId');
-    document.getElementById('partySelect').tomselect?.setValue('');
-    loadPartyDetails(null);
+    showPartyView({ loadPartiesForSelector, loadPartyDetails });
   }
 }
 
@@ -292,7 +303,10 @@ function _mountTemplate() {
 }
 
 function _wireDeps() {
-  setCongressDeps({ loadElection });
+  setCongressDeps({
+    loadElection,
+    openParty: (id) => { setCurrentPartyId(id); showPartyView({ loadPartiesForSelector, loadPartyDetails }); },
+  });
   setPresidentialDeps({ loadElection });
   SenateView.setSenateDeps({ loadElection, getGovernmentWithDetails, loadPartiesForCountry });
 }
@@ -301,23 +315,33 @@ function _wireEventListeners() {
   if (_listenersWired) return;
   _listenersWired = true;
 
-  document.getElementById('partyViewBtn')?.addEventListener('click', () => showPartyView({ loadPartiesForSelector, loadPartyDetails }));
-
-  /* WarEra+: Storia, Mondo, e il ponte verso Statistiche nazioni */
-  document.getElementById('wpPolHistoryBtn')?.addEventListener('click', () => {
-    _closeSenateIfOpen();
-    showHistoryView(currentCountryId);
-    trackEvent('political-history-open', { country: currentCountryId });
-  });
-  document.getElementById('wpPolWorldBtn')?.addEventListener('click', () => {
-    _closeSenateIfOpen();
-    showWorldView({ onPick: _pickCountryFromWorld });
-    trackEvent('political-world-open');
-  });
-  document.getElementById('wpPolVotesBtn')?.addEventListener('click', () => {
-    _closeSenateIfOpen();
-    showVotesView(currentCountryId);
-    trackEvent('political-votes-open', { country: currentCountryId });
+  /* WarEra+: cosa apre ogni linguetta (nav.js tiene il segno). */
+  initNav({
+    parl: () => { _closeSenateIfOpen(); _openElection(latestOf('congress')); },
+    // Il simulatore è un pannello del congresso: serve un congresso già votato.
+    sim: () => { _closeSenateIfOpen(); _openElection(latestOf('congress', { started: true }) || latestOf('congress')); },
+    gov: () => { _closeSenateIfOpen(); _openElection(latestOf('president')); },
+    party: (partyId) => {
+      _leaveElections();
+      if (partyId) setCurrentPartyId(partyId);
+      showPartyView({ loadPartiesForSelector, loadPartyDetails });
+    },
+    history: () => {
+      _leaveElections();
+      showHistoryView(currentCountryId);
+      trackEvent('political-history-open', { country: currentCountryId });
+    },
+    world: () => {
+      _leaveElections();
+      showWorldView({ onPick: _pickCountryFromWorld });
+      trackEvent('political-world-open');
+    },
+    votes: () => {
+      _leaveElections();
+      showVotesView(currentCountryId);
+      trackEvent('political-votes-open', { country: currentCountryId });
+    },
+    election: (id) => _openElection({ _id: id }),
   });
   document.getElementById('wpPolNationBtn')?.addEventListener('click', () => {
     import('../app/nationsOverlay.js').then(m => m.openNationsView(currentCountryId)).catch(() => {});
@@ -364,14 +388,6 @@ function _wireEventListeners() {
   document.getElementById('simSeatsInput')?.addEventListener('input', onSimSeatsChange);
   document.getElementById('presSimVoters')?.addEventListener('input', onPresSimInput);
 
-  /* Back to elections */
-  document.getElementById('backToElectionsBtn')?.addEventListener('click', () => {
-    hideWpPlusViews();
-    document.getElementById('party-view').style.display = 'none';
-    document.getElementById('congress-view').style.display = '';
-    if (currentCongressElectionId) loadElection(currentCongressElectionId);
-  });
-
   /* Clear cache — namespace 'pol' (Stage 3): non tocca eventuale cache
      futura di Diplomacy sotto we_dip_*. */
   document.getElementById('clearCacheBtn')?.addEventListener('click', () => {
@@ -386,6 +402,7 @@ function _wireEventListeners() {
   document.addEventListener('langchange', () => {
     // WarEra+: i testi delle aggiunte hanno il loro dizionario.
     applyPlusTranslations();
+    refreshNavTexts();
     if (isHistoryViewOpen()) { showHistoryView(currentCountryId); return; }
     if (isWorldViewOpen()) { showWorldView({ onPick: _pickCountryFromWorld }); return; }
     if (isVotesViewOpen()) { showVotesView(currentCountryId); return; }
@@ -401,6 +418,21 @@ function _wireEventListeners() {
       loadPresidentialElection(lastPresData.election, currentIsLatestPresidential);
     }
   });
+}
+
+function _leaveElections() {
+  _navSeq++;
+  _closeSenateIfOpen();
+}
+
+/* WarEra+ — una linguetta apre la sua elezione. Senza elezioni di quel tipo
+   (nazione appena nata) la vista si apre lo stesso, vuota. */
+function _openElection(election) {
+  const type = election?.type;
+  if (!election?._id) { showView(type || 'congress'); return; }
+  if (type) showView(type);   // la linguetta risponde subito, i dati arrivano dopo
+  document.getElementById('electionSelect').value = election._id;
+  loadElection(election._id);
 }
 
 /* WarEra+ — dal Mondo (calendario o tabella) a una nazione: la si carica
@@ -444,7 +476,7 @@ async function _bootData() {
   // da loadElectionsHistory() per "non bloccare", ma restano comunque in
   // parallelo per il caso raro di fallback a fetch reale (vedi countries.js).
   const countryDataPromise = getAllCountries()
-    .then(countries => { setCurrentCountryData(countries.find(c => c._id === currentCountryId) || null); })
+    .then(countries => { setCurrentCountryData(countries.find(c => c._id === currentCountryId) || null); renderHead(); })
     .catch(() => { setCurrentCountryData(null); });
 
   await Promise.all([countryDataPromise, loadElectionsHistory()]);
@@ -468,6 +500,7 @@ export async function initPoliticalView(countryId, options = {}) {
   if (isFirstMount) {
     initI18n();
     applyPlusTranslations();
+    refreshNavTexts();
     initPoliticalLinks();
     initTheme();
     _stopBackgroundCanvas = initBackgroundCanvas();

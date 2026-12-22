@@ -379,7 +379,7 @@ function _renderHead() {
   }
   el.innerHTML = `<div class="wp-vt-head-main">
       <div>
-        <h2 class="wp-vt-title">${flag(_country)}🗳️ ${escapeHtml(vT('title'))} <span class="wp-pol-dim">— ${escapeHtml(nomeNazione(_country))}</span></h2>
+        <h2 class="wp-vt-title">${escapeHtml(vT('title'))} <span class="wp-pol-dim">— ${escapeHtml(nomeNazione(_country))}</span></h2>
         <div class="wp-vt-sub">${escapeHtml(vT('subtitle'))}</div>
       </div>
       <div class="wp-vt-head-auth">${auth}</div>

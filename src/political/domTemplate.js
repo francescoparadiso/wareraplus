@@ -31,7 +31,7 @@ export function getPoliticalTemplate() {
   </div>
   <!-- NEWS TICKER (top bar, scrolling) -->
   <div class="news-ticker-container">
-    <div class="news-ticker-label"><span class="ticker-live-dot"></span>LIVE</div>
+    <div class="news-ticker-label"><span class="ticker-live-dot"></span><span data-wp-pt="tk_label">Votes</span></div>
     <div class="news-ticker-wrapper">
       <div class="news-ticker" id="newsTicker">
         <span class="ticker-message" data-i18n="loading">Loading election updates...</span>
@@ -40,60 +40,53 @@ export function getPoliticalTemplate() {
   </div>
   <!-- Tooltip flottante in basso a destra -->
   <div id="loadingToast"
-    style="position:fixed; bottom:20px; right:20px; background:rgba(7,9,13,0.9); backdrop-filter:blur(12px); border:1px solid rgba(197,150,74,0.5); border-radius:40px; padding:8px 16px; font-size:0.75rem; color:#e8c97a; z-index:10000; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(0,0,0,0.4); opacity:0; transition:opacity 0.2s; pointer-events:none;">
+    style="position:fixed; bottom:20px; right:20px; background:rgba(7,9,13,0.9); backdrop-filter:blur(12px); border:1px solid rgba(197,150,74,0.5); border-radius:40px; padding:8px 16px; font-size:12px; color:#e8c97a; z-index:10000; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(0,0,0,0.4); opacity:0; transition:opacity 0.2s; pointer-events:none;">
     <span>⏳</span>
     <span id="loadingMessage" data-i18n="loading">Caricamento...</span>
   </div>
   <div class="app">
 
-    <!-- HEADER (invariato) -->
-    <header class="header">
-      <div class="header-brand">
-        <!-- WarEra+ : qui c'era il bottone tema dell'originale (#themeToggle).
-             Rimosso: in-page ce n'è già uno nello shell, in alto a destra, e
-             due interruttori per la stessa cosa nella stessa pagina sono solo
-             un modo per litigare. Il tema di Political ora arriva da lì —
-             src/app/themeSync.js chiama applyTheme() e poi repaintForTheme()
-             per ridisegnare i grafici nei nuovi colori. -->
-        <div class="header-logo">🏛️</div>
-        <div>
-          <div class="header-title">Political View</div>
-          <div class="header-sub">WarEra · Live data from api5.warera.io</div>
-        </div>
+    <!-- WarEra+ 2026-12-22 — testata, linguette, barra dell'elezione: prima erano
+         13 comandi in fila. Le accende src/political/nav.js. I selettori di
+         prima (#electionSelect, #loadBtn, #langSelect, #statusBadge) restano nel
+         DOM perché li legge altro codice; la lingua si cambia dallo shell. -->
+    <header class="wp-pol-head" id="wpPolHead">
+      <img id="wpPolFlag" class="wp-pol-headflag" alt="" hidden>
+      <div class="wp-pol-headmain">
+        <h1 id="wpPolNation"></h1>
+        <div id="wpPolFacts" class="wp-pol-facts"></div>
       </div>
-      <div class="header-controls">
-        <button class="btn-load btn-party-view" id="partyViewBtn" data-i18n="party_view_btn">🎭 Party View</button>
-        <button class="btn-load btn-senate-view" id="senateViewBtn" data-i18n="senate_view_btn">🏛️ Senate View</button>
-        <button class="btn-load btn-elections" id="backToElectionsBtn" data-i18n="elections_btn">🗳️ Elections</button>
-        <!-- WarEra+: le due viste nuove (src/political/history.js, world.js)
-             e il ponte verso Statistiche nazioni. Testi da plusI18n.js,
-             applicati da main.js (non passano dal dizionario originale). -->
-        <button class="btn-load wp-pol-nav-btn" id="wpPolHistoryBtn" data-view="history">📜 <span data-wp-pt="nav_history">History</span></button>
-        <button class="btn-load wp-pol-nav-btn" id="wpPolWorldBtn" data-view="world">🌍 <span data-wp-pt="nav_world">World</span></button>
-        <!-- WarEra+: le votazioni del congresso (src/political/votes.js) -->
-        <button class="btn-load wp-pol-nav-btn" id="wpPolVotesBtn" data-view="votes">🗳️ <span data-wp-pt="nav_votes">Votes</span></button>
-        <button class="btn-load wp-pol-nav-btn" id="wpPolNationBtn">📊 <span data-wp-pt="nav_nation">Nation stats</span></button>
-
-        <div class="input-wrap select-wrap" style="margin-right:12px;">
-          <select id="countrySelect">
-            <option value="" data-i18n="country_placeholder">— Choose a country —</option>
-          </select>
-        </div>
-        <div class="input-wrap select-wrap">
-          <select id="electionSelect">
-            <option value="" data-i18n="election_placeholder">— Choose an election —</option>
-          </select>
-        </div>
-        <button class="btn-load" id="loadBtn" data-i18n="load_btn">▶ Load</button>
-        <span class="badge-status loading" id="statusBadge" data-i18n="status_waiting">Waiting…</span>
-        <div class="input-wrap select-wrap" style="margin-left:4px;">
-          <select id="langSelect" aria-label="Language" title="Language"></select>
-        </div>
-        <a href="https://ko-fi.com/frappa10" target="_blank" class="kofi-btn-top" data-i18n-title="kofi_title"
-          title="Supportami su Ko-fi"><span data-i18n="kofi_btn">☕ Support
-            me</span></a>
+      <div class="wp-pol-headside">
+        <div class="wp-pol-pick"><select id="countrySelect">
+          <option value="" data-i18n="country_placeholder">— Choose a country —</option>
+        </select></div>
+        <button type="button" class="wp-pol-link" id="wpPolNationBtn"><span data-wp-pt="nav_nation">Nation stats</span></button>
       </div>
     </header>
+    <div hidden>
+      <select id="electionSelect"><option value="" data-i18n="election_placeholder">— Choose an election —</option></select>
+      <button id="loadBtn" type="button"></button>
+      <select id="langSelect"></select>
+    </div>
+    <div class="wp-pol-tabs" role="tablist">
+      <button type="button" role="tab" class="wp-pol-tab" data-tab="parl" data-wp-pt="tab_parl">Parliament</button>
+      <button type="button" role="tab" class="wp-pol-tab" data-tab="gov" data-wp-pt="tab_gov">Government</button>
+      <button type="button" role="tab" class="wp-pol-tab" data-tab="party" data-wp-pt="tab_party">Parties</button>
+      <button type="button" role="tab" class="wp-pol-tab" data-tab="history" data-wp-pt="nav_history">History</button>
+      <button type="button" role="tab" class="wp-pol-tab" data-tab="sim" data-wp-pt="tab_sim">Simulator</button>
+      <button type="button" role="tab" class="wp-pol-tab" data-tab="votes" data-wp-pt="nav_votes">Votes</button>
+      <button type="button" role="tab" class="wp-pol-tab wp-pol-tab-world" data-tab="world" data-wp-pt="nav_world">World</button>
+    </div>
+    <div class="wp-pol-elbar" id="wpPolElBar" hidden>
+      <div class="wp-pol-elpick">
+        <button type="button" class="wp-pol-step" data-step="1">‹</button>
+        <select id="wpPolElSelect"></select>
+        <button type="button" class="wp-pol-step" data-step="-1">›</button>
+      </div>
+      <span class="wp-pol-elstate" id="wpPolElState"></span>
+      <span class="badge-status loading" id="statusBadge" role="status" data-i18n="status_waiting">Waiting…</span>
+      <button type="button" class="wp-pol-btn wp-pol-senbtn" id="senateViewBtn" data-i18n="senate_view_btn">Senate View</button>
+    </div>
     <!-- STATS (invariato) -->
     <div class="stats-row" id="statsRow">
       <div class="stat hl">
@@ -121,7 +114,7 @@ export function getPoliticalTemplate() {
       </div>
       <div class="stat hl">
         <div class="stat-label" data-i18n="stat_first_party">First party</div>
-        <div class="stat-value skeleton-val" id="stat-leader" style="font-size:.9rem;padding-top:7px;">—</div>
+        <div class="stat-value skeleton-val" id="stat-leader" style="font-size:14px;padding-top:7px;">—</div>
         <div class="stat-sub" data-i18n="stat_by_seats">By seats</div>
       </div>
       <div class="stat">
@@ -142,30 +135,6 @@ export function getPoliticalTemplate() {
           style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;"></div>
       </div>
     </div>
-    <!-- ══ TIMELINE (Congress Election History) ── ora collassabile -->
-    <details class="panel timeline-panel" id="timelinePanel" style="display:none; margin-bottom:16px;" open>
-      <summary>
-        <div class="panel-icon">📈</div>
-        <h2 data-i18n="timeline_title">Congress Election History</h2>
-        <span class="badge-count" id="timelineBadge"></span>
-        <div class="timeline-legend" id="timelineLegend"></div>
-        <span class="details-marker">▼</span>
-      </summary>
-      <div class="timeline-filter-row">
-        <label class="timeline-filter-label" data-i18n="timeline_filter_label">🔍 Filter by party:</label>
-        <select id="timelinePartyFilter" class="timeline-party-select">
-          <option value="" data-i18n="all_parties">All parties</option>
-        </select>
-      </div>
-      <div class="timeline-chart-wrap">
-        <canvas id="timelineChart" role="img" aria-label="Seats trend over time"></canvas>
-      </div>
-      <div class="timeline-footer">
-        <span class="timeline-tip" data-i18n="timeline_tip">💡 Click an election to load it · Congress elections
-          only</span>
-      </div>
-    </details>
-
     <!-- ══ PRESIDENTIAL VIEW (con pannelli collassabili e riordinabili) ══ -->
     <div id="president-view" style="display:none;">
       <div class="presidential-grid sortable-grid">
@@ -301,16 +270,6 @@ export function getPoliticalTemplate() {
     <!-- ══ CONGRESS VIEW (con pannelli collassabili) ══ -->
     <div id="congress-view" style="display:none;">
 
-      <!-- WarEra+: liste di partito del congresso a liste (congressLists.js); nascosto negli altri congressi -->
-      <details class="panel" id="congressListsRow" style="display:none; margin-bottom:16px;" open>
-        <summary>
-          <div class="panel-icon">🗳️</div>
-          <h2 id="congressListsTitle" style="white-space: nowrap;">Party lists</h2>
-          <span class="details-marker">▼</span>
-        </summary>
-        <div id="congressListsBody" class="wp-cl-body"></div>
-      </details>
-
       <div class="main-grid" id="congressMainGrid">
         <!-- Parliament Composition (collassabile) -->
         <details class="panel" open>
@@ -365,8 +324,20 @@ export function getPoliticalTemplate() {
             </thead>
             <tbody id="partyTableBody"></tbody>
           </table>
+          <!-- WarEra+: gli eletti del partito cliccato (congress.js: wirePartyRows) -->
+          <div id="wpPolPartyFocus" class="wp-pol-focus"></div>
         </details>
       </div>
+
+      <!-- WarEra+: liste di partito del congresso a liste (congressLists.js); nascosto negli altri congressi -->
+      <details class="panel" id="congressListsRow" style="display:none; margin-bottom:16px;" open>
+        <summary>
+          <div class="panel-icon">🗳️</div>
+          <h2 id="congressListsTitle" style="white-space: nowrap;">Party lists</h2>
+          <span class="details-marker">▼</span>
+        </summary>
+        <div id="congressListsBody" class="wp-cl-body"></div>
+      </details>
 
       <!-- Charts row: tre pannelli collassabili -->
       <div class="charts-row" id="congressChartsRow" style="margin-top:16px;">
@@ -375,7 +346,7 @@ export function getPoliticalTemplate() {
           <summary>
             <div class="panel-icon">🥧</div>
             <h2 data-i18n="seats_distribution">Seats Distribution</h2>
-            <span style="font-size:.68rem;color:var(--text3);margin-left:6px;" data-i18n="click_slice_hide">click slice
+            <span style="font-size:12px;color:var(--text3);margin-left:6px;" data-i18n="click_slice_hide">click slice
               to hide</span>
             <span class="details-marker">▼</span>
           </summary>
@@ -428,12 +399,37 @@ export function getPoliticalTemplate() {
         </details>
       </div>
 
+    <!-- ══ TIMELINE (Congress Election History) ── ora collassabile -->
+    <details class="panel timeline-panel" id="timelinePanel" style="display:none; margin-bottom:16px;" open>
+      <summary>
+        <div class="panel-icon">📈</div>
+        <h2 data-i18n="timeline_title">Congress Election History</h2>
+        <span class="badge-count" id="timelineBadge"></span>
+        <div class="timeline-legend" id="timelineLegend"></div>
+        <span class="details-marker">▼</span>
+      </summary>
+      <div class="timeline-filter-row">
+        <label class="timeline-filter-label" data-i18n="timeline_filter_label">🔍 Filter by party:</label>
+        <select id="timelinePartyFilter" class="timeline-party-select">
+          <option value="" data-i18n="all_parties">All parties</option>
+        </select>
+      </div>
+      <div class="timeline-chart-wrap">
+        <canvas id="timelineChart" role="img" aria-label="Seats trend over time"></canvas>
+      </div>
+      <div class="timeline-footer">
+        <span class="timeline-tip" data-i18n="timeline_tip">💡 Click an election to load it · Congress elections
+          only</span>
+      </div>
+    </details>
+
+      <p id="wpPolSimNone" class="wp-pol-simnone" data-wp-pt="sim_none"></p>
       <!-- Electoral Simulator (collassabile, con id per JavaScript) -->
       <details class="panel sim-panel" id="simulatorPanel" style="display:none; margin-top:16px;" open>
         <summary>
           <div class="panel-icon">🧮</div>
           <h2 data-i18n="electoral_simulator">Electoral Simulator</h2>
-          <span class="badge-count" id="simBadge" style="margin-left:8px;">Projection</span>
+          <span class="badge-count" id="simBadge"></span>
           <span class="details-marker">▼</span>
         </summary>
 
@@ -530,6 +526,8 @@ export function getPoliticalTemplate() {
               <option value="" data-i18n="select_party_placeholder">— Select a party —</option>
             </select>
           </div>
+          <!-- WarEra+: i partiti della nazione, dal più grande: si sceglie senza aprire il menù -->
+          <div id="wpPolPartyChips" class="wp-pol-chips"></div>
         </div>
 
         <!-- Party details panels -->
@@ -606,7 +604,7 @@ export function getPoliticalTemplate() {
     <div id="parliamentOverlay" class="parl-overlay">
       <div class="parl-overlay-box">
         <div class="parl-overlay-head">
-          <span class="parl-overlay-title">🏛 Parliament — Fullscreen</span>
+          <span class="parl-overlay-title"><span data-wp-pt="tab_parl">Parliament</span></span>
           <button id="overlayClose" class="overlay-close-btn">✕</button>
         </div>
         <div id="parliamentOverlayContent" class="parl-overlay-content"></div>
@@ -620,7 +618,7 @@ export function getPoliticalTemplate() {
       <div class="senate-header" style="display:none;"></div>
       <!-- Title and controls are moved by SenateView -->
       <div class="senate-title-wrap" style="display:none;">
-        <div class="senate-title" id="senateTitle">🏛 Parliament</div>
+        <div class="senate-title" id="senateTitle" data-wp-pt="tab_parl">Parliament</div>
         <div class="senate-subtitle" id="senateSubtitle" data-i18n="senate_subtitle_loading">— loading assembly —</div>
       </div>
       <div class="senate-controls" style="display:none;">
@@ -645,10 +643,10 @@ export function getPoliticalTemplate() {
     </div>
   </div>
 
-  <div style="text-align:center;padding:12px 0 4px;opacity:.35;font-size:.7rem;">
-    <button id="clearCacheBtn" style="background:none;border:none;color:#535e72;cursor:pointer;font-size:.7rem;"
-      data-i18n="clear_cache">⌫ Clear cache</button>
-  </div>
+  <footer class="wp-pol-foot">
+    <a class="wp-pol-link" href="https://ko-fi.com/frappa10" target="_blank" rel="noopener" data-wp-pt="support">Support the project</a>
+    <button type="button" class="wp-pol-link" id="clearCacheBtn" data-i18n="clear_cache">Clear cache</button>
+  </footer>
 
   <div class="tooltip" id="tooltip"></div>
 `;

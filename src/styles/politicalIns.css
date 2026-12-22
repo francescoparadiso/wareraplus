@@ -1,0 +1,406 @@
+/* ══════════════════════════════════════════════════════════════
+   WarEra+ — Political nello stile degli Approfondimenti
+   ------------------------------------------------------------------
+   2026-12-22. Si carica per ultimo e fa tre cose:
+     1. riscrive i token di political.css (fondi, fili, testi, oro) su
+        quelli comuni di insights.css: il resto del foglio li usa già;
+     2. disegna la testata, le linguette e la barra dell'elezione (nav.js);
+     3. alleggerisce i pannelli, che RESTANO pannelli: si chiudono e si
+        trascinano come prima, richiesta dell'utente. Niente sfumature,
+        aloni e quadratini con l'emoji: un titolo, un filo, il contenuto.
+
+   L'oro è l'accento della sezione e vuol dire «scelto» o «questo». I colori
+   dei partiti sono dati: stanno su pallini, barre e seggi, mai sul testo,
+   dove metà di loro non si leggerebbe.
+   ══════════════════════════════════════════════════════════════ */
+
+#wp-political-overlay { --wp-ov-accent: #d9ab5f; }
+body.light-theme #wp-political-overlay { --wp-ov-accent: #7a5a21; }
+
+#wp-political-root {
+  --bg: var(--ins-bg); --s1: #12171f; --s2: #1a212b; --s3: #252e3a;
+  --bd: var(--ins-line-soft); --bd2: var(--ins-line); --bd3: rgba(255, 255, 255, .2);
+  --gold: #d9ab5f; --gold2: #e3bd7c; --gold3: #f0d9ac;
+  --text: #e6edf3; --text2: #b1bac4; --text3: #9ba6b2;
+  --red: var(--ins-down); --green: var(--ins-up);
+  --r: var(--ins-r); --r2: 6px;
+  font-family: var(--ins-font); font-size: var(--ins-fs-body); line-height: 1.45;
+}
+html[data-theme="light"] #wp-political-root {
+  --bg: var(--ins-bg); --s1: #ffffff; --s2: #eff2f6; --s3: #dfe4eb;
+  --bd: var(--ins-line-soft); --bd2: var(--ins-line); --bd3: rgba(20, 30, 45, .26);
+  --gold: #7a5a21; --gold2: #7a5a21; --gold3: #8c6a2c;
+  --text: #1f2430; --text2: #434d5b; --text3: #556070;
+  --red: var(--ins-down); --green: var(--ins-up);
+}
+#wp-political-root::after { display: none; }
+#wp-political-root :is(button, input, select, textarea) { font-family: inherit; }
+#wp-political-root .app { max-width: 1360px; padding: 28px 24px 64px; }
+
+/* ── La striscia del voto nel mondo ── */
+#wp-political-root .news-ticker-container,
+html[data-theme="light"] #wp-political-root .news-ticker-container { height: 36px; background: none; border-bottom: 1px solid var(--bd2); backdrop-filter: none; }
+#wp-political-root .news-ticker-label,
+html[data-theme="light"] #wp-political-root .news-ticker-label {
+  gap: 8px; padding: 0 16px 0 24px; background: var(--bg); color: var(--text); font-size: var(--ins-fs-small); font-weight: 600; letter-spacing: 0;
+}
+#wp-political-root .news-ticker-label, html[data-theme="light"] #wp-political-root .news-ticker-label { background: var(--bg) !important; }
+#wp-political-root .news-ticker-label::after, html[data-theme="light"] #wp-political-root .news-ticker-label::after { display: none; }
+#wp-political-root .news-ticker { font-size: var(--ins-fs-small); font-weight: 400; line-height: 36px; }
+#wp-political-root .ticker-message { margin-right: 0; }
+#wp-political-root .ticker-sep { width: 4px; height: 4px; margin: 0 22px; border-radius: 50%; background: var(--text3); vertical-align: middle; }
+
+/* ── Testata ── */
+#wp-political-root .wp-pol-head { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; }
+#wp-political-root .wp-pol-headflag { width: 76px; height: auto; border-radius: 6px; flex: none; }
+#wp-political-root .wp-pol-headflag[hidden] { display: none; }
+#wp-political-root .wp-pol-headmain { flex: 1; min-width: 0; }
+#wp-political-root .wp-pol-head h1 { font-size: 46px; line-height: 1.05; font-weight: 700; letter-spacing: -.035em; overflow-wrap: anywhere; }
+#wp-political-root .wp-pol-facts { display: flex; flex-wrap: wrap; gap: 4px 32px; margin-top: 10px; min-height: 28px; }
+#wp-political-root .wp-pol-fact {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; background: none; border: 0; color: var(--text3); font-size: var(--ins-fs-body); text-align: start; cursor: pointer;
+}
+#wp-political-root .wp-pol-fact b { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-weight: 600; }
+#wp-political-root .wp-pol-fact:hover b { text-decoration: underline; text-underline-offset: 4px; }
+#wp-political-root .wp-pol-fact img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+#wp-political-root .wp-pol-fact i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+#wp-political-root .wp-pol-headside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+#wp-political-root .wp-pol-link {
+  min-height: 32px; padding: 0; background: none; border: 0; color: var(--text3); font-size: var(--ins-fs-small); font-weight: 500; text-decoration: none; cursor: pointer;
+}
+#wp-political-root .wp-pol-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Il selettore della nazione: il nome è già scritto grande accanto, quindi a
+   riposo dice cosa fa e non lo ripete. Appena si apre è un campo di ricerca. */
+#wp-political-root .wp-pol-pick { position: relative; width: 230px; }
+#wp-political-root .wp-pol-pick .ts-control > .item { display: none; }
+#wp-political-root .wp-pol-pick:not(:has(.ts-wrapper.focus))::before {
+  content: attr(data-label); position: absolute; inset-inline-start: 13px; top: 50%; translate: 0 -50%; z-index: 2; pointer-events: none; color: var(--text); font-size: var(--ins-fs-body); font-weight: 500;
+}
+#wp-political-root .wp-pol-pick::after {
+  content: ''; position: absolute; inset-inline-end: 14px; top: 14px; width: 7px; height: 7px; border: solid var(--text3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none;
+}
+#wp-political-root .ts-wrapper .ts-control,
+#wp-political-root .ts-wrapper .ts-control input { font-family: inherit !important; font-size: var(--ins-fs-body) !important; }
+#wp-political-root .ts-wrapper .ts-control { background: var(--ins-fill) !important; min-height: 36px; }
+#wp-political-root .ts-wrapper .ts-dropdown { background: var(--s1) !important; }
+#wp-political-root .ts-wrapper .ts-control > .item { background: none !important; border: 0 !important; padding: 0 !important; }
+
+/* ── Linguette ── */
+#wp-political-root .wp-pol-tabs {
+  position: sticky; top: 0; z-index: 20; display: flex; gap: 0 30px; margin-bottom: 20px; background: var(--bg); border-bottom: 1px solid var(--bd2); overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+#wp-political-root .wp-pol-tabs::-webkit-scrollbar { display: none; }
+#wp-political-root .wp-pol-tab {
+  flex: none; min-height: 48px; padding: 0; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--text3); font-size: var(--ins-fs-h4); font-weight: 500; cursor: pointer;
+}
+#wp-political-root .wp-pol-tab:hover { color: var(--text); }
+#wp-political-root .wp-pol-tab.active { color: var(--text); font-weight: 600; border-bottom-color: var(--gold); }
+/* Il Mondo non parla di questa nazione: sta in fondo alla fila, staccato. */
+#wp-political-root .wp-pol-tab-world { margin-inline-start: auto; }
+
+/* ── Quale elezione ── */
+#wp-political-root .wp-pol-elbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 22px; }
+#wp-political-root .wp-pol-elbar[hidden] { display: none; }
+#wp-political-root .wp-pol-elpick { display: inline-flex; align-items: center; background: var(--ins-fill); border-radius: var(--ins-r); }
+#wp-political-root .wp-pol-elpick select {
+  min-height: 36px; padding: 0 6px; background: none; border: 0; color: var(--text); font-size: var(--ins-fs-body); font-weight: 600; text-align: center; text-align-last: center; appearance: none; cursor: pointer;
+}
+#wp-political-root .wp-pol-elpick select option { background: var(--s1); color: var(--text); }
+#wp-political-root .wp-pol-step { width: 36px; height: 36px; background: none; border: 0; border-radius: var(--ins-r); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+#wp-political-root .wp-pol-step:hover:not(:disabled) { background: var(--ins-fill-on); }
+#wp-political-root .wp-pol-step:disabled { opacity: .6; cursor: default; }
+[dir="rtl"] #wp-political-root .wp-pol-step { scale: -1 1; }
+#wp-political-root .wp-pol-elstate { color: var(--text3); font-size: var(--ins-fs-small); }
+#wp-political-root .wp-pol-elstate:is([data-phase="live"], [data-phase="cand"]) { color: var(--gold); font-weight: 600; }
+#wp-political-root .wp-pol-elbar #statusBadge { padding: 0; background: none; border: 0; color: var(--text3); font-size: var(--ins-fs-small); font-weight: 400; letter-spacing: 0; }
+#wp-political-root .wp-pol-elbar #statusBadge.error { color: var(--red); }
+/* «Dati aggiornati» appena caricato: è lo stato normale, non una notizia. */
+#wp-political-root .wp-pol-elbar #statusBadge:not(.loading):not(.error) { display: none; }
+#wp-political-root .wp-pol-senbtn { margin-inline-start: auto; }
+
+/* ── Comandi ── */
+#wp-political-root :is(.wp-pol-btn, .btn-load, .action-btn, .btn-refresh-party),
+html[data-theme="light"] #wp-political-root :is(.wp-pol-btn, .btn-load, .action-btn, .btn-refresh-party) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 34px; height: auto; min-height: 34px; padding: 4px 13px;
+  background: var(--ins-fill) !important; border: 0; border-radius: var(--ins-r); box-shadow: none; color: var(--text); font-size: var(--ins-fs-small); font-weight: 500; letter-spacing: 0; cursor: pointer;
+}
+#wp-political-root :is(.wp-pol-btn, .btn-load, .action-btn, .btn-refresh-party):hover { background: var(--ins-fill-on) !important; box-shadow: none; transform: none; opacity: 1; }
+#wp-political-root #fullscreenBtn { padding: 4px 8px; }
+
+/* ── I numeri dell'elezione ── */
+#wp-political-root .stats-row { display: flex; flex-wrap: wrap; gap: 18px 52px; margin: 0 0 26px; }
+#wp-political-root .stats-row .stat,
+html[data-theme="light"] #wp-political-root .stats-row .stat { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; animation: none; }
+#wp-political-root .stats-row .stat::before, #wp-political-root .stats-row .stat::after { display: none; }
+#wp-political-root .stats-row .stat .stat-label,
+html[data-theme="light"] #wp-political-root .stats-row .stat .stat-label { margin: 0; color: var(--text3); font-size: var(--ins-fs-small); font-weight: 400; letter-spacing: 0; }
+#wp-political-root .stats-row .stat .stat-value,
+html[data-theme="light"] #wp-political-root .stats-row .stat .stat-value {
+  padding: 0 !important; color: var(--text); font-family: inherit; font-size: var(--ins-fs-num) !important; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; text-shadow: none; font-variant-numeric: tabular-nums;
+}
+#wp-political-root .stats-row .stat .stat-value.skeleton-val { color: transparent; }
+#wp-political-root .stats-row .stat :is(.stat-sub, .stat-trend),
+html[data-theme="light"] #wp-political-root .stats-row .stat :is(.stat-sub, .stat-trend) { margin: 0; color: var(--text3); font-size: var(--ins-fs-label); font-weight: 400; }
+#wp-political-root .stats-row .stat .stat-trend:empty { display: none; }
+#wp-political-root .stats-row .stat .stat-trend.up, html[data-theme="light"] #wp-political-root .stats-row .stat .stat-trend.up { color: var(--green); }
+#wp-political-root .stats-row .stat .stat-trend.down, html[data-theme="light"] #wp-political-root .stats-row .stat .stat-trend.down { color: var(--red); }
+
+/* ── Pannelli ── */
+#wp-political-root .panel, html[data-theme="light"] #wp-political-root .panel {
+  /* !important: diplomacy.css ha un suo `.panel` (quelli della mappa) che nel
+     tema chiaro colora di crema con !important qualunque .panel della pagina. */
+  padding: 18px 20px 20px; background: var(--s1) !important; border: 1px solid var(--bd) !important; border-radius: 10px; box-shadow: none; color: var(--text) !important;
+}
+#wp-political-root .panel:hover, html[data-theme="light"] #wp-political-root .panel:hover { border-color: var(--bd2) !important; box-shadow: none; transform: none; }
+#wp-political-root .panel::before { display: none; }
+#wp-political-root details.panel[open] > :not(summary) { max-height: none; margin-top: 0; }
+#wp-political-root .panel-icon { display: none; }
+#wp-political-root :is(.panel-head, details.panel > summary) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0; padding: 0 0 10px; border: 0; list-style: none;
+}
+#wp-political-root details.panel:not([open]) > summary { padding-bottom: 0; }
+#wp-political-root details.panel > summary::after { display: none; }
+#wp-political-root details.panel > summary::before { position: static; order: 9; translate: none; transform: none; opacity: .4; }
+#wp-political-root details.panel > summary .details-marker { order: 8; margin-inline-start: auto; color: var(--text3); font-size: 11px; }
+#wp-political-root details.panel > summary .panel-actions { order: 7; }
+#wp-political-root details.panel > summary .panel-actions + .details-marker { margin-inline-start: 0; }
+#wp-political-root :is(.panel-head h2, details.panel > summary h2) {
+  font-family: inherit; font-size: var(--ins-fs-h3); font-weight: 600; letter-spacing: -.01em; color: var(--text); background: none; -webkit-text-fill-color: currentColor;
+}
+#wp-political-root :is(.badge-count, .badge-status) { padding: 0; background: none !important; border: 0 !important; color: var(--text3) !important; font-size: var(--ins-fs-small); font-weight: 400; letter-spacing: 0; white-space: normal; }
+#wp-political-root .pres-badge-live { color: var(--gold) !important; font-weight: 600; }
+#wp-political-root .single-chart-row, #wp-political-root .charts-row { margin-top: 16px; }
+#wp-political-root :is(#congressListsRow, #timelinePanel) { margin-top: 16px; margin-bottom: 0 !important; }
+
+/* ── Parlamento ── */
+#wp-political-root .main-grid { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); margin-bottom: 0; align-items: start; }
+#wp-political-root .main-grid.single-col { grid-template-columns: minmax(0, 1fr); }
+#wp-political-root .charts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#wp-political-root .charts-row.single-col { grid-template-columns: minmax(0, 1fr); }
+#wp-political-root .chart-inner { margin-top: 0; }
+#wp-political-root .parl-svg-wrap, #wp-political-root #parliamentContainer { margin-top: 4px; }
+#wp-political-root .parl-legend { gap: 8px 16px; border-top: 0; padding-top: 0; }
+#wp-political-root .leg-item { font-size: var(--ins-fs-small); color: var(--text); }
+#wp-political-root .leg-seats, html[data-theme="light"] #wp-political-root .leg-seats { padding: 0; background: none; color: var(--text); font-size: var(--ins-fs-small); font-weight: 600; }
+#wp-political-root .leg-pct { color: var(--text3); font-size: var(--ins-fs-label); }
+#wp-political-root .wp-pol-seatcount { fill: var(--text3); }
+#wp-political-root .seat-group .seat-inner { transition: opacity .18s; }
+#wp-political-root svg.wp-pol-focused .seat-group:not(.wp-pol-lit) .seat-inner { opacity: .13; }
+
+#wp-political-root .party-table { font-variant-numeric: tabular-nums; table-layout: fixed; }
+#wp-political-root .party-table th { padding: 0 6px 8px; color: var(--text3); font-size: var(--ins-fs-label); font-weight: 500; letter-spacing: 0; line-height: 1.25; vertical-align: bottom; }
+#wp-political-root .party-table td { height: 46px; padding: 4px 6px; border-bottom: 1px solid var(--bd); font-size: var(--ins-fs-body); }
+#wp-political-root .party-table :is(th, td):nth-child(n+3):nth-child(-n+6) { text-align: end; }
+#wp-political-root .party-table th:nth-child(1) { width: auto; }
+#wp-political-root .party-table th:nth-child(2) { width: 118px !important; }
+#wp-political-root .party-table th:nth-child(3) { width: 58px; }
+#wp-political-root .party-table th:nth-child(4) { width: 50px; }
+#wp-political-root .party-table th:nth-child(5), #wp-political-root .party-table th:nth-child(6) { width: 60px; }
+#wp-political-root .party-table th:nth-child(7) { width: 126px; }
+#wp-political-root .wp-pol-prow { cursor: pointer; }
+#wp-political-root .party-table tbody tr.wp-pol-prow:hover td { background: var(--ins-hover); }
+#wp-political-root .party-table tbody tr.wp-pol-prow.on td { background: var(--ins-fill); }
+#wp-political-root .wp-pol-prow:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+#wp-political-root .party-name-cell { gap: 8px; min-width: 0; }
+#wp-political-root .wp-pol-rank { width: 18px; flex: none; color: var(--text3); font-size: var(--ins-fs-label); text-align: end; }
+#wp-political-root .party-color-bar, html[data-theme="light"] #wp-political-root .party-color-bar { width: 4px; height: 28px; margin: 0; flex: none; }
+#wp-political-root .party-name-stack { min-width: 0; line-height: 1.25; }
+#wp-political-root .party-name-main { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ins-fs-body); font-weight: 600; }
+#wp-political-root .party-name-abbr { color: var(--text3); font-size: var(--ins-fs-label); letter-spacing: 0; }
+#wp-political-root .party-pct { color: var(--text2); font-size: var(--ins-fs-body); font-weight: 400; }
+#wp-political-root .seats-num { min-width: 20px; font-size: var(--ins-fs-body); font-weight: 700; }
+#wp-political-root .wp-pol-dseat { width: 22px; flex: none; color: var(--text3); font-size: var(--ins-fs-label); }
+#wp-political-root .wp-pol-dseat.up { color: var(--green); }
+#wp-political-root .wp-pol-dseat.down { color: var(--red); }
+#wp-political-root .seats-bar { height: 5px; background: var(--ins-fill); }
+#wp-political-root .seats-bar-fill { box-shadow: none; }
+#wp-political-root .leader-link { max-width: 100%; color: var(--text2); font-size: var(--ins-fs-small); }
+#wp-political-root .leader-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wp-political-root .avatar-small { width: 22px; height: 22px; margin: 0; flex: none; }
+
+#wp-political-root .wp-pol-focus { padding-top: 14px; }
+#wp-political-root .wp-pol-focus-hint { color: var(--text3); font-size: var(--ins-fs-small); }
+#wp-political-root .wp-pol-focus-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding-inline-start: 10px; border-inline-start: 4px solid var(--pc); }
+#wp-political-root .wp-pol-people { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+#wp-political-root .wp-pol-person { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; color: var(--text); font-size: var(--ins-fs-small); text-decoration: none; }
+#wp-political-root .wp-pol-person:hover span { text-decoration: underline; text-underline-offset: 4px; }
+#wp-political-root .wp-pol-person :is(img, i) { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--s3); }
+
+/* ── Liste ed eletti: una riga per partito, il colore solo sul bordo ── */
+#wp-political-root .wp-cl-body, #wp-political-root #candidatesList.wp-cl-body { gap: 0; }
+#wp-political-root .wp-cl-note { margin-bottom: 10px; max-width: 88ch; font-size: var(--ins-fs-small); }
+#wp-political-root .wp-cl-list { padding: 12px 0 12px 14px; background: none; border: 0; border-top: 1px solid var(--bd); border-inline-start: 0; border-radius: 0; position: relative; }
+#wp-political-root .wp-cl-list::before { content: ''; position: absolute; inset: 14px auto 14px 0; width: 4px; border-radius: 3px; background: var(--pc); }
+#wp-political-root .wp-cl-seats { color: var(--text); font-size: var(--ins-fs-body); }
+#wp-political-root .wp-cl-votes { min-width: 130px; color: var(--text2); text-align: end; }
+#wp-political-root .wp-cl-bar { background: var(--ins-fill); }
+#wp-political-root .wp-cl-chip { padding: 2px 10px 2px 3px; background: var(--ins-fill); border: 0; }
+#wp-political-root .wp-cl-chip.wp-cl-elected b { display: none; }
+
+/* ── Storico ── */
+#wp-political-root .timeline-chart-wrap { height: 280px; }
+#wp-political-root .timeline-filter-row { margin-bottom: 10px; }
+#wp-political-root details.panel > summary .timeline-legend { order: 10; width: 100%; margin: 6px 0 0; gap: 2px 14px; }
+#wp-political-root .tl-leg-item { min-height: 26px; padding: 0; background: none; border: 0; color: var(--text2); font-size: var(--ins-fs-small); cursor: pointer; }
+#wp-political-root .tl-leg-item:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+#wp-political-root .tl-leg-item.off { opacity: .4; }
+#wp-political-root .tl-leg-item[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+#wp-political-root .timeline-footer { border-top: 0; }
+
+/* ── Simulatore: il congresso con un pannello solo ── */
+#wp-political-root:not([data-tab="sim"]) #simulatorPanel, #wp-political-root .wp-pol-simnone { display: none !important; }
+#wp-political-root[data-tab="sim"] :is(.stats-row, #candidatesContainer, #congress-view > :not(#simulatorPanel):not(.wp-pol-simnone)) { display: none !important; }
+#wp-political-root[data-tab="sim"] #simulatorPanel[style*="none"] ~ .wp-pol-simnone,
+#wp-political-root[data-tab="sim"] .wp-pol-simnone:has(+ #simulatorPanel[style*="display: none"]) { display: block !important; color: var(--text2); }
+#wp-political-root[data-tab="sim"] #simulatorPanel { margin-top: 0 !important; }
+#wp-political-root:not([data-tab="parl"]) .wp-pol-senbtn { display: none !important; }
+#wp-political-root :is(.sim-kpi-row, .sim-metrics) { display: flex; flex-wrap: wrap; gap: 16px 48px; background: none; border: 0; }
+#wp-political-root :is(.sim-kpi, .sim-metric, .sim-kpi-hl, .sim-kpi-pres), html[data-theme="light"] #wp-political-root :is(.sim-kpi, .sim-metric) {
+  display: flex; flex-direction: column; flex: none; min-width: 0; padding: 0; background: none !important; border: 0; text-align: start; box-shadow: none;
+}
+#wp-political-root :is(.sim-kpi-val, .sim-metric-val), html[data-theme="light"] #wp-political-root :is(.sim-kpi-val, .sim-metric-val) { color: var(--text) !important; font-family: inherit; font-size: var(--ins-fs-num); font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
+#wp-political-root :is(.sim-kpi-label, .sim-metric-label) { order: -1; margin: 0; color: var(--text3); font-size: var(--ins-fs-small); letter-spacing: 0; }
+#wp-political-root :is(.sim-kpi, .sim-metric) > * { text-align: start; width: auto; }
+#wp-political-root .sim-kpi-pop { padding: 0; background: none; border: 0; }
+#wp-political-root .sim-kpi-pop-val { font-family: inherit; color: var(--text); }
+#wp-political-root .sim-kpi-grid { gap: 14px; background: none; border: 0; padding: 0; margin: 18px 0; }
+#wp-political-root .sim-section-label { color: var(--text); font-size: var(--ins-fs-body); font-weight: 600; letter-spacing: 0; }
+#wp-political-root .sim-chip { padding: 4px 10px; background: var(--ins-fill); border: 0; border-radius: 6px; color: var(--text2); }
+#wp-political-root .sim-chip b { color: var(--text); }
+#wp-political-root .sim-chip-latest { box-shadow: inset 0 0 0 1px var(--gold); }
+#wp-political-root .sim-input-voters { min-height: 36px; background: var(--ins-fill); border: 1px solid var(--bd2); border-radius: var(--ins-r); color: var(--text); font-size: var(--ins-fs-body); }
+#wp-political-root .sim-party-card { padding: 10px 0; background: none; border: 0; border-bottom: 1px solid var(--bd); border-radius: 0; }
+#wp-political-root .sim-party-cards { gap: 0 40px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#wp-political-root .sim-pc-name { font-size: var(--ins-fs-body); font-weight: 600; }
+#wp-political-root .sim-pc-seats-proj { color: var(--text); font-size: var(--ins-fs-body); }
+#wp-political-root .sim-parliament-container { max-width: 760px; margin-inline: auto; }
+
+/* ── Partiti ── */
+#wp-political-root .wp-pol-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+#wp-political-root .wp-pol-chip {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 32px; padding: 3px 12px; background: var(--ins-fill); border: 0; border-radius: var(--ins-r); color: var(--text2); font-size: var(--ins-fs-small); cursor: pointer;
+}
+#wp-political-root .wp-pol-chip:hover { color: var(--text); background: var(--ins-fill-on); }
+#wp-political-root .wp-pol-chip.active { color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--gold); }
+#wp-political-root .wp-pol-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wp-political-root .wp-pol-chip i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+#wp-political-root .wp-pol-chip em { color: var(--text3); font-style: normal; font-variant-numeric: tabular-nums; }
+
+#wp-political-root .party-overview { padding: 0; background: none; border: 0; }
+#wp-political-root .party-overview-item { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--bd); }
+#wp-political-root .party-overview-item > span:last-child { text-align: start; }
+#wp-political-root .party-overview-label { color: var(--text3); font-weight: 400; }
+#wp-political-root :is(.wp-pol-comp-nums, .wp-pol-kpis) { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 4px 0 18px; }
+#wp-political-root :is(.wp-pol-comp-nums, .wp-pol-kpis) > div { padding: 0; background: none; border: 0; }
+#wp-political-root :is(.wp-pol-comp-nums, .wp-pol-kpis) strong { color: var(--text); font-size: var(--ins-fs-num); line-height: 1.3; letter-spacing: -.02em; }
+#wp-political-root :is(.wp-pol-comp-nums, .wp-pol-kpis) span { order: -1; color: var(--text3); font-size: var(--ins-fs-small); }
+#wp-political-root .wp-pol-comp-title { margin: 18px 0 8px; color: var(--text); font-size: var(--ins-fs-body); }
+#wp-political-root .wp-pol-mu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 40px; }
+#wp-political-root .wp-pol-mu { background: none; border: 0; padding: 0; min-height: 28px; font-size: var(--ins-fs-body); }
+#wp-political-root .wp-pol-mu:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
+
+#wp-political-root .member-card { min-width: 0; }
+#wp-political-root .member-card-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Governo e presidenziali ── */
+#wp-political-root .wp-gv-head-pres { border-color: var(--gold); background: var(--s2); }
+#wp-political-root .wp-gv-av-big { box-shadow: 0 0 0 2px var(--gold); }
+#wp-political-root .wp-gv-role { color: var(--text3); font-weight: 500; }
+#wp-political-root .wp-gv-powers span { background: none; }
+#wp-political-root .wp-pr-hero { padding: 6px 0 10px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#wp-political-root .wp-pr-hero-name { font-size: var(--ins-fs-hero); letter-spacing: -.02em; }
+#wp-political-root .wp-pr-av-big { box-shadow: 0 0 0 3px var(--pc); }
+#wp-political-root .wp-pr-kicker { color: var(--text3); font-weight: 500; font-size: var(--ins-fs-small); }
+#wp-political-root .wp-pr-rows { gap: 0; }
+#wp-political-root :is(.wp-pr-row, .wp-ph-row) { padding: 9px 0; background: none; border: 0; border-bottom: 1px solid var(--bd); border-radius: 0; }
+#wp-political-root .wp-ph-row { padding-inline-start: 12px; border-inline-start: 4px solid var(--pc); }
+#wp-political-root .wp-pr-track { background: var(--ins-fill); }
+#wp-political-root .wp-pr-chip { background: none; border-color: currentColor; }
+#wp-political-root .wp-pr-more { min-height: 34px; background: var(--ins-fill); border: 0; border-radius: var(--ins-r); color: var(--text); font: 500 var(--ins-fs-small) var(--ins-font); }
+#wp-political-root .wp-pr-compare { padding: 0; background: none; border: 0; }
+#wp-political-root .wp-pr-compare ul { font-size: var(--ins-fs-small); }
+
+/* ── Storia, Mondo, Votazioni: il titolo della vista non è un pannello ── */
+#wp-political-root :is(.wp-pol-hist-head, .wp-vt-head).panel, html[data-theme="light"] #wp-political-root :is(.wp-pol-hist-head, .wp-vt-head).panel { padding: 0 0 4px; background: none !important; border: 0 !important; }
+#wp-political-root :is(.wp-pol-hist-title, .wp-vt-title), html[data-theme="light"] #wp-political-root .wp-vt-title { color: var(--text); font-size: var(--ins-fs-num); font-weight: 700; letter-spacing: -.02em; }
+#wp-political-root .wp-pol-cov { padding: 0; background: none; border: 0; color: var(--text3); font-size: var(--ins-fs-small); }
+#wp-political-root .wp-pol-tag { padding: 0; background: none; border: 0; font-weight: 600; }
+#wp-political-root .wp-pol-tag.pres { color: var(--ins-accent, var(--text2)); }
+#wp-political-root .wp-pol-tag.cong { color: var(--gold); }
+/* I periodi sono una scelta sola: il selettore a segmenti delle altre sezioni. */
+#wp-political-root .wp-pol-mc-presets { gap: 2px; padding: 3px; background: var(--ins-fill); border-radius: var(--ins-r); }
+#wp-political-root .wp-pol-mc-chip { min-height: 30px; padding: 3px 12px; background: none; border: 0; border-radius: 6px; color: var(--text2); font-size: var(--ins-fs-small); }
+#wp-political-root .wp-pol-mc-chip:hover { color: var(--text); }
+#wp-political-root .wp-pol-mc-chip.active { background: var(--ins-fill-on); color: var(--text); font-weight: 600; }
+#wp-political-root .wp-pol-mc-tool { min-height: 34px; background: var(--ins-fill); border: 0; color: var(--text); }
+#wp-political-root .wp-pol-mc-tool:disabled { opacity: .55; }
+/* Un partito nascosto si riconosce dal quadratino vuoto e dal nome più tenue;
+   prima era al 38% di opacità e non si leggeva più nemmeno il numero. */
+#wp-political-root .wp-pol-mc-key.is-off { opacity: 1; color: var(--text3); }
+#wp-political-root .wp-pol-mc-key.is-off :is(.wp-pol-party, b, .wp-pol-num, span) { color: var(--text3); font-weight: 400; }
+#wp-political-root .wp-pol-ch-lab { fill: var(--text3); font-size: 11px; font-family: inherit; }
+
+#wp-political-root .wp-pol-gov-ch s { opacity: 1; color: var(--text3); }
+
+/* Tema chiaro: alcuni partiti hanno un colore quasi bianco. Le linee si
+   scuriscono un poco e i quadratini prendono un filo, così si vedono. */
+html[data-theme="light"] #wp-political-root .wp-pol-mc-ser path { stroke: color-mix(in srgb, var(--pc) 78%, #000); }
+html[data-theme="light"] #wp-political-root :is(.wp-pol-chip i, .wp-pol-fact i, .wp-pol-party i, .leg-dot, .tl-leg-dot, .wp-gv-party i, .wp-pr-party i, .party-color-bar, .seats-bar-fill, .wp-cl-list::before, .wp-cl-bar i) { box-shadow: inset 0 0 0 1px rgba(20, 30, 45, .22); }
+html[data-theme="light"] #wp-political-root .wp-cl-list::before { box-shadow: inset 0 0 0 1px rgba(20, 30, 45, .22); }
+
+/* ── In fondo ── */
+#wp-political-root .wp-pol-foot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 0 0 28px; }
+
+/* ── Schermi stretti ── */
+@media (max-width: 1100px) {
+  #wp-political-root .main-grid, #wp-political-root .main-grid.single-col { grid-template-columns: minmax(0, 1fr); }
+  #wp-political-root .charts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  #wp-political-root .app { padding: 18px 16px 48px; }
+  #wp-political-root .news-ticker-label { padding-inline-start: 16px !important; }
+  #wp-political-root .wp-pol-head { flex-wrap: wrap; gap: 12px 14px; margin-bottom: 12px; }
+  #wp-political-root .wp-pol-headflag { width: 52px; }
+  #wp-political-root .wp-pol-headmain { display: contents; }
+  #wp-political-root .wp-pol-head h1 { flex: 1; min-width: 0; font-size: 32px; }
+  #wp-political-root .wp-pol-facts { flex: 0 0 100%; margin: 0; }
+  #wp-political-root .wp-pol-facts:empty { display: none; }
+  #wp-political-root .wp-pol-headside { flex: 1 0 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
+  #wp-political-root .wp-pol-pick { flex: 1 1 0; width: auto; min-width: 0; }
+  #wp-political-root .wp-pol-pick .ts-wrapper { min-width: 0 !important; width: 100%; }
+  #wp-political-root .wp-pol-headside { max-width: 100%; }
+  #wp-political-root .wp-pol-tabs { gap: 0 24px; margin: 0 -16px 16px; padding: 0 16px; }
+  #wp-political-root .wp-pol-tab { min-height: 46px; }
+  #wp-political-root .wp-pol-tab-world { margin-inline-start: 0; }
+  #wp-political-root .stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  #wp-political-root .stats-row .stat .stat-value { overflow-wrap: anywhere; }
+  #wp-political-root #stat-leader { font-size: var(--ins-fs-h3) !important; line-height: 1.75; }
+  #wp-political-root .panel { padding: 14px 14px 16px; margin-bottom: 0; }
+  #wp-political-root .timeline-chart-wrap { height: 240px !important; }
+  #wp-political-root .chart-inner, #wp-political-root .pres-chart-wrap { height: 220px !important; }
+  #wp-political-root .leg-item { font-size: var(--ins-fs-small); }
+  #wp-political-root .sim-party-cards { grid-template-columns: minmax(0, 1fr); }
+  #wp-political-root .party-table { min-width: 620px; font-size: var(--ins-fs-body); }
+  #wp-political-root .party-table :is(th, td) { padding: 4px 6px; }
+  #wp-political-root .party-table th:nth-child(1) { width: 170px; }
+  #wp-political-root .btn-load, #wp-political-root .wp-pol-btn { width: auto; }
+  #wp-political-root .party-table .party-name-main { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+  #wp-political-root .wp-pol-headside .wp-pol-link { white-space: nowrap; }
+  #wp-political-root .wp-gv-grid { grid-template-columns: minmax(0, 1fr); }
+  #wp-political-root .wp-gv-top { grid-template-columns: minmax(0, 1fr); }
+  /* Fino a venti partiti: una fila che scorre, non mezza pagina. */
+  #wp-political-root .wp-pol-chips { flex-wrap: nowrap; margin-inline: -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
+  #wp-political-root .wp-pol-chip { flex: none; max-width: 240px; min-height: 38px; }
+  #wp-political-root .wp-pol-pres-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  #wp-political-root .wp-pol-pres-row > :nth-child(n) { grid-column: auto; }
+  #wp-political-root .wp-pol-pres-row > :nth-child(4) { grid-area: 1 / 2; }
+  #wp-political-root .wp-pol-pres-row > :nth-child(3) { text-align: end; }
+  #wp-political-root .member-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #wp-political-root .party-overview-item { grid-template-columns: 120px minmax(0, 1fr); }
+}
+
+/* La striscia scorre verso sinistra in tutte le lingue: con la pagina da
+   destra a sinistra finiva fuori dal riquadro. Il testo resta nel suo verso. */
+#wp-political-root .news-ticker-wrapper { direction: ltr; }
+#wp-political-root .ticker-message { unicode-bidi: plaintext; }

@@ -26,6 +26,9 @@ import { t } from './i18n.js';
 // WarEra+: le viste nuove (Storia, Mondo) si nascondono quando torna una
 // vista originale — unica riga aggiunta in showView/showPartyView.
 import { hideWpPlusViews } from './plusViews.js';
+// WarEra+: la linguetta segue la vista che si apre (nav.js).
+import { navOnView } from './nav.js';
+import { pT } from './plusI18n.js';
 // WarEra+: il tasto Indietro chiude la finestra invece di uscire dal tool.
 import { pushBack, dropBack } from '../app/backNav.js';
 
@@ -48,6 +51,7 @@ export function showView(which) {
   if (timelinePanel) {
     timelinePanel.style.display = which === 'congress' ? '' : 'none';
   }
+  navOnView(which);
 }
 
 export function showPartyView({ loadPartiesForSelector, loadPartyDetails } = {}) {
@@ -61,6 +65,8 @@ export function showPartyView({ loadPartiesForSelector, loadPartyDetails } = {})
   const timelinePanel = document.getElementById('timelinePanel');
   if (statsRow) statsRow.style.display = 'none';
   if (timelinePanel) timelinePanel.style.display = 'none';
+  document.getElementById('candidatesContainer').style.display = 'none';
+  navOnView('party');
 
   // loadPartiesForSelector risolve da sé quale partito mostrare (quello valido
   // della nazione corrente o nessuno) e carica i dettagli — vedi party.js. Non
@@ -80,10 +86,10 @@ export function showElectionView() {
   // Mostra stats e timeline (se congrsso)
   const statsRow = document.querySelector('.stats-row');
   const timelinePanel = document.getElementById('timelinePanel');
-  if (statsRow) statsRow.style.display = '';
-  if (timelinePanel) {
-    timelinePanel.style.display = (cv.style.display !== 'none') ? '' : 'none';
-  }
+  const onCongress = cv.style.display !== 'none';
+  if (statsRow) statsRow.style.display = onCongress ? '' : 'none';
+  if (timelinePanel) timelinePanel.style.display = onCongress ? '' : 'none';
+  navOnView(onCongress ? 'congress' : 'president');
 }
 
 /* ── SKELETON ── */
@@ -181,6 +187,11 @@ export function resetStats() {
     el.classList.add('skeleton-val');
     el.classList.remove('loaded');
   });
+  // WarEra+: anche le variazioni, o restano quelle della nazione guardata prima.
+  ['stat-seats-trend', 'stat-parties-trend', 'stat-votes-trend'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '';
+  });
   const enpLabel = document.getElementById('stat-enp-label');
   if (enpLabel) { enpLabel.textContent = '—'; enpLabel.style.color = ''; }
 }
@@ -249,7 +260,7 @@ export async function loadCountries() {
   if (!select) return;
   if (select.tomselect) select.tomselect.destroy();
   const tomSelect = new TomSelect(select, {
-    placeholder: 'Search country…',
+    placeholder: pT('search_nation'),
     allowEmptyOption: true,
     create: false,
     sortField: { field: 'text', direction: 'asc' },

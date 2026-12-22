@@ -192,11 +192,11 @@ export function chartTheme() {
   const L = getTheme() === 'light';
   return {
     tt:     { backgroundColor: L ? '#fff' : '#0f1521', borderColor: L ? 'rgba(155,115,45,.4)' : 'rgba(197,150,74,.3)', borderWidth: 1, titleColor: L ? '#b8860b' : '#e8c97a', bodyColor: L ? '#4a5568' : '#8892a4', padding: 10, cornerRadius: 6 },
-    tick:   L ? '#6b7280' : '#535e72',
-    tick2:  L ? '#374151' : '#8892a4',
+    tick:   L ? '#556070' : '#9ba6b2',
+    tick2:  L ? '#374151' : '#9ba6b2',
     grid:   L ? 'rgba(0,0,0,0.07)'  : 'rgba(255,255,255,0.04)',
     border: L ? 'rgba(0,0,0,0.12)'  : 'rgba(255,255,255,0.07)',
-    legend: L ? '#374151' : '#8892a4',
+    legend: L ? '#374151' : '#9ba6b2',
   };
 }
 
@@ -210,13 +210,13 @@ const centerTextPlugin = {
     const cy = bottom * 0.92;
     const cfg = chart.config.options.plugins.centerText;
     ctx.save();
-    ctx.font = `700 ${cfg.fontSize || 16}px "Playfair Display", serif`;
+    ctx.font = `700 ${cfg.fontSize || 16}px Inter, sans-serif`;
     ctx.fillStyle = cfg.color || '#e8c97a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(cfg.text, cx, cy);
     if (cfg.sub) {
-      ctx.font = `400 ${(cfg.fontSize || 16) * 0.6}px "Sora", sans-serif`;
+      ctx.font = `400 ${(cfg.fontSize || 16) * 0.6}px Inter, sans-serif`;
       ctx.fillStyle = cfg.subColor || '#8892a4';
       ctx.fillText(cfg.sub, cx, cy + (cfg.fontSize || 16));
     }
@@ -224,6 +224,9 @@ const centerTextPlugin = {
   }
 };
 Chart.register(centerTextPlugin);
+// Le tacche in Inter come il resto della pagina (prima il carattere di sistema).
+Chart.defaults.font.family = "Inter, -apple-system, 'Segoe UI', Roboto, sans-serif";
+Chart.defaults.font.size = 12;
 
 /* ── UTILS ── */
 export function escapeHtml(str) {

@@ -95,8 +95,8 @@ export async function renderCongressLists(election, { phase, target }) {
     const name = escapeHtml(party?.name || `Party ${String(r.l.party).slice(-6)}`);
     const logo = party?.avatarUrl ? `<img class="wp-cl-logo" src="${escapeHtml(party.avatarUrl)}" alt="" onerror="this.style.display='none'">` : '<span class="wp-cl-logo"></span>';
     const p = pct(r.votes, totalVotes);
-    const seatLabel = phase === 'candidacy' ? '' : `<span class="wp-cl-seats" title="${escapeHtml(pT(projected ? 'cl_seats_proj' : 'cl_seats'))}">🪑 ${projected ? '≈ ' : ''}${r.seats}</span>`;
-    const votesLabel = phase === 'candidacy' ? '' : `<span class="wp-cl-votes">🗳 ${r.votes.toLocaleString()}${p ? ` <i>(${p}%)</i>` : ''}</span>`;
+    const seatLabel = phase === 'candidacy' ? '' : `<span class="wp-cl-seats" title="${escapeHtml(pT(projected ? 'cl_seats_proj' : 'cl_seats'))}">${projected ? '≈ ' : ''}${escapeHtml(pT('seats_n', { n: r.seats }))}</span>`;
+    const votesLabel = phase === 'candidacy' ? '' : `<span class="wp-cl-votes">${escapeHtml(pT('votes_n', { n: r.votes.toLocaleString() }))}${p ? ` <i>(${p}%)</i>` : ''}</span>`;
     const hidden = phase === 'result' ? r.names.length - r.shown.length : Math.max(0, r.names.length - r.shown.length);
     const rest = hidden > 0
       ? `<span class="wp-cl-rest">${escapeHtml(pT(phase === 'result' ? 'cl_not_elected' : 'cl_more', { n: hidden }))}</span>`

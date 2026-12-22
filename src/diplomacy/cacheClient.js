@@ -369,7 +369,10 @@ export async function fetchElectionsForCountryViaCache(countryId) {
     const res = await workerGet(`/trpc/election.getElections?input=${encodeURIComponent(input)}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = (await res.json())?.result?.data;
-    return Array.isArray(raw) ? raw : (raw?.items || raw?.docs || raw?.results || raw?.data || []);
+    // WarEra+: _normList anche qui. Senza, a cache-server lento l'ultimo
+    // congresso restava col tipo grezzo «congressList» e spariva da storico,
+    // selettore e confronti (e a cache locale vuota la ricarica lo riparava).
+    return _normList(Array.isArray(raw) ? raw : (raw?.items || raw?.docs || raw?.results || raw?.data || []));
   }
 }
 

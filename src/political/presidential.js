@@ -434,7 +434,7 @@ export function renderPresSimulator(candidates, totalVotes, election) {
   const histRef = document.getElementById('presSimHistRef');
   if (histRef) {
     histRef.innerHTML = presHistoric.map((e, i) => {
-      const d    = new Date(e.createdAt).toLocaleDateString('en', { month: 'short', year: '2-digit' });
+      const d    = new Date(e.createdAt).toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', year: '2-digit' });
       const last = i === presHistoric.length - 1;
       return `<span class="sim-chip${last ? ' sim-chip-latest' : ''}">${d} · ${(e.votesCount || 0).toLocaleString()} v</span>`;
     }).join('');

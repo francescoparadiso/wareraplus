@@ -504,6 +504,13 @@ wareraPlus/
     │   ├── parliament.js, senate.js, congress.js, presidential.js, party.js,
     │   │   organizer.js, panels.js
     │   ├── (nessun equivalente di embed.js — era dead code nell'originale, non portato)
+    │   ├── nav.js, navI18n.js   ← NUOVO (2026-12-22) — testata (bandiera, presidente,
+    │   │                          partito al governo), le sette linguette e la barra
+    │   │                          «quale elezione». La linguetta aperta sta in
+    │   │                          #wp-political-root[data-tab]; main.js passa le azioni
+    │   │                          con initNav(). I vecchi #countrySelect ed
+    │   │                          #electionSelect restano (il secondo nascosto): sono
+    │   │                          loro lo stato, le linguette li comandano
     │   ├── links.js             ← NUOVO — ponti verso Unità Militari e Statistiche
     │   │                          nazioni: unità + guerra/eco nella scheda giocatore e
     │   │                          nella "Composizione" del partito, da getUserLite che
@@ -1396,6 +1403,11 @@ wareraPlus/
         ├── political.css       ← da public/political/style.css, OGNI selettore scopato
         │                          sotto #wp-political-root (c'era una collisione reale
         │                          con .panel, già usata dalla shell)
+        ├── politicalIns.css    ← NUOVO (2026-12-22) — Political nello stile degli
+        │                          Approfondimenti: riscrive i token di political.css su
+        │                          quelli di insights.css. Va importato per ULTIMO. Il
+        │                          simulatore è un pannello del congresso mostrato da solo
+        │                          con [data-tab="sim"]
         ├── economy.css         ← NUOVO — scheletro della sezione Economia + scheda
         │                          Prezzi. ⚠️ namespace `wp-ecn-*` e NON `wp-eco-*`:
         │                          quello se lo tiene eco.css (l'Ottimizzatore, che

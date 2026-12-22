@@ -12,8 +12,9 @@
 
 import TomSelect from 'tom-select';
 import { t } from './i18n.js';
+import { pT } from './plusI18n.js';
 import {
-  escapeHtml, APP_BASE,
+  escapeHtml, APP_BASE, getPartyColor,
   currentCountryId, countryNamesMap,
   currentPartyId, setCurrentPartyId,
   setCurrentPartyData,
@@ -40,7 +41,7 @@ export async function loadPartiesForSelector() {
   if (!select) return;
   if (select.tomselect) select.tomselect.destroy();
   const tomSelect = new TomSelect(select, {
-    placeholder: 'Search party…',
+    placeholder: pT('search_party'),
     allowEmptyOption: true,
     create: false,
     sortField: { field: 'text', direction: 'asc' },
@@ -58,13 +59,18 @@ export async function loadPartiesForSelector() {
       setCurrentPartyId(null);
       try { localStorage.removeItem('preferredPartyId'); } catch (_) {}
     }
-    tomSelect.setValue(validSaved ? currentPartyId : '');
+    // WarEra+: senza un partito già scelto si apre il più grande, invece di una
+    // pagina con sei pannelli vuoti.
+    const bySize = [...parties].sort((a, b) => _size(b) - _size(a));
+    const first = validSaved ? currentPartyId : (bySize[0]?._id || null);
+    renderPartyChips(bySize, first, (id) => tomSelect.setValue(id));
+    tomSelect.setValue(first || '');
     select.tomselect = tomSelect;
     tomSelect.on('change', value => loadPartyDetails(value || null));
     // Carica i dettagli coerenti con la selezione risolta sopra: il partito
     // valido di questa nazione, oppure "nessun partito". (Prima ci pensava
     // showPartyView con currentPartyId grezzo — da cui il partito stantìo.)
-    loadPartyDetails(validSaved ? currentPartyId : null);
+    loadPartyDetails(first);
   } catch (err) {
     console.warn('Error loading parties:', err);
   }
@@ -85,11 +91,31 @@ export async function loadPartiesForSelector() {
   }
 }
 
+const _size = (p) => (Array.isArray(p.members) ? p.members.length : Number(p.membersCount || p.memberCount || 0));
+
+function renderPartyChips(parties, active, pick) {
+  const box = document.getElementById('wpPolPartyChips');
+  if (!box) return;
+  box.innerHTML = parties.map(p => `<button type="button" class="wp-pol-chip" data-party="${escapeHtml(p._id)}" aria-pressed="false">
+      <i style="background:${getPartyColor(p._id)}"></i><span>${escapeHtml(p.name || p._id)}</span><em>${_size(p)}</em></button>`).join('');
+  box.onclick = (e) => { const b = e.target.closest('.wp-pol-chip'); if (b) pick(b.dataset.party); };
+  _markChip(active);
+}
+function _markChip(id) {
+  document.querySelectorAll('#wpPolPartyChips .wp-pol-chip').forEach(b => {
+    b.classList.toggle('active', b.dataset.party === id);
+    b.setAttribute('aria-pressed', b.dataset.party === id ? 'true' : 'false');
+  });
+}
+
 /* ── PARTY DETAILS ── */
 export async function loadPartyDetails(partyId) {
   startHeavyOperation('Loading party details...');
+  _markChip(partyId);
   if (!partyId) {
-    document.getElementById('partyOverview').innerHTML = '<p>Select a party to see details.</p>';
+    // WarEra+: questo ramo usciva senza chiudere il contatore del caricamento.
+    endHeavyOperation();
+    document.getElementById('partyOverview').innerHTML = `<p>${t('select_party_hint')}</p>`;
     document.getElementById('partyMembersContainer').innerHTML = '';
     document.getElementById('partyElectedContainer').innerHTML = '';
     document.getElementById('partyLeadershipContainer').innerHTML = '';
@@ -149,7 +175,7 @@ export async function loadPartyDetails(partyId) {
 
     /* MEMBERS + LEADERSHIP — le due liste di utenti non dipendono l'una dall'altra: le scarichiamo insieme */
     const memberIds = partyData.members || [];
-    if (memberCountSpan) memberCountSpan.textContent = `loading ${memberIds.length} members...`;
+    if (memberCountSpan) memberCountSpan.textContent = pT('loading_members', { n: memberIds.length });
     const councilMembers = (partyData.councilMembers || []).filter(uid => uid !== partyData.leader && uid !== partyData.treasurer);
     const allLeaderIds = [partyData.leader, partyData.treasurer, ...councilMembers].filter(Boolean);
 
@@ -191,10 +217,10 @@ export async function loadPartyDetails(partyId) {
     allLeaderIds.forEach((uid, i) => { if (leaderUsers[i]) leaderMap[uid] = leaderUsers[i]; });
     document.getElementById('partyLeadershipContainer').innerHTML = `
       <div style="display:flex;flex-direction:column;gap:16px;">
-        ${_leaderSection('👑 Leader', partyData.leader, leaderMap)}
-        ${_leaderSection('💰 Treasurer', partyData.treasurer, leaderMap)}
+        ${_leaderSection(t('col_leader'), partyData.leader, leaderMap)}
+        ${_leaderSection(pT('treasurer'), partyData.treasurer, leaderMap)}
         <div>
-          <h3>🏛️ Council Members</h3>
+          <h3>${pT('council')}</h3>
           <div class="party-member-list">
             ${councilMembers.map(uid => {
       const u = leaderMap[uid];
@@ -202,7 +228,7 @@ export async function loadPartyDetails(partyId) {
                 <img src="${u.avatarUrl || ''}" class="member-avatar">
                 <div class="member-info"><div class="member-name"><a href="${APP_BASE}/user/${uid}" target="_blank">${escapeHtml(u.username)}</a></div></div>
               </div>` : `<div>User ${uid}</div>`;
-    }).join('') || '<p>None</p>'}
+    }).join('') || `<p>${pT('none')}</p>`}
           </div>
         </div>
       </div>
@@ -272,7 +298,7 @@ function _memberPill(m) {
     <img src="${m.avatarUrl || ''}" class="member-avatar" onerror="this.src=''" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
     <div>
       <div class="member-name"><a href="${APP_BASE}/user/${m._id}" target="_blank">${escapeHtml(m.username)}</a></div>
-      <div class="member-status">Last seen: ${lastSeen}</div>
+      <div class="member-status">${pT('last_seen', { d: lastSeen })}</div>
     </div>
   </div>`;
 }
@@ -281,7 +307,7 @@ function _candidatePill(c) {
     <img src="${c.user?.avatarUrl || ''}" class="member-avatar" style="width:28px;height:28px;border-radius:50%;">
     <div>
       <div class="member-name"><a href="${APP_BASE}/user/${c.user?._id}" target="_blank">${escapeHtml(c.user?.username)}</a></div>
-      <div>Votes: ${c.votes.toLocaleString()}</div>
+      <div>${pT('votes_c', { n: c.votes.toLocaleString() })}</div>
     </div>
   </div>`;
 }
@@ -293,7 +319,7 @@ function _leaderSection(title, uid, leaderMap) {
       ${u ? `<div class="member-row">
         <img src="${u.avatarUrl || ''}" class="member-avatar">
         <div class="member-info"><div class="member-name"><a href="${APP_BASE}/user/${uid}" target="_blank">${escapeHtml(u.username)}</a></div></div>
-      </div>` : '<p>None</p>'}
+      </div>` : `<p>${pT('none')}</p>`}
     </div>
   </div>`;
 }
@@ -308,18 +334,16 @@ function _memberCard(m, isActive) {
     <div class="${badgeClass}"></div>
     <img src="${avatarSrc}" class="${avatarClass}" onerror="this.src=''" alt="">
     <div class="member-card-name">${psDot(playstyleOf(m))}<a href="${APP_BASE}/user/${m._id}" target="_blank">${escapeHtml(m.username)}</a></div>
-    <div class="member-card-seen">${isActive ? '🟢 ' : ''}${lastSeen}</div>
+    <div class="member-card-seen">${lastSeen}</div>
   </div>`;
 }
 
 function _relativeTime(date) {
-  const diff = Date.now() - date.getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60)   return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24)    return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 30)   return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  return `${months}mo ago`;
+  // WarEra+: «3h ago» era fisso in inglese; Intl sa dirlo in tutte e nove le lingue.
+  const fmt = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { style: 'short' });
+  const mins = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (mins < 60) return fmt.format(-mins, 'minute');
+  if (mins < 1440) return fmt.format(-Math.floor(mins / 60), 'hour');
+  const days = Math.floor(mins / 1440);
+  return days < 30 ? fmt.format(-days, 'day') : fmt.format(-Math.floor(days / 30), 'month');
 }
