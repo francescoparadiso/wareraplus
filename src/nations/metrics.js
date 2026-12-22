@@ -27,6 +27,13 @@ import { companyCountOf, companyCountsKnown, companyActiveOf, companyActiveKnown
 
 const num = v => (Number.isFinite(v) ? v : 0);
 
+/* Stessa scrittura per tutte le misure (2026-12-22): «1348.7» accanto a
+   «6253,8» e a «142k» erano tre modi diversi nella stessa riga. Separatore
+   decimale della lingua, e niente centesimi sopra il migliaio. */
+export const dec = (v, d = 1) => v.toLocaleString(document.documentElement.lang || undefined,
+  { minimumFractionDigits: d, maximumFractionDigits: d });
+export const amount = v => fmtCompact(Math.abs(v) >= 1000 ? Math.round(v) : v);
+
 /** Popolazione: `currentPopulation` è il dato del gioco; il censimento del
  *  server (/citizens) conta le anagrafiche vere e le due non coincidono
  *  sempre. Qui vince il gioco, il censimento resta un dato a parte nella
@@ -35,9 +42,9 @@ export const METRICS = [
   { key: 'pop',     label: 'citizens',    get: n => num(n.currentPopulation ?? n.rankings?.countryActivePopulation?.value), fmt: fmtCompact },
   { key: 'weekly',  label: 'weekly',      get: n => num(n.rankings?.weeklyCountryDamages?.value), fmt: fmtCompact, cls: 'wk' },
   { key: 'total',   label: 'total',       get: n => num(n.rankings?.countryDamages?.value), fmt: fmtCompact },
-  { key: 'wealth',  label: 'wealth',      get: n => num(n.rankings?.countryWealth?.value ?? n.money), fmt: fmtCompact, cls: 'money' },
-  { key: 'dev',     label: 'development', get: n => num(n.currentDevelopment ?? n.rankings?.countryDevelopment?.value), fmt: v => v.toFixed(1) },
-  { key: 'coreDev', label: 'coreDev',     get: n => num(n.coreDevelopment), fmt: v => v.toFixed(1) },
+  { key: 'wealth',  label: 'wealth',      get: n => num(n.rankings?.countryWealth?.value ?? n.money), fmt: amount, cls: 'money' },
+  { key: 'dev',     label: 'development', get: n => num(n.currentDevelopment ?? n.rankings?.countryDevelopment?.value), fmt: v => dec(v) },
+  { key: 'coreDev', label: 'coreDev',     get: n => num(n.coreDevelopment), fmt: v => dec(v) },
   // WarEra+ — danno settimanale per punto di sviluppo core: quanto una
   // nazione picchia rispetto al peso che ha sul bonus d'alleanza. Per i
   // gruppi NON si somma né si media: `ratio` dice di rifare il rapporto sui
@@ -62,12 +69,12 @@ export const METRICS = [
   // dalla diplomazia della mappa già in memoria. La chiave resta 'allies'
   // per non toccare chi la legge; l'etichetta dice "patti difensivi".
   { key: 'allies',  label: 'allies',      get: n => (state.diplomacyData?.get(n._id)?.defensivePacts?.length || 0), fmt: v => String(v) },
-  { key: 'taxes',   label: 'taxes',       get: n => num(avgTax(n)), fmt: v => `${v.toFixed(1)}%`, cmp: 0 },
+  { key: 'taxes',   label: 'taxes',       get: n => num(avgTax(n)), fmt: v => `${dec(v)}%`, cmp: 0 },
   // `unrest` non e' una percentuale ma { bar, barMax }: quanto e' pieno il
   // serbatoio del malcontento. Qui si mostra come quota del massimo.
-  { key: 'unrest',  label: 'unrest',      get: n => unrestPct(n), fmt: v => `${v.toFixed(1)}%`, cmp: -1 },
+  { key: 'unrest',  label: 'unrest',      get: n => unrestPct(n), fmt: v => `${dec(v)}%`, cmp: -1 },
   { key: 'perCit',  label: 'perCitizen',  get: n => num(n.rankings?.weeklyCountryDamagesPerCitizen?.value), fmt: fmtCompact },
-  { key: 'bounty',  label: 'bounty',      get: n => num(n.rankings?.countryBounty?.value), fmt: fmtCompact },
+  { key: 'bounty',  label: 'bounty',      get: n => num(n.rankings?.countryBounty?.value), fmt: amount },
   // Bonus produzione dalle risorse strategiche: il gioco lo espone già in
   // due posti nella stessa risposta — `strategicResources.bonuses.
   // productionPercent` e la classifica `countryProductionBonus`. Si legge
@@ -78,7 +85,7 @@ export const METRICS = [
   { key: 'prod',
     get label() { return isRevenueEra() ? 'revenue' : 'production'; },
     get: n => (n.income ? revenueOf(n)?.total || 0 : num(n.strategicResources?.bonuses?.productionPercent ?? n.rankings?.countryProductionBonus?.value)),
-    fmt: v => (isRevenueEra() ? fmtCompact(v) : `+${v.toFixed(0)}%`) },
+    fmt: v => (isRevenueEra() ? amount(v) : `+${v.toFixed(0)}%`) },
 ];
 
 function unrestPct(n) {

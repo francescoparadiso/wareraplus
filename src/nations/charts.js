@@ -69,7 +69,7 @@ export function donutHtml({ title, slices, top = 6, otherLabel = 'others', total
 }
 
 /** Barre orizzontali: una riga per voce, larghezza proporzionale al massimo. */
-export function barsHtml({ title, rows, fmt = fmtCompact, color = CHART_COLORS[0] }) {
+export function barsHtml({ title, rows, fmt = fmtCompact, color = 'var(--wp-ov-accent, #58a6ff)' }) {
   const max = Math.max(...rows.map(r => r.value), 0);
   if (!max) return '';
   const body = rows.map(r => `

@@ -20,8 +20,8 @@ import { getNation, getNations } from './api.js';
 import { natT } from './i18n.js';
 import { renderNationList } from './nationList.js';
 import { renderNationCompare } from './nationCompare.js';
-import { renderNationDetail } from './nationDetail.js';
-import { METRICS, metricValue } from './metrics.js';
+import { renderNationDetail, refreshCompanyStats } from './nationDetail.js';
+import { METRICS, metricValue, dec } from './metrics.js';
 import { donutHtml, barsHtml } from './charts.js';
 import { populationSlotHtml, paintPopulation } from './populationChart.js';
 import { loadCompanyCounts } from './companyCount.js';
@@ -67,6 +67,7 @@ export async function initNationsView(container) {
   // aperta (la si ricostruirebbe da capo, fetch comprese).
   loadCompanyCounts().then((nuovo) => {
     if (nuovo && rootEl && !openCountryId && tab === 'compare') render();
+    else if (nuovo && openCountryId) refreshCompanyStats();
   });
 }
 
@@ -197,7 +198,7 @@ function renderCharts(body, nations) {
           .sort((a, b) => metricValue(b, 'dev') - metricValue(a, 'dev'))
           .slice(0, 12)
           .map(n => ({ label: n.name || '—', value: metricValue(n, 'dev'), icon: flagImg(n._id), color: '#3fb950' })),
-        fmt: v => v.toFixed(1),
+        fmt: v => dec(v),
       })}
     </div>`;
   paintPopulation(body);

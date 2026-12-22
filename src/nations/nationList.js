@@ -42,13 +42,13 @@ export function renderNationList(host, ctx) {
   const body = rows.map(n => `
     <div class="wp-nat-row" role="button" tabindex="0" data-country="${escapeHtml(n._id)}">
       <span class="wp-nat-th-name">${flagImg(n._id)}<span class="wp-nat-name">${escapeHtml(n.name || '—')}</span></span>
-      ${LIST_METRICS.map(m => `<span class="wp-nat-num ${m.cls || ''}">${escapeHtml(m.fmt(m.get(n)))}</span>`).join('')}
+      ${LIST_METRICS.map(m => `<span class="wp-nat-num ${m.cls || ''}${sort.key === m.key ? ' is-sorted' : ''}">${escapeHtml(m.fmt(m.get(n)))}</span>`).join('')}
     </div>`).join('');
 
   host.innerHTML = `
     <div class="wp-nat-toolbar">
       <input type="search" id="wp-nat-search" class="wp-nat-search" placeholder="${escapeHtml(natT('search'))}" value="${escapeHtml(search || '')}">
-      <span class="wp-nat-count">${rows.length} ${escapeHtml(natT('nations'))}</span>
+      ${search ? `<span class="wp-nat-count">${rows.length} ${escapeHtml(natT('nations'))}</span>` : ''}
     </div>
     ${rows.length ? `
       ${scrollHintHtml(900)}

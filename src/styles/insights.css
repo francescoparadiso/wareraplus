@@ -1,0 +1,77 @@
+/* ══════════════════════════════════════════════════════════════
+   WarEra+ — Lo stile comune degli Approfondimenti
+   ------------------------------------------------------------------
+   Richiesta dell'utente (2026-12-22): «dare a tutti gli insight uno
+   stile comune», più pulito e più leggibile. Prima ogni sezione sceglieva
+   da sé: 117 dimensioni di testo e 56 raggi diversi in tutto il progetto,
+   etichette da 9,5 px, riquadri dentro riquadri.
+
+   Le regole, valide per ogni sezione che passa di qui:
+
+     1. SPAZIO, non riquadri. Le sezioni si separano con aria e un filo;
+        bordo e fondo restano ai comandi (campi, selettori) e alle card
+        che si cliccano.
+     2. Sei misure di testo, queste qui sotto. Sotto i 12 px solo le
+        tacche dei grafici, mai un'etichetta.
+     3. Etichette in minuscolo normale, non in MAIUSCOLETTO spaziato.
+     4. UN accento, quello della sezione, per ciò che è attivo o ordinato.
+        Rosso/verde/giallo restano ai significati (guerra, economia, su,
+        giù), non a "questa colonna sono soldi".
+     5. Numeri a larghezza fissa, allineati a destra.
+
+   Questo file dichiara solo i token e la cornice; le classi di ogni
+   sezione restano nel loro foglio e usano i token. I token stanno su
+   .wp-political-overlay (tutte le sezioni), la cornice su .wp-ins: una
+   sezione si converte aggiungendo `wp-ins` al suo overlay in index.html.
+   Convertite: Statistiche nazioni.
+   ══════════════════════════════════════════════════════════════ */
+
+.wp-political-overlay {
+  --ins-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --ins-fs-tick: 11px;     /* tacche dei grafici, nient'altro */
+  --ins-fs-label: 12px;    /* etichette, intestazioni di colonna, note a margine */
+  --ins-fs-small: 13px;    /* testo secondario, comandi */
+  --ins-fs-body: 14px;     /* righe di tabella, testo */
+  --ins-fs-h3: 18px;       /* titolo di sezione */
+  --ins-fs-num: 24px;      /* numero di un riquadro */
+  --ins-fs-hero: 30px;     /* titolo di pagina, numeri principali */
+
+  --ins-gap: 40px;         /* fra due sezioni */
+  --ins-r: 8px;            /* comandi e card */
+
+  --ins-bg: var(--wp-ov-bg, #0d1117);
+  --ins-line: rgba(255, 255, 255, .09);
+  --ins-line-soft: rgba(255, 255, 255, .055);
+  --ins-fill: rgba(255, 255, 255, .055);     /* comandi, binari delle barre */
+  --ins-fill-on: rgba(255, 255, 255, .13);   /* voce scelta in un selettore */
+  --ins-hover: rgba(255, 255, 255, .045);
+}
+body.light-theme .wp-political-overlay {
+  --ins-bg: var(--wp-ov-bg-light, #f4f6fa);
+  --ins-line: rgba(20, 30, 45, .14);
+  --ins-line-soft: rgba(20, 30, 45, .08);
+  --ins-fill: rgba(20, 30, 45, .06);
+  --ins-fill-on: #ffffff;
+  --ins-hover: rgba(20, 30, 45, .04);
+}
+
+/* Testo secondario un filo più chiaro sul fondo scuro: con meno riquadri
+   intorno è lui a reggere la gerarchia, e deve restare leggibile. */
+.wp-political-overlay.wp-ins { --wp-ov-text-dim: #9ba6b2; }
+body.light-theme .wp-political-overlay.wp-ins { --wp-ov-text-dim: #556070; }
+
+/* Le particelle restano ai lati della pagina e non passano più dietro ai
+   numeri: senza i riquadri a coprirle disturberebbero la lettura. Sotto
+   i ~1380 px di finestra non c'è margine, quindi non si vedono. */
+.wp-ins > .wp-overlay-bg {
+  --m: max(1px, calc(50% - 690px));
+  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent var(--m), transparent calc(100% - var(--m)), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, transparent var(--m), transparent calc(100% - var(--m)), #000 100%);
+}
+
+/* Chiudi / sposta (shared/sections.js) DOPO il titolo e in sordina: prima
+   lo facevano rientrare, e nessun titolo era a filo con ciò che intitola. */
+.wp-ins .wp-sec-h { display: flex; align-items: center; }
+.wp-ins .wp-sec-ctl { order: 2; margin: 0 0 0 4px; opacity: .55; transition: opacity .15s; }
+.wp-ins .wp-sec-h:hover .wp-sec-ctl, .wp-ins .wp-sec-ctl:focus-within { opacity: 1; }

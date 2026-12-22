@@ -725,6 +725,7 @@ body.light-theme .wp-panel-name {
 .wp-economy-overlay { --wp-ov-accent: #3fb950; }   /* Economia: verde */
 .wp-mu-overlay   { --wp-ov-accent: #e5484d; }   /* Unità Militari: rosso */
 .wp-nations-overlay { --wp-ov-accent: #39d0d8; } /* Statistiche nazioni: ciano */
+body.light-theme .wp-nations-overlay { --wp-ov-accent: #0e7479; }
 .wp-guide-overlay { --wp-ov-accent: #d29922; }   /* Guida: ambra */
 .wp-market-overlay { --wp-ov-accent: #e3b341; }  /* Rendite di produzione: oro */
 .wp-battles-overlay { --wp-ov-accent: #db6d28; } /* Battaglie: arancio bruciato */

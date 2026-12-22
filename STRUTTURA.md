@@ -1380,6 +1380,10 @@ wareraPlus/
         │                          da players.css. Colori dei lati in --vs-a/--vs-b sulla
         │                          radice: le fazioni li ridefiniscono (blu/verde) sul
         │                          loro contenitore. .wp-vs-scope ricolora i selettori.
+        ├── insights.css        ← stile COMUNE degli Approfondimenti (dal 2026-12-22): regole in testata,
+        │                         token `--ins-*` (sei misure di testo, fili, comandi) e cornice `.wp-ins`.
+        │                         Una sezione si converte con la classe `wp-ins` sul suo overlay in
+        │                         index.html e i token nel suo foglio. Convertite: Statistiche nazioni
         └── menubar.css, mobile-menubar.css, mu.css, nations.css, news.css,
             eco.css, guide.css, tools.css, market.css, battles.css
 ```

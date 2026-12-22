@@ -33,6 +33,7 @@ import { tipAttr } from '../shared/chartTip.js';
 import { natT } from './i18n.js';
 import { fetchLabour } from './api.js';
 import { state } from '../diplomacy/state.js';
+import { dec } from './metrics.js';
 
 const W = 640, H = 150, PAD_L = 4, PAD_R = 4, PAD_T = 10, PAD_B = 18;
 const ORO = '#e3b341';
@@ -95,7 +96,7 @@ function paint(dati) {
     [natT('labAbroad'), `${quotaEstero.toFixed(0)}%`, natT('labAbroadHint')],
     [natT('labWithheld'), oro(trattenute), natT('labWithheldHint')],
     [natT('labRevenue'), gettito != null ? oro(gettito) : '—', natT('labRevenueHint')],
-    [natT('labRate'), rate != null ? `${Number(rate).toFixed(1)}%` : '—', natT('labRateHint')],
+    [natT('labRate'), rate != null ? `${dec(Number(rate))}%` : '—', natT('labRateHint')],
     [natT('labPayments'), oro(pagamenti), natT('labPaymentsHint')],
   ].map(([lab, val, hint]) => `
     <div class="wp-nat-lab-tile" title="${escapeHtml(hint)}">

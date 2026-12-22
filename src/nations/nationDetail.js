@@ -25,7 +25,7 @@
 
 import { natT } from './i18n.js';
 import { scrollHintHtml } from '../shared/scrollHint.js';
-import { METRICS } from './metrics.js';
+import { METRICS, amount } from './metrics.js';
 import { fetchCountryCitizens } from './api.js';
 import { barsHtml, donutHtml } from './charts.js';
 import { classifyPlaystyle } from '../mu/playstyle.js';
@@ -127,9 +127,7 @@ export function renderNationDetail(host, nation, ctx) {
       <button type="button" class="wp-nat-back wp-nat-political" id="wp-nat-political">🏛️ ${escapeHtml(natT('politicalView'))}</button>
     </header>
 
-    <section class="wp-nat-stats">
-      ${METRICS.map(m => statCard(nation, m)).join('')}
-    </section>
+    ${statsHtml(nation)}
 
     <nav class="wp-nat-dtabs" id="wp-nat-dtabs" role="tablist">
       ${NAT_TABS.map(t => `<button type="button" role="tab" class="wp-nat-dtab${_ntab === t.id ? ' active' : ''}"
@@ -244,6 +242,44 @@ function markIfEmpty(el) {
   }
 }
 
+/* Le misure in cima alla scheda (2026-12-22). Erano 17 tessere identiche:
+   nessuna diceva di essere più importante delle altre. Ora cinque numeri
+   grandi e, sotto, le altre dodici in tre elenchi per argomento. Una metrica
+   nuova di metrics.js non elencata qui finisce nel gruppo «state», così non
+   sparisce in silenzio. */
+const STAT_HEADS = ['weekly', 'pop', 'wealth', 'dev', 'regions'];
+const STAT_GROUPS = [
+  { title: 'war',      keys: ['total', 'perCit', 'dmgCore', 'bounty'] },
+  { title: 'grpState', keys: ['wars', 'allies', 'coreDev', 'unrest'], rest: true },
+  { title: 'eco',      keys: ['prod', 'taxes', 'companies', 'compActive'] },
+];
+
+function statsHtml(nation) {
+  const byKey = new Map(METRICS.map(m => [m.key, m]));
+  const listed = new Set([...STAT_HEADS, ...STAT_GROUPS.flatMap(g => g.keys)]);
+  const others = METRICS.filter(m => !listed.has(m.key)).map(m => m.key);
+  const cards = keys => keys.map(k => byKey.get(k)).filter(Boolean).map(m => statCard(nation, m)).join('');
+  return `
+    <section class="wp-nat-heads">${cards(STAT_HEADS)}</section>
+    <section class="wp-nat-groups">
+      ${STAT_GROUPS.map(g => `
+        <div class="wp-nat-group">
+          <div class="wp-nat-group-title">${escapeHtml(natT(g.title))}</div>
+          ${cards(g.rest ? [...g.keys, ...others] : g.keys)}
+        </div>`).join('')}
+    </section>`;
+}
+
+/** Aziende: arrivano dal server dopo il disegno (main.js). Si riscrivono i soli
+ *  valori, perché ridisegnare la scheda rifarebbe tutte le sue richieste. */
+export function refreshCompanyStats() {
+  if (!_host || !_nation) return;
+  for (const m of METRICS.filter(x => x.key === 'companies' || x.key === 'compActive')) {
+    const el = _host.querySelector(`[data-metric="${m.key}"]`);
+    if (el) el.textContent = m.fmt(m.get(_nation));
+  }
+}
+
 function statCard(nation, m) {
   // La posizione in classifica esiste solo per le metriche che il gioco
   // classifica davvero: per le altre (guerre, alleati, tasse) la riga
@@ -259,7 +295,7 @@ function statCard(nation, m) {
   return `
     <div class="wp-nat-statcard">
       <div class="wp-nat-statcard-label">${escapeHtml(natT(m.label))}</div>
-      <div class="wp-nat-statcard-value ${m.cls || ''}">${escapeHtml(m.fmt(m.get(nation)))}</div>
+      <div class="wp-nat-statcard-value ${m.cls || ''}" data-metric="${m.key}">${escapeHtml(m.fmt(m.get(nation)))}</div>
       ${rank ? `<div class="wp-nat-statcard-rank" data-rk="${rankKey}" data-rank="${rank}">#${rank}</div>` : ''}
     </div>`;
 }
@@ -505,8 +541,8 @@ const CITIZEN_COLS = [
   { label: 'playstyle', sort: 'ps', get: c => psPill(c) },
   { label: 'weekly',   num: true, sort: 'wk',   get: c => fmtCompact(c.wk || 0), cls: 'wk' },
   { label: 'total',    num: true, sort: 'dmg',  get: c => fmtCompact(c.dmg || 0) },
-  { label: 'wealth',   num: true, sort: 'w',    get: c => fmtCompact(c.w || 0), cls: 'money' },
-  { label: 'bounty',   num: true, sort: 'b',    get: c => fmtCompact(c.b || 0) },
+  { label: 'wealth',   num: true, sort: 'w',    get: c => amount(c.w || 0), cls: 'money' },
+  { label: 'bounty',   num: true, sort: 'b',    get: c => amount(c.b || 0) },
   { label: 'lastSeen', num: true, sort: 'seen', get: c => (c.seen ? fmtRelative(new Date(c.seen).toISOString()) : '—'), cls: 'when' },
 ];
 
@@ -579,7 +615,7 @@ function citizenTable(rows) {
         ${avatarImg(c.a, c.u || '', 'wp-mu-avatar wp-mu-avatar-xs')}
         <span class="wp-nat-cnick">${escapeHtml(c.u || '—')}</span>
       </span>
-      ${CITIZEN_COLS.slice(1).map(col => `<span class="${col.num ? 'wp-nat-num ' : ''}${col.cls || ''}">${col.get(c)}</span>`).join('')}
+      ${CITIZEN_COLS.slice(1).map(col => `<span class="${col.num ? 'wp-nat-num ' : ''}${col.cls || ''}${col.num && col.sort === _sort ? ' is-sorted' : ''}">${col.get(c)}</span>`).join('')}
     </a>`).join('');
 
   return `${scrollHintHtml(900)}<div class="wp-nat-ctable-wrap"><div class="wp-nat-ctable">
@@ -608,8 +644,8 @@ function citizenCard(c) {
       <div class="wp-nat-ccard-stats">
         ${cell(natT('weekly'), escapeHtml(fmtCompact(c.wk || 0)), 'wk')}
         ${cell(natT('total'), escapeHtml(fmtCompact(c.dmg || 0)))}
-        ${cell(natT('wealth'), escapeHtml(fmtCompact(c.w || 0)), 'money')}
-        ${cell(natT('bounty'), escapeHtml(fmtCompact(c.b || 0)))}
+        ${cell(natT('wealth'), escapeHtml(amount(c.w || 0)), 'money')}
+        ${cell(natT('bounty'), escapeHtml(amount(c.b || 0)))}
         ${cell(natT('lastSeen'), c.seen ? escapeHtml(fmtRelative(new Date(c.seen).toISOString())) : '—', 'when')}
       </div>
     </a>`;

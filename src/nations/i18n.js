@@ -14,6 +14,7 @@ import { getLang } from '../shared/i18n.js';
 
 const N_DICT = {
   en: {
+    grpState: 'Diplomacy and territory',
     title: 'Nation Statistics', tabOverview: 'Overview', tabCompare: '1 vs 2', tabCharts: 'Charts',
     nation: 'Nation', nations: 'nations', back: 'Back to the list', search: 'Search a nation…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -102,6 +103,7 @@ const N_DICT = {
     trendGroupFill: "Where a nation has no record yet at the start, its first known value is used instead.",
   },
   it: {
+    grpState: 'Diplomazia e territorio',
     title: 'Statistiche nazioni', tabOverview: 'Panoramica', tabCompare: '1 vs 2', tabCharts: 'Grafici',
     nation: 'Nazione', nations: 'nazioni', back: "Torna all'elenco", search: 'Cerca una nazione…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -190,6 +192,7 @@ const N_DICT = {
     trendGroupFill: "Dove una nazione non ha ancora uno storico all’inizio, si usa il suo primo valore noto.",
   },
   es: {
+    grpState: 'Diplomacia y territorio',
     title: 'Estadísticas de naciones', tabOverview: 'Resumen', tabCompare: '1 vs 2', tabCharts: 'Gráficos',
     nation: 'Nación', nations: 'naciones', back: 'Volver al listado', search: 'Buscar una nación…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -278,6 +281,7 @@ const N_DICT = {
     trendGroupFill: "Donde una nación aún no tiene registro al principio, se usa su primer valor conocido.",
   },
   de: {
+    grpState: 'Diplomatie und Gebiet',
     title: 'Nationsstatistiken', tabOverview: 'Überblick', tabCompare: '1 vs 2', tabCharts: 'Diagramme',
     nation: 'Nation', nations: 'Nationen', back: 'Zurück zur Liste', search: 'Nation suchen…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -366,6 +370,7 @@ const N_DICT = {
     trendGroupFill: "Wo eine Nation am Anfang noch keinen Eintrag hat, wird ihr erster bekannter Wert verwendet.",
   },
   fr: {
+    grpState: 'Diplomatie et territoire',
     title: 'Statistiques des nations', tabOverview: "Vue d'ensemble", tabCompare: '1 vs 2', tabCharts: 'Graphiques',
     nation: 'Nation', nations: 'nations', back: 'Retour à la liste', search: 'Rechercher une nation…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -454,6 +459,7 @@ const N_DICT = {
     trendGroupFill: "Là où une nation n’a pas encore d’historique au début, on utilise sa première valeur connue.",
   },
   nl: {
+    grpState: 'Diplomatie en gebied',
     title: 'Natiestatistieken', tabOverview: 'Overzicht', tabCompare: '1 vs 2', tabCharts: 'Grafieken',
     nation: 'Natie', nations: 'naties', back: 'Terug naar de lijst', search: 'Zoek een natie…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -542,6 +548,7 @@ const N_DICT = {
     trendGroupFill: "Waar een natie aan het begin nog geen gegevens heeft, wordt haar eerste bekende waarde gebruikt.",
   },
   sv: {
+    grpState: 'Diplomati och territorium',
     title: 'Nationsstatistik', tabOverview: 'Översikt', tabCompare: '1 mot 2', tabCharts: 'Diagram',
     nation: 'Nation', nations: 'nationer', back: 'Tillbaka till listan', search: 'Sök en nation…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -630,6 +637,7 @@ const N_DICT = {
     trendGroupFill: "Där en nation ännu saknar historik i början används dess första kända värde.",
   },
   pt: {
+    grpState: 'Diplomacia e território',
     title: 'Estatísticas das nações', tabOverview: 'Visão geral', tabCompare: '1 vs 2', tabCharts: 'Gráficos',
     nation: 'Nação', nations: 'nações', back: 'Voltar à lista', search: 'Procurar uma nação…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -718,6 +726,7 @@ const N_DICT = {
     trendGroupFill: "Onde uma nação ainda não tem registo no início, usa-se o seu primeiro valor conhecido.",
   },
   ar: {
+    grpState: 'الدبلوماسية والأراضي',
     title: 'إحصاءات الدول', tabOverview: 'نظرة عامة', tabCompare: '1 ضد 2', tabCharts: 'الرسوم',
     nation: 'الدولة', nations: 'دول', back: 'العودة إلى القائمة', search: 'ابحث عن دولة…',
     // WarEra+: ponte verso Political (nationDetail.js)
