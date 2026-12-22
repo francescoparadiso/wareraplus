@@ -12,11 +12,14 @@
    SUA curva. Non essendoci linee sovrapposte non serve accendere e spegnere
    niente, e la colonna è la legenda.
 
-   ⚠️ LA STESSA SCALA PER TUTTE E QUATTRO. Ogni curva parte da un valore
-   diverso (100 economisti e 10 ibridi non stanno sullo stesso asse), ma una
-   persona è alta uguale ovunque: l'ampiezza dell'asse è quella del gruppo che
-   si è mosso di più. Con una scala per curva, un ibrido in più sembrerebbe
-   una mobilitazione.
+   ⚠️ OGNI CURVA HA LA SUA SCALA (richiesta dell'utente, 2026-12-22): l'asse va
+   dal minimo al massimo di QUEL gruppo nella finestra. Prima l'ampiezza era
+   una per tutte, quella del gruppo che si era mosso di più: su 90 giorni 134
+   giocatori di guerra in più sembravano una riga piatta, perché un altro
+   gruppo ne aveva spostati migliaia. Quindi le altezze NON si confrontano
+   fra una curva e l'altra: lo dicono i numeri sull'asse e la variazione
+   scritta sopra. Resta un minimo (MIN_SPAN), o un giocatore in più
+   sembrerebbe una mobilitazione.
 
    DUE FONTI. Numeri e quote di adesso vengono dall'elenco cittadini (lo
    stesso del grafico dei livelli qui sotto); curve e variazioni dallo storico
@@ -140,7 +143,6 @@ function draw(inst, pts) {
     const v = pts.map(p => p[g]);
     return [g, [Math.min(...v), Math.max(...v)]];
   }));
-  const span = Math.max(MIN_SPAN, ...GROUPS.map(g => Math.ceil((ext[g][1] - ext[g][0]) * 1.15)));
   const plotH = H - PAD_T - PAD_B, plotW = W - PAD_L - PAD_R;
   const x = t => PAD_L + ((t - t0) / (t1 - t0)) * plotW;
   const f = n => n.toFixed(1);
@@ -150,6 +152,7 @@ function draw(inst, pts) {
   for (const slot of slots) {
     const g = slot.dataset.g;
     const [lo, hi] = ext[g];
+    const span = Math.max(MIN_SPAN, Math.ceil((hi - lo) * 1.15));   // un po' d'aria sopra e sotto
     const start = Math.max(0, Math.round((lo + hi - span) / 2)), end = start + span;
     const y = v => PAD_T + plotH - ((v - start) / span) * plotH;
     let d = `M${f(x(pts[0].t))},${f(y(pts[0][g]))}`;

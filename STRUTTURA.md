@@ -689,8 +689,8 @@ wareraPlus/
     │   │                          Il disegno è in shared/insHead.js, qui i dati della nazione.
     │   ├── playstyleOverview.js ← NUOVO (2026-12-22) — «Giocatori nel tempo»: barra
     │   │                          proporzionale e quattro gruppi, ognuno col suo numero e la
-    │   │                          sua curva. ⚠️ le quattro curve hanno la stessa scala
-    │   │                          (persone per pixel) ma non lo stesso zero.
+    │   │                          sua curva. ⚠️ ogni curva ha la SUA scala: le altezze non
+    │   │                          si confrontano fra loro. Vale per nazione e alleanza.
     │   │                          Serie da playstyleTrend.js.
     │   ├── nationList.js, nationCompare.js, nationDetail.js, i18n.js (9 lingue)
     ├── players/                  ← NUOVO (2026-10-14) — Giocatori: voce di Approfondimenti
