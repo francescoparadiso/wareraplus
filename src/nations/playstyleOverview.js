@@ -80,12 +80,12 @@ function paint(inst) {
       </div></div>` : ''}
     </h3>
     <div class="wp-nat-mix-bar" role="img" aria-label="${escapeHtml(GROUPS.map(g => `${natT(g)} ${pct(g)}%`).join(', '))}">
-      ${GROUPS.filter(g => now[g] > 0).map(g => `<span style="flex-grow:${now[g]};background:var(--ps-${g})"></span>`).join('')}
+      ${GROUPS.filter(g => now[g] > 0).map(g => `<span style="flex-grow:${now[g]};background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span>`).join('')}
     </div>
     <div class="wp-nat-mix-cols">
       ${GROUPS.map(g => `
         <div class="wp-nat-mix-col">
-          <div class="wp-nat-mix-lab"><span class="wp-nat-dot" style="background:var(--ps-${g})"></span><b>${escapeHtml(natT(g))}</b></div>
+          <div class="wp-nat-mix-lab"><span class="wp-nat-dot" style="background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span><b>${escapeHtml(natT(g))}</b></div>
           <div class="wp-nat-mix-num"><strong>${num(now[g])}</strong><span>${pct(g)}%</span></div>
           ${pts ? `<div class="wp-nat-mix-diff">${escapeHtml(deltaText(pts, g))}</div><div class="wp-nat-mix-slot" data-g="${g}"></div>` : ''}
         </div>`).join('')}
@@ -152,8 +152,8 @@ function draw(inst, pts) {
         <text class="wp-nat-curve-axis" x="${PAD_L - 6}" y="${f(y(v) + 4)}" text-anchor="end">${num(v)}</text>`).join('')}
       <text class="wp-nat-curve-axis" x="${PAD_L}" y="${H - 3}">${escapeHtml(day(t0))}</text>
       <text class="wp-nat-curve-axis" x="${W - PAD_R}" y="${H - 3}" text-anchor="end">${escapeHtml(day(t1))}</text>
-      <path d="${d}" fill="none" stroke="var(--ps-${g})" stroke-width="2" stroke-linejoin="round"/>
-      <circle cx="${f(x(t1))}" cy="${f(y(pts[pts.length - 1][g]))}" r="3.2" fill="var(--ps-${g})"/>
+      <path d="${d}" fill="none" stroke="var(--ins-${g === 'undecided' ? 'neutral' : g})" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="${f(x(t1))}" cy="${f(y(pts[pts.length - 1][g]))}" r="3.2" fill="var(--ins-${g === 'undecided' ? 'neutral' : g})"/>
       <line class="wp-nat-trend-cursor" y1="${PAD_T}" y2="${PAD_T + plotH}" x1="0" x2="0" hidden/>
     </svg>`;
   }
@@ -180,7 +180,7 @@ function bindHover(inst, pts) {
     const head = new Date(t).toLocaleString(lang(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     tip.innerHTML = `<div class="wp-nat-lv-tip-head">${escapeHtml(head)}</div>
       <ul class="wp-nat-lv-tip-list">
-        ${GROUPS.map(g => `<li><span class="wp-nat-dot" style="background:var(--ps-${g})"></span>
+        ${GROUPS.map(g => `<li><span class="wp-nat-dot" style="background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span>
           <span class="wp-nat-lv-tip-name">${escapeHtml(natT(g))}</span><strong>${num(p[g])}</strong></li>`).join('')}
         <li><span class="wp-nat-dot" style="visibility:hidden"></span>
           <span class="wp-nat-lv-tip-name">${escapeHtml(natT('trendKnown'))}</span><strong>${num(p.known)}</strong></li>

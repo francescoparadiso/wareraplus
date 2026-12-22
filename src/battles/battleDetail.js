@@ -214,8 +214,7 @@ function sideTable(rows, sideKey, battle, opts) {
   const th = (key, text, cls = '', title = '') => {
     const on = sort.key === key;
     return `<th class="${cls} wp-btl-sortable${on ? ' active' : ''}" data-dsort="${key}" tabindex="0"${
-      title ? ` title="${title}"` : ''} aria-sort="${on ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}">${text}${
-      on ? `<span class="wp-btl-caret">${sort.dir < 0 ? '▾' : '▴'}</span>` : ''}</th>`;
+      title ? ` title="${title}"` : ''} aria-sort="${on ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'}">${text}</th>`;   // la freccia viene da aria-sort (shared/tableSort.js)
   };
   // Incassato ÷ danno: la classifica "money" contiene GIÀ la paga dei
   // contratti (vedi il ⚠️ in src/diplomacy/battleSpending.js). Sommarci i
@@ -742,31 +741,62 @@ function headCost(battle) {
    troncate (oltre 100 nazioni per lato): lì la somma direbbe meno del
    vero, e si torna alla riga. Le battaglie finite non cambiano più, e
    la riga dell'archivio resta il dato. */
-function headDamage(battle) {
+function headSides(battle) {
   const side = (k) => _detail.sides[k].reduce((s, r) => s + r.damage, 0);
   if (battle.live && _detail && !_detail.truncated?.attacker && !_detail.truncated?.defender) {
-    return side('defender') + side('attacker');
+    return { defender: side('defender'), attacker: side('attacker') };
   }
-  return (battle.defender.damages || 0) + (battle.attacker.damages || 0);
+  return { defender: battle.defender.damages || 0, attacker: battle.attacker.damages || 0 };
+}
+const headDamage = (battle) => { const h = headSides(battle); return h.defender + h.attacker; };
+
+/* La testata: una battaglia non sta in una classifica, ha un avversario. Il
+   metro di ogni lato è l'altro: danno, quota sulla stessa barra e round
+   vinti (dalle classifiche dei round, che la scheda legge comunque). */
+function faceHtml(battle) {
+  const dmg = headSides(battle);
+  const tot = dmg.defender + dmg.attacker;
+  const rounds = _detail?.rounds || [];
+  const won = (k) => rounds.filter(r => r.wonBy === k).length;
+  // La misura del nome è la stessa per i due lati: decide il più lungo.
+  const long = ['defender', 'attacker'].some(k => (nationName(battle[k].countryId) || '').length > 12) ? ' long' : '';
+  const side = (k) => {
+    const id = battle[k].countryId;
+    const name = nationName(id) || typeLabel(battle.type);
+    return `<div class="wp-btl-face-side ${k}${battle.wonBy === k ? ' won' : ''}">
+        <span class="wp-btl-face-role">${btlT(k)}${battle.wonBy === k ? ` · ${btlT('won')}` : ''}</span>
+        <span class="wp-btl-face-name${long}">${id ? flagHtml(id) : ''}<span>${escapeHtml(name)}</span></span>
+        <span class="wp-btl-face-dmg">${fmtNum(dmg[k])}</span>
+        <span class="wp-btl-face-pct">${tot ? `${(dmg[k] / tot * 100).toFixed(1)}%` : '—'}</span>
+      </div>`;
+  };
+  const names = ['defender', 'attacker'].map(k => nationName(battle[k].countryId) || typeLabel(battle.type)).join(' vs ');
+  return `
+    <h2 class="ins-sr">${escapeHtml(names)}</h2>
+    <div class="wp-btl-face">
+      ${side('defender')}
+      <div class="wp-btl-face-mid">
+        <strong>${rounds.length ? `${won('defender')}–${won('attacker')}` : '–'}</strong>
+        <span>${battle.live ? `<span class="wp-btl-livedot"></span> ${btlT('liveNow')}` : typeLabel(battle.type)}</span>
+      </div>
+      ${side('attacker')}
+      <div class="wp-btl-face-bar" aria-hidden="true"><i style="width:${tot ? (dmg.defender / tot * 100).toFixed(2) : 50}%"></i><i></i></div>
+    </div>`;
 }
 
 export function renderBattleDetail(battle) {
   const cost = headCost(battle);
   const head = `
-    <button type="button" class="wp-btl-back" id="wp-btl-detail-back">← ${btlT('backToList')}</button>
-    <h2 class="wp-btl-dtitle">
-      ${flagHtml(battle.defender.countryId)}${escapeHtml(nationName(battle.defender.countryId) || '—')}
-      <span class="wp-btl-vs">vs</span>
-      ${flagHtml(battle.attacker.countryId)}${escapeHtml(nationName(battle.attacker.countryId) || '—')}
-      <span class="wp-btl-type">${typeLabel(battle.type)}</span>
-    </h2>
-    <div class="wp-btl-linkbar">
-      ${warLinkHtml(battle.warId)}
-      ${copyLinkHtml(battlesHref({ battle: battle.id }))}
+    <div class="ins-topline">
+      <button type="button" class="ins-link" id="wp-btl-detail-back"><span aria-hidden="true">←</span> ${btlT('backToList')}</button>
+      <span class="ins-actions">
+        ${warLinkHtml(battle.warId)}
+        ${copyLinkHtml(battlesHref({ battle: battle.id }))}
+        ${_tl?.k?.length >= 3 && _tl?.s?.length
+          ? `<button type="button" class="wp-btl-replay" data-btl-replay>▶ ${btlT('replayOnMap')}</button>` : ''}
+      </span>
     </div>
-    ${_tl?.k?.length >= 3 && _tl?.s?.length
-      ? `<button type="button" class="wp-btl-replay" data-btl-replay>▶ ${btlT('replayOnMap')}</button>`
-      : ''}
+    ${faceHtml(battle)}
     <div class="wp-btl-cards">
       <div class="wp-btl-card"><span>${btlT('colRegion')}</span><strong class="wp-btl-card-sm">${escapeHtml(regionName(battle.regionId) || '—')}</strong></div>
       <div class="wp-btl-card"><span>${battle.live ? btlT('colWhenMixed') : btlT('colWhen')}</span><strong class="wp-btl-card-sm">${battle.live
@@ -884,7 +914,7 @@ export function renderBattleDetail(battle) {
       <nav class="wp-btl-dtabs" role="tablist">
         ${tabs.map(t => `
           <button type="button" role="tab" class="wp-btl-dtab${_dtab === t.id ? ' active' : ''}"
-            aria-selected="${_dtab === t.id}" data-dtab="${t.id}">${t.label}${
+            aria-selected="${_dtab === t.id}" tabindex="${_dtab === t.id ? 0 : -1}" data-dtab="${t.id}">${t.label}${
             t.n != null ? `<span class="wp-btl-dtab-n">${t.n}</span>` : ''}</button>`).join('')}
       </nav>
       ${roundBar}

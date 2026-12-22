@@ -10,6 +10,7 @@ import { getLang } from '../shared/i18n.js';
 
 const T_DICT = {
   en: {
+    howStrength: 'How strength and odds are worked out',
     title: 'Tournaments',
     subtitle: 'The bracket, who each team can still meet, and how hard each opponent is, from this week’s damage.',
     tabMu: 'Military units', tabCountry: 'Nations',
@@ -91,6 +92,7 @@ const T_DICT = {
     clear: 'Back to the ranking',
   },
   it: {
+    howStrength: 'Come si calcolano forza e percentuali',
     title: 'Tornei',
     subtitle: 'Il tabellone, chi può ancora incontrare ogni squadra e quanto è duro ogni avversario, dal danno di questa settimana.',
     tabMu: 'Unità militari', tabCountry: 'Nazioni',
@@ -172,6 +174,7 @@ const T_DICT = {
     clear: 'Torna alla classifica',
   },
   es: {
+    howStrength: 'Cómo se calculan la fuerza y los porcentajes',
     title: 'Torneos',
     subtitle: 'El cuadro, con quién puede cruzarse aún cada equipo y lo duro que es cada rival, según el daño de esta semana.',
     tabMu: 'Unidades militares', tabCountry: 'Naciones',
@@ -253,6 +256,7 @@ const T_DICT = {
     clear: 'Volver a la clasificación',
   },
   de: {
+    howStrength: 'So werden Stärke und Chancen berechnet',
     title: 'Turniere',
     subtitle: 'Der Turnierbaum, wen jedes Team noch treffen kann und wie stark jeder Gegner ist – nach dem Schaden dieser Woche.',
     tabMu: 'Militäreinheiten', tabCountry: 'Nationen',
@@ -334,6 +338,7 @@ const T_DICT = {
     clear: 'Zurück zur Rangliste',
   },
   fr: {
+    howStrength: 'Comment sont calculés la force et les pourcentages',
     title: 'Tournois',
     subtitle: 'Le tableau, qui chaque équipe peut encore croiser et la difficulté de chaque adversaire, d’après les dégâts de cette semaine.',
     tabMu: 'Unités militaires', tabCountry: 'Nations',
@@ -415,6 +420,7 @@ const T_DICT = {
     clear: 'Retour au classement',
   },
   nl: {
+    howStrength: 'Hoe kracht en kansen worden berekend',
     title: 'Toernooien',
     subtitle: 'Het schema, wie elk team nog kan treffen en hoe zwaar elke tegenstander is, op basis van de schade van deze week.',
     tabMu: 'Militaire eenheden', tabCountry: 'Naties',
@@ -496,6 +502,7 @@ const T_DICT = {
     clear: 'Terug naar het klassement',
   },
   sv: {
+    howStrength: 'Så räknas styrka och chanser ut',
     title: 'Turneringar',
     subtitle: 'Turneringsträdet, vem varje lag fortfarande kan möta och hur svår varje motståndare är, utifrån veckans skada.',
     tabMu: 'Militära enheter', tabCountry: 'Nationer',
@@ -577,6 +584,7 @@ const T_DICT = {
     clear: 'Tillbaka till rankingen',
   },
   pt: {
+    howStrength: 'Como se calculam a força e as percentagens',
     title: 'Torneios',
     subtitle: 'A chave, quem cada equipa ainda pode defrontar e quão duro é cada adversário, a partir do dano desta semana.',
     tabMu: 'Unidades militares', tabCountry: 'Nações',
@@ -658,6 +666,7 @@ const T_DICT = {
     clear: 'Voltar à classificação',
   },
   ar: {
+    howStrength: 'كيف تُحسب القوة والنسب',
     title: 'البطولات',
     subtitle: 'جدول البطولة، ومن يمكن لكل فريق أن يواجه بعد، ومدى صعوبة كل خصم، بحسب ضرر هذا الأسبوع.',
     tabMu: 'الوحدات العسكرية', tabCountry: 'الدول',

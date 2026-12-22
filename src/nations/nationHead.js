@@ -22,7 +22,8 @@
    barra ha una tinta sola (quella della sezione) e mai verde/rosso.
 
    ZERO RICHIESTE: i valori delle altre nazioni sono già in memoria
-   (getNations). Le aziende arrivano dopo, vedi refreshCompanyStats.
+   (getNations), e il disegno è quello
+   comune di src/shared/insHead.js. Le aziende arrivano dopo, vedi refreshCompanyStats.
    ══════════════════════════════════════════════════════════════ */
 
 import { natT } from './i18n.js';
@@ -30,10 +31,9 @@ import { METRICS, metric, metricValue } from './metrics.js';
 import { getNations } from './api.js';
 import { companyCountsKnown, companyActiveKnown } from './companyCount.js';
 import { escapeHtml, flagImg, fmtCompact } from '../mu/ui.js';
-import { tipAttr } from '../shared/chartTip.js';
+import { ladderHtml, profileHtml, profileRowHtml, lowerCount, placeOf } from '../shared/insHead.js';
 
 const HEAD_KEY = 'weekly';
-const NEAR = 3;   // vicine sopra e sotto (due su telefono, vedi nations.css)
 
 /* Una metrica nuova di metrics.js non elencata qui finisce in «nation»
    (`rest`), così non sparisce in silenzio. */
@@ -65,116 +65,66 @@ function rankHtml(nation, key) {
 
 export function headHtml(nation) {
   return `
-    <div class="wp-nat-topline">
-      <button type="button" class="wp-nat-link" id="wp-nat-back"><span aria-hidden="true">←</span> ${escapeHtml(natT('back'))}</button>
+    <div class="ins-topline">
+      <button type="button" class="ins-link" id="wp-nat-back"><span aria-hidden="true">←</span> ${escapeHtml(natT('back'))}</button>
       <!-- WarEra+: il ponte inverso di quello in Political ("Statistiche
            nazione"): da qui alle sue elezioni, partiti e storia. -->
-      <button type="button" class="wp-nat-link" id="wp-nat-political">${escapeHtml(natT('politicalView'))}</button>
+      <button type="button" class="ins-link" id="wp-nat-political">${escapeHtml(natT('politicalView'))}</button>
     </div>
-    <div class="wp-nat-top">
-      ${ladderHtml(nation)}
-      ${profileHtml(nation)}
+    <div class="ins-top">
+      ${headLadder(nation)}
+      ${headProfile(nation)}
     </div>`;
 }
 
 /* ── 1. La classifica ──────────────────────────────────────────── */
 
-function ladderHtml(nation) {
-  const all = getNations().slice().sort((a, b) => metricValue(b, HEAD_KEY) - metricValue(a, HEAD_KEY));
-  const at = all.findIndex(n => n._id === nation._id);
-  const mine = metricValue(nation, HEAD_KEY);
+function headLadder(nation) {
   const m = metric(HEAD_KEY);
-
-  // In cima o in fondo alla classifica la finestra si sposta invece di
-  // accorciarsi: la testata è alta uguale per tutte.
-  const size = NEAR * 2 + 1;
-  const from = Math.max(0, Math.min(at - NEAR, all.length - size));
-  const rows = all.slice(from, from + size).map((n, i) => {
-    const pos = n.rankings?.[RANK_KEY[HEAD_KEY]]?.rank || from + i + 1;
-    if (n._id === nation._id) return meHtml(nation, m, pos);
-    const gap = metricValue(n, HEAD_KEY) - mine;
-    const far = Math.abs(from + i - at) >= NEAR ? ' wp-nat-far' : '';
-    return `<li class="wp-nat-near${far}"><button type="button" data-nation="${escapeHtml(n._id)}">
-        <span class="wp-nat-near-pos">#${pos}</span>
-        ${flagImg(n._id, 'wp-nat-near-flag')}
-        <span class="wp-nat-near-name">${escapeHtml(n.name || '—')}</span>
-        <span class="wp-nat-near-gap">${gap >= 0 ? '+' : '−'}${escapeHtml(fmtCompact(Math.abs(gap)))}</span>
-        <span class="wp-nat-near-val">${escapeHtml(m.fmt(m.get(n)))}</span>
-      </button></li>`;
-  }).join('');
-
-  return `<section class="wp-nat-ladder">
-      <p class="wp-nat-cap">${escapeHtml(natT('weeklyFull'))}</p>
-      <ol>${rows}</ol>
-    </section>`;
-}
-
-function meHtml(nation, m, pos) {
-  const name = nation.name || '—';
-  // Nome e numero condividono la riga: un nome lungo si scrive più piccolo
-  // invece di spingere fuori il numero.
-  const len = name.length > 16 ? ' xl' : name.length > 9 ? ' lg' : '';
-  return `<li class="wp-nat-me${len}" aria-current="true">
-      <span class="wp-nat-me-pos">${rankHtml(nation, HEAD_KEY) || `<span class="wp-nat-pos">#${pos}</span>`}</span>
-      ${flagImg(nation._id, 'wp-nat-me-flag')}
-      <h2 class="wp-nat-me-name">${escapeHtml(name)}</h2>
-      <span class="wp-nat-me-val wp-nat-statcard-value" data-metric="${m.key}">${escapeHtml(m.fmt(m.get(nation)))}</span>
-      <span class="wp-nat-me-today" id="wp-nat-today"></span>
-    </li>`;
+  const items = getNations().slice()
+    .sort((a, b) => metricValue(b, HEAD_KEY) - metricValue(a, HEAD_KEY))
+    .map(n => ({ id: n._id, name: n.name, v: m.get(n), pos: n.rankings?.[RANK_KEY[HEAD_KEY]]?.rank }));
+  return ladderHtml({
+    caption: natT('weeklyFull'), items, id: nation._id, attr: 'data-nation',
+    fmt: m.fmt, fmtGap: fmtCompact,
+    imgHtml: (x, cls) => flagImg(x.id, cls),
+    me: {
+      posHtml: rankHtml(nation, HEAD_KEY),
+      valAttr: `data-metric="${m.key}"`,
+      subHtml: '<span id="wp-nat-today"></span>',
+    },
+  });
 }
 
 /* ── 2. Il profilo ─────────────────────────────────────────────── */
 
-function profileHtml(nation) {
+function headProfile(nation) {
   const byKey = new Map(METRICS.map(m => [m.key, m]));
   const listed = new Set([HEAD_KEY, ...PROFILE.flatMap(g => g.keys)]);
   const others = METRICS.filter(m => !listed.has(m.key)).map(m => m.key);
   const nations = getNations();
-
-  return `<section class="wp-nat-prof">
-      <div class="wp-nat-prof-axis" aria-hidden="true"><span><i>min</i><i>max</i></span></div>
-      ${PROFILE.map(g => `
-        <div class="wp-nat-prof-group" role="group" aria-label="${escapeHtml(natT(g.title))}">
-          <div class="wp-nat-prof-title">${escapeHtml(natT(g.title))}</div>
-          <dl>${(g.rest ? [...g.keys, ...others] : g.keys).map(k => byKey.get(k)).filter(Boolean)
-            .map(m => rowHtml(nation, m, nations)).join('')}</dl>
-        </div>`).join('')}
-      <p class="wp-nat-prof-note">${escapeHtml(natT('profNote').replace('{n}', nations.length.toLocaleString(lang())))}</p>
-    </section>`;
+  return profileHtml({
+    groups: PROFILE.map(g => ({
+      title: natT(g.title),
+      rows: (g.rest ? [...g.keys, ...others] : g.keys).map(k => byKey.get(k)).filter(Boolean).map(m => row(nation, m, nations)),
+    })),
+    note: natT('profNote').replace('{n}', nations.length.toLocaleString(lang())),
+  });
 }
 
-function rowHtml(nation, m, nations) {
-  const label = natT(LONG_LABEL[m.key] || m.label);
-  const place = placeText(nation, m, nations);
-  const tip = place ? tipAttr(label, `${nation.name || ''}\t${m.fmt(m.get(nation))}`, place) : '';
-  return `<div class="wp-nat-prof-row"${tip} data-row="${m.key}">
-      <dt>${escapeHtml(label)}</dt>
-      <dd class="wp-nat-prof-val wp-nat-statcard-value" data-metric="${m.key}">${escapeHtml(m.fmt(m.get(nation)))}</dd>
-      <dd class="wp-nat-prof-line" aria-hidden="true">${markHtml(nation, m, nations)}</dd>
-      <dd class="wp-nat-prof-pos">${rankHtml(nation, m.key)}<span class="wp-nat-sr">${escapeHtml(place)}</span></dd>
-    </div>`;
-}
-
-/** Quante nazioni hanno un valore più basso; null finché il dato non c'è
- *  (le aziende prima della risposta del server varrebbero tutte zero). */
-function lowerThan(nation, m, nations) {
-  if (m.key === 'companies' && !companyCountsKnown()) return null;
-  if (m.key === 'compActive' && !companyActiveKnown()) return null;
-  const v = m.get(nation);
-  return nations.reduce((s, n) => s + (m.get(n) < v ? 1 : 0), 0);
-}
-
-function markHtml(nation, m, nations) {
-  const below = lowerThan(nation, m, nations);
-  if (below == null) return '';
-  const p = (below / Math.max(1, nations.length - 1)) * 100;
-  return `<i class="wp-nat-prof-bar" style="left:${Math.min(50, p).toFixed(1)}%;width:${Math.abs(p - 50).toFixed(1)}%"></i>
-    <i class="wp-nat-prof-dot" style="left:${p.toFixed(1)}%"></i>`;
-}
-
-function placeText(nation, m, nations) {
-  const below = lowerThan(nation, m, nations);
-  return below == null ? '' : natT('profTip').replace('{n}', below).replace('{t}', nations.length - 1);
+function row(nation, m, nations) {
+  // Le aziende arrivano dopo: prima della risposta varrebbero tutte zero.
+  const missing = (m.key === 'companies' && !companyCountsKnown()) || (m.key === 'compActive' && !companyActiveKnown());
+  const below = missing ? null : lowerCount(m.get(nation), nations.map(m.get));
+  return {
+    key: m.key,
+    label: natT(LONG_LABEL[m.key] || m.label),
+    val: m.fmt(m.get(nation)),
+    valAttr: `data-metric="${m.key}"`,
+    place: below == null ? null : placeOf(below, nations.length),
+    posHtml: rankHtml(nation, m.key),
+    tip: below == null ? '' : natT('profTip').replace('{n}', below).replace('{t}', nations.length - 1),
+  };
 }
 
 /** Aziende: arrivano dal server dopo il disegno (main.js). Si riscrivono le
@@ -182,7 +132,7 @@ function placeText(nation, m, nations) {
 export function refreshCompanyRows(host, nation) {
   const nations = getNations();
   for (const m of METRICS.filter(x => x.key === 'companies' || x.key === 'compActive')) {
-    const row = host.querySelector(`[data-row="${m.key}"]`);
-    if (row) row.outerHTML = rowHtml(nation, m, nations);
+    const el = host.querySelector(`[data-row="${m.key}"]`);
+    if (el) el.outerHTML = profileRowHtml(row(nation, m, nations));
   }
 }

@@ -158,9 +158,9 @@ export async function renderStateArmies(host, nation, directory) {
   const maxDay = Math.max(1, ...days.map(([, v]) => v));
   const dayBars = days.length > 1 ? `
     <div class="wp-nat-sa-days" aria-label="${escapeHtml(ecoT('saPerDay'))}">
-      ${days.map(([d, v]) => `<span class="wp-nat-sa-day" title="${escapeHtml(`${d} · ${fmtCompact(v)}`)}">
+      ${days.map(([d, v], i) => `<span class="wp-nat-sa-day" title="${escapeHtml(`${d} · ${fmtCompact(v)}`)}">
         <span class="wp-nat-sa-bar" style="height:${Math.max(4, (v / maxDay) * 100)}%"></span>
-        <span class="wp-nat-sa-dlab">${escapeHtml(d.slice(5))}</span></span>`).join('')}
+        <span class="wp-nat-sa-dlab">${(days.length - 1 - i) % Math.ceil(days.length / 16) ? '&nbsp;' : escapeHtml(d.slice(5))}</span></span>`).join('')}
     </div>` : '';
 
   host.innerHTML = `

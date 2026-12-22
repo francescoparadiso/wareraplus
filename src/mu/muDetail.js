@@ -18,6 +18,7 @@
    sé le proprie `rankings` (verificato dal vivo), quindi sono già qui.
    ══════════════════════════════════════════════════════════════ */
 
+import { ladderHtml, profileHtml, profileRowHtml, compareRow, insT } from '../shared/insHead.js';
 import { MU_RANKING_TYPES, fetchMuDetail, fetchMuLeague, fetchUsersLite } from './api.js';
 import { muLeagueHtml, muTypeBadge } from './muType.js';
 import { muT, muPillLabels } from './i18n.js';
@@ -25,7 +26,7 @@ import { isPinned, togglePin } from '../app/pins.js';
 import { classifyPlaystyle, countPlaystyles, playstyleBarHtml } from './playstyle.js';
 import { trackEvent } from '../shared/analytics.js';
 import { pillColumnsHtml, resourceBarHtml } from '../shared/pillStatus.js';
-import { avatarImg, countryName, dominantCountry, escapeHtml, flagImg, fmtCompact, fmtDate, fmtFull, fmtRelative, tierBadge } from './ui.js';
+import { avatarImg, countryName, dominantCountry, escapeHtml, flagImg, fmtCompact, fmtDate, fmtFull, fmtRelative, tierBadge, tierOf } from './ui.js';
 import { ensureDailyDamage, muDamageToday, dailyDamageLabel } from '../shared/dailyDamage.js';
 // L'etichetta della finestra ("Oggi" / "Dalle HH:MM") vive nel dizionario
 // dello shell, non in quello locale della vista MU: si prende da lì.
@@ -81,35 +82,18 @@ function paintHeader() {
 
   hostEl.innerHTML = `
     <div class="wp-mu-detail">
-      <button type="button" class="wp-mu-back" id="wp-mu-back">← ${escapeHtml(muT('back'))}</button>
-
-      <header class="wp-mu-head">
-        ${avatarImg(m.avatarUrl, m.name, 'wp-mu-avatar wp-mu-avatar-lg')}
-        <div class="wp-mu-head-main">
-          <h2 class="wp-mu-head-name">${escapeHtml(m.name)}</h2>
-          <div class="wp-mu-head-country">
-            <span class="wp-mu-head-registered">
-              ${flagImg(m.country)}<span>${escapeHtml(countryName(m.country))}</span>
-              <span class="wp-mu-head-registered-label">${escapeHtml(muT('registeredIn'))}</span>
-            </span>
-            <span id="wp-mu-head-defacto">${deFactoBadge(dominantCountry(m))}</span>
-          </div>
-          <div class="wp-mu-head-type" id="wp-mu-head-type">${typeLineHtml(m)}</div>
-          <div class="wp-mu-head-meta">
-            <span>${escapeHtml(muT('created'))} <strong>${escapeHtml(fmtDate(m.createdAt))}</strong></span>
-            <span>${escapeHtml(muT('members'))} <strong id="wp-mu-head-members">${m.memberCount ?? (m.members?.length ?? '—')}</strong></span>
-          </div>
-        </div>
-        <button type="button" class="wp-mu-pin${pinned ? ' wp-mu-pin-on' : ''}" id="wp-mu-pin"
-                title="${escapeHtml(muT(pinned ? 'unpin' : 'pin'))}" aria-label="${escapeHtml(muT(pinned ? 'unpin' : 'pin'))}">★</button>
-        ${ctx.onCompare ? `<button type="button" class="wp-mu-compare-btn" id="wp-mu-compare">⚔ ${escapeHtml(muT('cmpCompare'))}</button>` : ''}
-      </header>
-
-      <section class="wp-mu-stats-grid">
-        ${MU_RANKING_TYPES.map(type => statCard(type, m.rankings?.[type])).join('')}
-        ${todayCardHtml()}
-        ${fighterCardHtml()}
-      </section>
+      <div class="ins-topline">
+        <button type="button" class="ins-link" id="wp-mu-back"><span aria-hidden="true">←</span> ${escapeHtml(muT('back'))}</button>
+        <span class="ins-actions">
+          <button type="button" class="wp-mu-pin${pinned ? ' wp-mu-pin-on' : ''}" id="wp-mu-pin"
+                  title="${escapeHtml(muT(pinned ? 'unpin' : 'pin'))}" aria-label="${escapeHtml(muT(pinned ? 'unpin' : 'pin'))}">★</button>
+          ${ctx.onCompare ? `<button type="button" class="wp-mu-compare-btn" id="wp-mu-compare">${escapeHtml(muT('cmpCompare'))}</button>` : ''}
+        </span>
+      </div>
+      <div class="ins-top">
+        ${headLadder(m)}
+        ${headProfile(m)}
+      </div>
 
       <section id="wp-mu-league" class="wp-mu-league-box" hidden></section>
 
@@ -164,6 +148,10 @@ function paintHeader() {
   }
 
   hostEl.querySelector('#wp-mu-back').addEventListener('click', () => ctx.onBack());
+  hostEl.querySelector('.ins-ladder')?.addEventListener('click', (e) => {
+    const near = e.target.closest('[data-mu-near]');
+    if (near) ctx.onOpenMu?.(near.dataset.muNear);
+  });
   // WarEra+: dritti al confronto 1 vs 1 con questa unità già scelta.
   hostEl.querySelector('#wp-mu-compare')?.addEventListener('click', () => ctx.onCompare(m._id));
   hostEl.querySelector('#wp-mu-pin').addEventListener('click', (e) => {
@@ -175,6 +163,72 @@ function paintHeader() {
 
   paintTodayCard(m);
   paintLeague(m._id);
+}
+
+/* ── La testata (src/shared/insHead.js) ──
+   L'unità nella classifica del danno settimanale e le altre misure su un
+   asse, contro tutte le unità della directory: è già in memoria, zero
+   richieste. Il pallino accanto alla posizione è il livello che le dà il
+   gioco (bronzo, argento, oro…), che prima colorava l'intera pastiglia. */
+const HEAD_TYPE = 'muWeeklyDamages';
+const rankValue = (m, type) => Number(m.rankings?.[type]?.value) || 0;
+
+function tierPos(r) {
+  if (!r?.rank) return `<span class="ins-pos">${escapeHtml(muT('unranked'))}</span>`;
+  const tier = tierOf(r);
+  return `<span class="ins-pos" title="${escapeHtml(tier)}"><i class="ins-tierdot wp-mu-tier-${escapeHtml(tier)}"></i>#${r.rank}</span>`;
+}
+
+/** La directory, con dentro l'unità anche se è nata dopo l'ultimo giro. */
+function allUnits(m) {
+  return ctx.directory.some(d => d._id === m._id) ? ctx.directory : [...ctx.directory, m];
+}
+
+function headLadder(m) {
+  const items = allUnits(m)
+    .map(d => ({ id: d._id, name: d.name, avatar: d.avatarUrl, v: rankValue(d, HEAD_TYPE), pos: d.rankings?.[HEAD_TYPE]?.rank }))
+    .sort((a, b) => b.v - a.v);
+  return ladderHtml({
+    caption: muT(HEAD_TYPE), items, id: m._id, attr: 'data-mu-near', fmt: fmtCompact, fmtGap: fmtCompact,
+    imgHtml: (x, cls) => avatarImg(x.avatar, x.name, `wp-mu-avatar ${cls}`),
+    me: {
+      posHtml: tierPos(m.rankings?.[HEAD_TYPE]),
+      valAttr: `title="${escapeHtml(fmtFull(rankValue(m, HEAD_TYPE)))}"`,
+      subHtml: '<span id="wp-mu-today"></span>',
+      factsHtml: `
+        <span>${escapeHtml(muT('registeredIn'))} ${flagImg(m.country)} <b>${escapeHtml(countryName(m.country))}</b></span>
+        <span id="wp-mu-head-defacto">${deFactoBadge(dominantCountry(m))}</span>
+        <span id="wp-mu-head-type" class="wp-mu-head-type">${typeLineHtml(m)}</span>
+        <span>${escapeHtml(muT('created'))} <b>${escapeHtml(fmtDate(m.createdAt))}</b></span>`,
+    },
+  });
+}
+
+function headProfile(m) {
+  const units = allUnits(m);
+  const rank = (type) => compareRow({
+    key: type, label: muT(type), val: fmtCompact(rankValue(m, type)), v: rankValue(m, type),
+    all: units.map(d => rankValue(d, type)), posHtml: tierPos(m.rankings?.[type]), tipExtra: fmtFull(rankValue(m, type)),
+  });
+  const size = (d) => d.memberCount ?? d.members?.length ?? 0;
+  return profileHtml({
+    groups: [{ rows: [
+      ...MU_RANKING_TYPES.filter(t => t !== HEAD_TYPE).map(rank),
+      compareRow({ key: 'members', label: muT('members'), val: String(size(m) || '—'), valAttr: 'id="wp-mu-head-members"', v: size(m), all: units.map(size) }),
+      fighterRow(null),
+    ] }],
+    note: insT('note', { n: units.length }),
+  });
+}
+
+/** Danno settimanale per combattente: arriva coi membri (paintFighterCard)
+ *  e non ha un confronto, perché delle altre unità i membri non ci sono. */
+function fighterRow(f) {
+  return compareRow({
+    key: 'fighters', label: muT('perFighter'), val: f ? fmtCompact(f.avg) : '—', v: null,
+    posHtml: f ? `<span class="ins-pos">${f.n}/${f.of}</span>` : '',
+    tipExtra: f ? muT('fightersOf').replace('{n}', f.n).replace('{m}', f.of) : '',
+  });
 }
 
 /* ── v0.28.3: tipo dell'unità e lega settimanale (src/mu/muType.js) ── */
@@ -254,7 +308,7 @@ function paintPills(users) {
   const el = hostEl?.querySelector('#wp-mu-pills');
   if (!el) return;
   el.innerHTML = `
-    <h3 class="wp-mu-section-title">💊 ${escapeHtml(muT('pillTitle'))}</h3>
+    <h3 class="wp-mu-section-title">${escapeHtml(muT('pillTitle'))}</h3>
     ${pillColumnsHtml(users, muPillLabels())}`;
 }
 
@@ -301,17 +355,9 @@ function paintComposition(comp) {
    giorno di gioco — stesso meccanismo di nazioni e alleanze, vedi
    src/shared/dailyDamage.js.
 
-   Come nel pannello nazione la casella nasce vuota e si riempie quando lo
+   Come nel pannello nazione la riga nasce vuota e si riempie quando lo
    scatto arriva: la scheda dell'unità è già tutta disponibile in memoria
    dalla directory, non deve aspettare la rete per comparire. */
-function todayCardHtml() {
-  return `
-    <div class="wp-mu-statcard" id="wp-mu-today" hidden>
-      <div class="wp-mu-statcard-label" id="wp-mu-today-label"></div>
-      <div class="wp-mu-statcard-value" id="wp-mu-today-value">—</div>
-    </div>`;
-}
-
 function paintTodayCard(mu) {
   ensureDailyDamage().then(baseline => {
     if (!baseline) return;
@@ -321,12 +367,8 @@ function paintTodayCard(mu) {
     // vista può essere montata in più radici (ed è comunque l'unica corretta
     // se nel frattempo se ne è aperta un'altra).
     const box = hostEl?.querySelector('#wp-mu-today');
-    const label = hostEl?.querySelector('#wp-mu-today-label');
-    const value = hostEl?.querySelector('#wp-mu-today-value');
-    if (!box || !label || !value || currentMu?._id !== mu._id) return;
-    label.textContent = `🔥 ${dailyDamageLabel(sharedT)}`;
-    value.textContent = fmtFull(today);
-    box.hidden = false;
+    if (!box || currentMu?._id !== mu._id) return;
+    box.innerHTML = `${escapeHtml(dailyDamageLabel(sharedT))} <strong title="${escapeHtml(fmtFull(today))}">${escapeHtml(fmtCompact(today))}</strong>`;
   });
 }
 
@@ -341,33 +383,13 @@ function paintTodayCard(mu) {
    entrato a metà settimana porta anche quello fatto prima, sotto un'altra
    unità. Per questo la media non si ricava da muWeeklyDamages, e i due
    numeri possono non tornare fra loro. */
-function fighterCardHtml() {
-  return `
-    <div class="wp-mu-statcard" id="wp-mu-fighters" hidden>
-      <div class="wp-mu-statcard-label">${escapeHtml(muT('perFighter'))}</div>
-      <div class="wp-mu-statcard-value" id="wp-mu-fighters-value">—</div>
-      <div class="wp-mu-statcard-rank"><span class="wp-mu-unranked" id="wp-mu-fighters-note"></span></div>
-    </div>`;
-}
-
 function paintFighterCard(users, total) {
-  const box = hostEl?.querySelector('#wp-mu-fighters');
-  if (!box) return;
+  const row = hostEl?.querySelector('[data-row="fighters"]');
+  if (!row) return;
   const dmg = users.map(u => u.rankings?.weeklyUserDamages?.value ?? 0).filter(v => v > 0);
-  const sum = dmg.reduce((a, v) => a + v, 0);
-  hostEl.querySelector('#wp-mu-fighters-value').textContent = dmg.length ? fmtFull(Math.round(sum / dmg.length)) : '—';
-  hostEl.querySelector('#wp-mu-fighters-note').textContent =
-    muT('fightersOf').replace('{n}', dmg.length).replace('{m}', total);
-  box.hidden = false;
-}
-
-function statCard(type, ranking) {
-  return `
-    <div class="wp-mu-statcard">
-      <div class="wp-mu-statcard-label">${escapeHtml(muT(type))}</div>
-      <div class="wp-mu-statcard-value">${ranking ? escapeHtml(fmtFull(ranking.value)) : '—'}</div>
-      <div class="wp-mu-statcard-rank">${ranking ? tierBadge(ranking) : `<span class="wp-mu-unranked">${escapeHtml(muT('unranked'))}</span>`}</div>
-    </div>`;
+  if (!dmg.length) return;
+  const avg = Math.round(dmg.reduce((a, v) => a + v, 0) / dmg.length);
+  row.outerHTML = profileRowHtml(fighterRow({ avg, n: dmg.length, of: total }));
 }
 
 async function loadMembers(muId) {

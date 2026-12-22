@@ -178,7 +178,7 @@ export function renderNationDetail(host, nation, ctx) {
     host.querySelector(`#wp-nat-tab-${_ntab}`).focus();
   });
   // Le nazioni vicine nella classifica della testata.
-  host.querySelector('.wp-nat-ladder').addEventListener('click', (e) => {
+  host.querySelector('.ins-ladder').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-nation]');
     if (btn) ctx.onOpen(btn.dataset.nation);
   });
@@ -408,7 +408,7 @@ function paintTop() {
         <span class="wp-nat-topd-name">${escapeHtml(c.u || '—')}</span>
         <span class="wp-nat-topd-val">${escapeHtml(fmtCompact(c.wk))}</span>
         <span class="wp-nat-topd-pct">${escapeHtml(pct(c.wk))}</span>
-        <span class="wp-nat-topd-track"><i style="width:${((c.wk / top[0].wk) * 100).toFixed(1)}%;background:var(--ps-${mode})"></i></span>
+        <span class="wp-nat-topd-track"><i style="width:${((c.wk / top[0].wk) * 100).toFixed(1)}%;background:var(--ins-${mode === 'undecided' ? 'neutral' : mode})"></i></span>
       </li>`;
     }).join('')}</ol>`;
 }

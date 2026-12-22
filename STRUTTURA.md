@@ -683,6 +683,7 @@ wareraPlus/
     │   │                          nazioni sullo stesso asse. ⚠️ l'asse è la quota di nazioni
     │   │                          con un valore più basso, non il valore: la linea è metà
     │   │                          classifica. Zero richieste: legge le metriche già in memoria.
+    │   │                          Il disegno è in shared/insHead.js, qui i dati della nazione.
     │   ├── playstyleOverview.js ← NUOVO (2026-12-22) — «Giocatori nel tempo»: barra
     │   │                          proporzionale e quattro gruppi, ognuno col suo numero e la
     │   │                          sua curva. ⚠️ le quattro curve hanno la stessa scala
@@ -1359,6 +1360,10 @@ wareraPlus/
     │   ├── chartTip.js         ← NUOVO — tooltip comune dei grafici: ogni elemento con
     │   │                          data-tip (tipAttr) lo mostra al passaggio o al tocco, e i
     │   │                          <title> nativi degli SVG diventano tooltip istantanei
+    │   ├── insHead.js          ← NUOVO (2026-12-22) — la testata in classifica delle schede
+    │   │                          (nazione, unità, giocatore, alleanza): il soggetto come riga
+    │   │                          ingrandita fra i vicini, e il profilo delle altre metriche su
+    │   │                          un asse solo. Zero richieste: riceve i valori da chi chiama.
     │   ├── scrollHint.js       ← NUOVO — "Scorri di lato per tutte le colonne": l'avviso
     │   │                          sopra le tabelle dati che su telefono SCORRONO invece
     │   │                          di nascondere colonne (Prezzi, Produzione,
@@ -1395,7 +1400,10 @@ wareraPlus/
         ├── insights.css        ← stile COMUNE degli Approfondimenti (dal 2026-12-22): regole in testata,
         │                         token `--ins-*` (sei misure di testo, fili, comandi) e cornice `.wp-ins`.
         │                         Una sezione si converte con la classe `wp-ins` sul suo overlay in
-        │                         index.html e i token nel suo foglio. Convertite: Statistiche nazioni
+        │                         index.html e i token nel suo foglio. Convertite: tutte tranne
+        │                         News, Political e area riservata (fuori di proposito, vedi testata).
+        │                         Contiene anche i COMPONENTI comuni e la testata di shared/insHead.js.
+        ├── blocStats.css       ← stile di Statistiche alleanze (pagina, finestre, costruttore, fazioni)
         └── menubar.css, mobile-menubar.css, mu.css, nations.css, news.css,
             eco.css, guide.css, tools.css, market.css, battles.css
 ```

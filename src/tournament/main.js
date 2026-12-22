@@ -53,6 +53,7 @@ import { muT, muPillLabels } from '../mu/i18n.js';
 import { pillColumnsHtml } from '../shared/pillStatus.js';
 import { getAllCountries } from '../shared/countries.js';
 import { trackEvent } from '../shared/analytics.js';
+import { wireTabKeys } from '../shared/insHead.js';
 import { syncBack, updateBackParams } from '../app/backNav.js';
 
 const MINE_KEY = 'we_my_player';
@@ -108,6 +109,7 @@ export function openTournamentTeam({ type, team } = {}) {
 
 export async function initTournamentView(container) {
   _container = container;
+  wireTabKeys(container);
   if (_pending?.type) _type = _pending.type;
   if (!_langHandler) {
     _langHandler = () => { if (_container) paint(); };
@@ -284,12 +286,13 @@ function paint({ keepScroll = false } = {}) {
       </header>
       <nav class="wp-trn-tabs" role="tablist">
         ${[['mu', 'tabMu'], ['country', 'tabCountry']].map(([id, k]) => `
-          <button type="button" role="tab" class="wp-trn-tab${_type === id ? ' active' : ''}" data-type="${id}" aria-selected="${_type === id}">${trnT(k)}</button>`).join('')}
+          <button type="button" role="tab" class="wp-trn-tab${_type === id ? ' active' : ''}" data-type="${id}" aria-selected="${_type === id}" tabindex="${_type === id ? 0 : -1}">${trnT(k)}</button>`).join('')}
       </nav>
       <div class="wp-trn-body">${bodyHtml()}</div>
     </div>`;
   wire();
   syncUrlState();
+  _container.querySelector('.wp-trn-how')?.addEventListener('toggle', (e) => { _howOpen = e.target.open; });
 
   if (keepScroll) {
     root.scrollTop = scrollTop;
@@ -300,6 +303,7 @@ function paint({ keepScroll = false } = {}) {
   refreshScores();
 }
 
+let _howOpen = false;   // resta aperto fra un ridisegno e l'altro
 function bodyHtml() {
   if (_loading && !_model) return `<div class="wp-trn-loading">${trnT('loading')}</div>`;
   if (_error && !_model) {
@@ -326,9 +330,12 @@ function bodyHtml() {
     return `${metaHtml()}<p class="wp-trn-notice">${trnT('upcomingNote')} · ${trnT('registeredN', { n: _model.registeredCount })}</p>`;
   }
 
+  const isWarn = n => n.includes('wp-trn-notice warn');
+  const how = notices.filter(n => !isWarn(n));
   return `
     ${metaHtml()}
-    ${notices.join('')}
+    ${notices.filter(isWarn).join('')}
+    ${how.length ? `<details class="wp-trn-how"${_howOpen ? ' open' : ''}><summary>${trnT('howStrength')}</summary>${how.join('')}</details>` : ''}
     ${toolbarHtml()}
     <div class="wp-trn-grid">
       <section class="wp-trn-bracket-wrap">${bracketHtml()}</section>
@@ -851,7 +858,7 @@ function powerHtml() {
             <span class="wp-trn-oppn">${t.status === 'winner' ? '🏆 ' : ''}${escapeHtml(label(t))}</span>
             <span class="wp-trn-oppbar"><span style="width:${(metricVal(t) / max) * 100}%"></span></span>
             <span class="wp-trn-oppv">${escapeHtml(fmtCompact(metricVal(t)))}</span>
-            <span class="wp-trn-oppv wp-trn-title" title="${escapeHtml(trnT('titleTip'))}">${t.status === 'winner' ? '🏆' : (_odds && _model.status !== 'ended' ? pct(_odds.champion.get(t.id) || 0) : '')}</span>
+            <span class="wp-trn-oppv wp-trn-champ" title="${escapeHtml(trnT('titleTip'))}">${t.status === 'winner' ? '🏆' : (_odds && _model.status !== 'ended' ? pct(_odds.champion.get(t.id) || 0) : '')}</span>
           </button>`).join('')}
         ${pool.length > POWER_PREVIEW ? `<button type="button" class="wp-trn-more" data-act="power-all">${_powerAll ? trnT('showLess') : trnT('showAll', { n: pool.length })}</button>` : ''}
       </div>

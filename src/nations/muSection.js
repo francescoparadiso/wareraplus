@@ -100,7 +100,7 @@ function paint(all) {
     rows: mine.slice().sort((a, b) => (b.memberCount || 0) - (a.memberCount || 0)).slice(0, 10)
       .map(m => ({ label: m.name || '—', value: m.memberCount || 0 })),
     fmt: v => String(v),
-    color: '#3fb950',
+    color: 'var(--ins-neutral)',
   });
   const bars = barsHtml({
     title: ecoT('muChartWeekly'),

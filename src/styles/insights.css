@@ -11,28 +11,47 @@
      1. SPAZIO, non riquadri. Le sezioni si separano con aria e un filo;
         bordo e fondo restano ai comandi (campi, selettori) e alle card
         che si cliccano.
-     2. Sei misure di testo, queste qui sotto. Sotto i 12 px solo le
+     2. Le misure di testo sono queste qui sotto. Sotto i 12 px solo le
         tacche dei grafici, mai un'etichetta.
      3. Etichette in minuscolo normale, non in MAIUSCOLETTO spaziato.
      4. UN accento, quello della sezione, per ciò che è attivo o ordinato.
         Rosso/verde/giallo restano ai significati (guerra, economia, su,
         giù), non a "questa colonna sono soldi".
+        I colori con un significato stanno nei token --ins-war, --ins-eco…,
+        con un valore per tema: sul chiaro quelli dello scuro non si leggono.
      5. Numeri a larghezza fissa, allineati a destra.
+     6. OGNI NUMERO HA IL SUO METRO accanto: la posizione, la quota o la
+        variazione. Per una cosa in classifica (nazione, unità, alleanza,
+        giocatore) lo fa src/shared/insHead.js.
 
-   Questo file dichiara solo i token e la cornice; le classi di ogni
-   sezione restano nel loro foglio e usano i token. I token stanno su
-   .wp-political-overlay (tutte le sezioni), la cornice su .wp-ins: una
-   sezione si converte aggiungendo `wp-ins` al suo overlay in index.html.
-   Convertite: Statistiche nazioni.
+   Tre parti: i token, i COMPONENTI (linguette, selettori, campi, tabelle,
+   numeri…) e la testata in classifica. I componenti elencano le classi di
+   tutte le sezioni: una vista nuova aggiunge le sue all'elenco invece di
+   ridisegnare una linguetta. Nel foglio della sezione resta solo ciò che è
+   suo. Tutto vale dentro `wp-ins` (index.html); il doppio .wp-ins serve a
+   vincere sulle regole `body.light-theme .x` dei fogli caricati dopo.
+   Fuori di proposito: News (la sua carta di giornale è un'identità),
+   Political (tema e font propri) e l'area riservata.
+   Statistiche alleanze non è un overlay ma la pagina di Diplomacy: le sue
+   finestre stanno su <body>, per questo compaiono fra i token.
    ══════════════════════════════════════════════════════════════ */
 
-.wp-political-overlay {
+/* I colori di fondo che gli overlay prendono da shell.css. */
+#bloc-stats-page, .bs-popup, .bs-merge-menu {
+  --wp-ov-accent: #a371f7; --wp-ov-surface: #161b22; --wp-ov-border: #30363d; --wp-ov-text: #e6edf3; --wp-ov-text-dim: #9ba6b2;
+}
+body.light-theme :is(#bloc-stats-page, .bs-popup, .bs-merge-menu) {
+  --wp-ov-accent: #6e42c1; --wp-ov-surface: #ffffff; --wp-ov-border: #d0d7de; --wp-ov-text: #1f2430; --wp-ov-text-dim: #556070;
+}
+
+.wp-political-overlay, #bloc-stats-page, .bs-popup, .bs-merge-menu {
   --ins-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   --ins-fs-tick: 11px;     /* tacche dei grafici, nient'altro */
   --ins-fs-label: 12px;    /* etichette, intestazioni di colonna, note a margine */
   --ins-fs-small: 13px;    /* testo secondario, comandi */
   --ins-fs-body: 14px;     /* righe di tabella, testo */
+  --ins-fs-h4: 15px;       /* sottotitolo, linguette della pagina */
   --ins-fs-h3: 18px;       /* titolo di sezione */
   --ins-fs-num: 24px;      /* numero di un riquadro */
   --ins-fs-hero: 30px;     /* titolo di pagina, numeri principali */
@@ -46,20 +65,37 @@
   --ins-fill: rgba(255, 255, 255, .055);     /* comandi, binari delle barre */
   --ins-fill-on: rgba(255, 255, 255, .13);   /* voce scelta in un selettore */
   --ins-hover: rgba(255, 255, 255, .045);
+
+  /* Colori con un significato. */
+  --ins-war: #ec5a5e;      /* guerra */
+  --ins-eco: #3fb950;      /* economia */
+  --ins-mixed: #e3b341;    /* ibridi, taglie, oro, avvisi */
+  --ins-neutral: #7d8590;  /* senza dato, senza scelta */
+  --ins-contract: #a98bf5; /* contratti */
+  --ins-up: #57ab5a;       /* sale */
+  --ins-down: #f0686b;     /* scende */
 }
-body.light-theme .wp-political-overlay {
+body.light-theme :is(.wp-political-overlay, #bloc-stats-page, .bs-popup, .bs-merge-menu) {
   --ins-bg: var(--wp-ov-bg-light, #f4f6fa);
   --ins-line: rgba(20, 30, 45, .14);
   --ins-line-soft: rgba(20, 30, 45, .08);
   --ins-fill: rgba(20, 30, 45, .06);
   --ins-fill-on: #ffffff;
   --ins-hover: rgba(20, 30, 45, .04);
+
+  --ins-war: #cf222e;
+  --ins-eco: #1a7f37;
+  --ins-mixed: #8a5d00;
+  --ins-neutral: #6e7781;
+  --ins-contract: #6e42c1;
+  --ins-up: #1a7f37;
+  --ins-down: #cf222e;
 }
 
 /* Testo secondario un filo più chiaro sul fondo scuro: con meno riquadri
    intorno è lui a reggere la gerarchia, e deve restare leggibile. */
-.wp-political-overlay.wp-ins { --wp-ov-text-dim: #9ba6b2; }
-body.light-theme .wp-political-overlay.wp-ins { --wp-ov-text-dim: #556070; }
+.wp-ins.wp-ins { --wp-ov-text-dim: #9ba6b2; }
+body.light-theme .wp-ins.wp-ins { --wp-ov-text-dim: #556070; }
 
 /* Le particelle restano ai lati della pagina e non passano più dietro ai
    numeri: senza i riquadri a coprirle disturberebbero la lettura. Sotto
@@ -75,3 +111,309 @@ body.light-theme .wp-political-overlay.wp-ins { --wp-ov-text-dim: #556070; }
 .wp-ins .wp-sec-h { display: flex; align-items: center; }
 .wp-ins .wp-sec-ctl { order: 2; margin: 0 0 0 4px; opacity: .55; transition: opacity .15s; }
 .wp-ins .wp-sec-h:hover .wp-sec-ctl, .wp-ins .wp-sec-ctl:focus-within { opacity: 1; }
+
+/* ══════════════════════════════════════════════════════════════
+   COMPONENTI
+   ══════════════════════════════════════════════════════════════ */
+
+.wp-ins :is(button, a, select, input, summary, [tabindex]):focus-visible { outline: 2px solid var(--wp-ov-accent); outline-offset: 2px; }
+
+/* ── Pagina e testata ─────────────────────────────────────────── */
+.wp-ins.wp-ins :is(.wp-ecn-sec, .wp-btl, .wp-trn, .wp-mu-page, .wp-ply, .wp-ac, .wp-guide, .wp-tools) {
+  padding: 32px 24px 96px;
+  font-family: var(--ins-font);
+  font-size: var(--ins-fs-body);
+  line-height: 1.45;
+}
+.wp-ins.wp-ins :is(.wp-ecn-sec, .wp-btl, .wp-mu-page, .wp-ply, .wp-trn, .wp-ac, .wp-guide, .wp-tools) { max-width: 1360px; margin-inline: auto; }
+.wp-ins.wp-ins :is(.wp-ecn-sectitle, .wp-btl-title, .wp-trn-title, .wp-mu-title, .wp-ply-title, .wp-ac-title, .wp-guide-title, .wp-tools-title, .bs-title) {
+  margin: 0; font-size: var(--ins-fs-hero); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--wp-ov-text);
+}
+.wp-ins.wp-ins :is(.wp-ecn-secsub, .wp-btl-headsub, .wp-trn-sub, .wp-mu-subtitle, .wp-ply-sub, .wp-ac-lead, .wp-guide-intro, .wp-tools-intro) {
+  margin: 6px 0 0; font-size: var(--ins-fs-body); line-height: 1.45; color: var(--wp-ov-text-dim); max-width: 78ch;
+}
+
+/* ── Linguette: della sezione, e della scheda aperta (.ins-dtabs) ── */
+.wp-ins.wp-ins :is(.wp-ecn-tabs, .wp-btl-tabs, .wp-trn-tabs, .wp-mu-tabs, .bs-tabs, .wp-ply-tabs, .wp-btl-dtabs) {
+  display: flex; flex-wrap: wrap; gap: 0 28px; margin: 20px 0 22px; padding: 0;
+  border: 0; border-bottom: 1px solid var(--ins-line);
+}
+.wp-ins.wp-ins :is(.wp-ecn-tab, .wp-btl-tab, .wp-trn-tab, .wp-mu-tab, .bs-tab, .wp-ply-tabs > .wp-ply-pill, .wp-btl-dtab) {
+  appearance: none; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 42px; margin: 0 0 -1px; padding: 0;
+  background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  color: var(--wp-ov-text-dim); font: inherit; font-size: var(--ins-fs-body); font-weight: 500; cursor: pointer;
+}
+.wp-ins.wp-ins :is(.wp-ecn-tab, .wp-btl-tab, .wp-trn-tab, .wp-mu-tab, .bs-tab, .wp-ply-tabs > .wp-ply-pill, .wp-btl-dtab):hover { background: none; color: var(--wp-ov-text); }
+.wp-ins.wp-ins :is(.wp-ecn-tab, .wp-btl-tab, .wp-trn-tab, .wp-mu-tab, .bs-tab, .wp-ply-tabs > .wp-ply-pill, .wp-btl-dtab).active {
+  background: none; border-color: transparent; border-bottom-color: var(--wp-ov-accent); color: var(--wp-ov-text); font-weight: 600;
+}
+.wp-ins.wp-ins :is(.wp-ply-tabs, .wp-btl-dtabs) { position: sticky; top: 0; z-index: 6; gap: 0 32px; margin: 26px 0 28px; background: var(--ins-bg); }
+.wp-ins.wp-ins :is(.wp-ply-tabs > .wp-ply-pill, .wp-btl-dtab) { min-height: 48px; border-bottom-width: 3px; font-size: var(--ins-fs-h4); }
+.wp-ins.wp-ins .wp-btl-dtab-n { padding: 0; background: none; color: var(--wp-ov-text-dim); font-size: var(--ins-fs-small); font-weight: 500; }
+@media (max-width: 900px) {
+  .wp-ins.wp-ins :is(.wp-ply-tabs, .wp-btl-dtabs) { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; }
+  .wp-ins.wp-ins :is(.wp-ply-tabs > .wp-ply-pill, .wp-btl-dtab) { justify-content: center; padding: 4px 2px; font-size: var(--ins-fs-small); line-height: 1.2; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+  .wp-ins.wp-ins :is(.wp-ecn-tabs, .wp-btl-tabs, .wp-trn-tabs, .wp-mu-tabs, .bs-tabs) { gap: 0 22px; }
+}
+
+@media (max-width: 560px) {
+  .wp-ins.wp-ins :is(.wp-ecn-sec, .wp-btl, .wp-trn, .wp-mu-page, .wp-ply, .wp-ac, .wp-guide, .wp-tools) { padding: 24px 16px 72px; }
+  /* Tante linguette su righe diverse: in griglia stanno in colonna, e il
+     segno della scelta non resta appeso a metà. */
+  .wp-ins.wp-ins :is(.wp-ecn-tabs, .bs-tabs) { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 0 8px; }
+  .wp-ins.wp-ins :is(.wp-ecn-tab, .bs-tab) { justify-content: center; padding: 4px 2px; font-size: var(--ins-fs-small); line-height: 1.2; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+}
+
+/* ── Selettori: una scelta fra poche ──────────────────────────── */
+.wp-ins.wp-ins :is(.wp-ply-pills, .wp-trn-views, .wp-btl-rounds, .wp-btl-filters, .wp-mu-viewswitch, .wp-mu-rank-tabs, .wp-ac-filtri, .wp-eco-segbar) {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 0; border-radius: var(--ins-r); background: var(--ins-fill);
+}
+.wp-ins.wp-ins :is(.wp-ply-pills > .wp-ply-pill, .wp-trn-segbtn, .wp-trn-vchip, .wp-btl-rchip, .wp-btl-chip, .wp-mu-viewswitch button, .wp-mu-rank-tab, .wp-ac-filtro, .wp-eco-seg, .wp-ecn-chip) {
+  appearance: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 28px; padding: 3px 11px; background: none; border: 0; border-radius: 6px;
+  color: var(--wp-ov-text-dim); font: inherit; font-size: var(--ins-fs-small); font-weight: 500; cursor: pointer;
+}
+.wp-ins.wp-ins :is(.wp-ply-pills > .wp-ply-pill, .wp-trn-segbtn, .wp-trn-vchip, .wp-btl-rchip, .wp-btl-chip, .wp-mu-viewswitch button, .wp-mu-rank-tab, .wp-ac-filtro, .wp-eco-seg, .wp-ecn-chip):hover { color: var(--wp-ov-text); }
+.wp-ins.wp-ins :is(.wp-ply-pills > .wp-ply-pill, .wp-trn-segbtn, .wp-trn-vchip, .wp-btl-rchip, .wp-btl-chip, .wp-mu-viewswitch button, .wp-mu-rank-tab, .wp-eco-seg, .wp-ecn-chip).active,
+.wp-ins.wp-ins .wp-ac-filtro.attivo { background: var(--ins-fill-on); color: var(--wp-ov-text); font-weight: 600; }
+
+/* L'iniziale al posto dell'avatar che manca. */
+.wp-ins.wp-ins .wp-mu-avatar-ph { color: var(--wp-ov-text-dim); }
+body.light-theme .wp-ins.wp-ins .wp-mu-avatar-ph { color: #3f4a59; }
+
+/* L'etichetta dentro il selettore («Vista», «Finestra»). */
+.wp-ins.wp-ins .wp-btl-filters > .wp-btl-lbl { align-self: center; margin: 0; padding: 0 6px 0 9px; font-size: var(--ins-fs-label); font-weight: 400; color: var(--wp-ov-text-dim); }
+
+/* ── Campi e comandi ──────────────────────────────────────────── */
+.wp-ins.wp-ins :is(.wp-ply-search input, .wp-ecn-search, .wp-btl-search, .wp-trn-search, .wp-mu-search-input, .wp-ac-input, .wp-ply-select, .wp-ecn-select, .wp-trn-select, .wp-mu-select, .wp-btl-select) {
+  min-height: 36px; padding: 7px 12px; box-sizing: border-box;
+  background: var(--ins-fill); border: 1px solid var(--ins-line); border-radius: var(--ins-r);
+  color: var(--wp-ov-text); font: inherit; font-size: var(--ins-fs-body);
+}
+.wp-ins.wp-ins :is(.wp-ply-search input, .wp-ecn-search, .wp-btl-search, .wp-trn-search, .wp-mu-search-input, .wp-ac-input):focus { outline: none; border-color: var(--wp-ov-accent); }
+.wp-ins.wp-ins select option { background: var(--wp-ov-surface); color: var(--wp-ov-text); }
+
+.wp-ins.wp-ins :is(.wp-ecn-refresh, .wp-ply-chip, .wp-trn-btn, .wp-trn-simbtn, .wp-btl-load, .wp-mu-compare-btn, .wp-ac-btn-quiet, .wp-mu-more, .wp-btl-more, .wp-ply-more, .wp-btl-linkbar > *, .wp-ply-lootbtn) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px; padding: 4px 13px; background: var(--ins-fill); border: 0; border-radius: var(--ins-r);
+  color: var(--wp-ov-text); font: inherit; font-size: var(--ins-fs-small); font-weight: 500; text-decoration: none; cursor: pointer;
+}
+.wp-ins.wp-ins :is(.wp-ecn-refresh, .wp-ply-chip, .wp-trn-btn, .wp-trn-simbtn, .wp-btl-load, .wp-mu-compare-btn, .wp-ac-btn-quiet, .wp-mu-more, .wp-btl-more, .wp-ply-more, .wp-btl-linkbar > *, .wp-ply-lootbtn):hover { background: var(--ins-fill-on); color: var(--wp-ov-text); }
+/* Un comando acceso (filtro, simulazione) si riconosce dal contorno. */
+.wp-ins.wp-ins :is(.wp-trn-btn, .wp-trn-simbtn).active { color: var(--wp-ov-accent); box-shadow: inset 0 0 0 1px currentColor; }
+.wp-ins.wp-ins :is(.wp-btl-more, .wp-ply-more) { width: 100%; min-height: 40px; color: var(--wp-ov-text-dim); }
+
+.wp-ins.wp-ins input.wp-mu-search-input { padding-left: 34px; }
+.wp-ins.wp-ins .wp-mu-search-icon { opacity: 1; }
+
+/* Tornare indietro è un collegamento, non un comando che pesa. */
+.wp-ins.wp-ins :is(.wp-ply-back, .wp-ecn-back, .wp-btl-back, .wp-mu-back, .bs-back) {
+  min-height: 36px; margin: 0 0 6px; padding: 0; background: none; border: 0;
+  color: var(--wp-ov-text-dim); font: inherit; font-size: var(--ins-fs-body); font-weight: 500; cursor: pointer;
+}
+.wp-ins.wp-ins :is(.wp-ply-back, .wp-ecn-back, .wp-btl-back, .wp-mu-back, .bs-back):hover { background: none; color: var(--wp-ov-text); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Un campo o un selettore subito sotto un testo: l'aria la dà il gruppo. */
+.wp-ins.wp-ins :is(.wp-ply-sub, .wp-ecn-note, .wp-ecn-sub, .wp-trn-notice, .wp-btl-notice) + :is(.wp-ply-search, .wp-ply-duel-grid, .wp-ply-pills, .wp-trn-toolbar, .wp-ecn-tools, .wp-btl-toolbar) { margin-top: 18px; }
+
+/* ── Titoli di sezione, note, avvisi ──────────────────────────── */
+.wp-ins.wp-ins :is(.wp-ply-h3, .wp-btl-h3, .wp-mu-section-title, .wp-crf-h3) {
+  margin: var(--ins-gap) 0 16px; padding: 24px 0 0; border: 0; border-top: 1px solid var(--ins-line);
+  color: var(--wp-ov-text); font-size: var(--ins-fs-h3); font-weight: 600; letter-spacing: -.01em; text-transform: none;
+}
+.wp-ins.wp-ins :is(.wp-ply-h3, .wp-btl-h3, .wp-mu-section-title, .wp-crf-h3):first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Qui ogni titolo è il primo figlio della SUA sezione: l'aria sta fra le
+   sezioni. */
+.wp-ins.wp-ins .wp-mu-detail > section:not(:empty):not([hidden]) { margin-top: var(--ins-gap); padding-top: 24px; border-top: 1px solid var(--ins-line); }
+.wp-ins.wp-ins :is(.wp-ecn-note, .wp-ecn-sub, .wp-ply-note, .wp-btl-foot, .wp-mu-note, .wp-trn-shint, .wp-ac-note) {
+  font-size: var(--ins-fs-small); line-height: 1.5; color: var(--wp-ov-text-dim); max-width: 88ch;
+}
+.wp-ins.wp-ins :is(.wp-btl-notice, .wp-trn-notice, .wp-ecn-notice, .wp-ply-notice) {
+  margin: 0 0 12px; padding: 0; background: none; border: 0; border-radius: 0;
+  font-size: var(--ins-fs-small); line-height: 1.5; color: var(--wp-ov-text-dim); max-width: 100ch;
+}
+.wp-ins.wp-ins :is(.wp-btl-notice, .wp-trn-notice, .wp-ecn-notice, .wp-ply-notice).warn { color: var(--ins-mixed); }
+
+/* ── Tabelle: un filo fra le righe, nessun riquadro ───────────── */
+.wp-ins.wp-ins :is(.wp-ply-tablewrap, .wp-btl-tablewrap, .wp-mu-tablewrap, .wp-ecn-tablewrap) { background: none; border: 0; border-radius: 0; }
+.wp-ins.wp-ins :is(.wp-ply-table, .wp-btl-table, .wp-ecn-ptable, .wp-crf-table, .wp-mu-league) { font-size: var(--ins-fs-body); font-variant-numeric: tabular-nums; }
+.wp-ins.wp-ins :is(.wp-ply-table th, .wp-btl-table th, .wp-crf-table th, .wp-ecn-th, .wp-mu-th, .wp-mu-league th, .wp-ecn-pthead > *, .wp-ply-pptab thead th) {
+  font-size: var(--ins-fs-label); font-weight: 500; line-height: 1.25; letter-spacing: 0; text-transform: none; color: var(--wp-ov-text-dim);
+}
+.wp-ins.wp-ins :is(.wp-ply-table th, .wp-btl-table th, .wp-crf-table th, .wp-mu-league th) { padding: 8px 10px; background: var(--ins-bg); border-bottom: 1px solid var(--ins-line); }
+.wp-ins.wp-ins :is(.wp-ply-table td, .wp-btl-table td, .wp-crf-table td, .wp-mu-league td) { padding: 9px 10px; border-bottom: 1px solid var(--ins-line-soft); }
+.wp-ins.wp-ins :is(.wp-btl-sortable, .wp-ecn-th, .wp-mu-th).active { color: var(--wp-ov-accent); font-weight: 600; }
+.wp-ins.wp-ins :is(.wp-ply-rowlink:hover td, .wp-btl-row:hover, .wp-ecn-row:hover, .wp-ecn-prow:hover, .wp-crf-table tbody tr:hover) { background: var(--ins-hover); }
+
+/* ── Numeri: etichetta, valore, metro. Niente riquadro ────────── */
+.wp-ins.wp-ins :is(.wp-ply-stats, .wp-btl-cards, .wp-mu-stats-grid, .wp-ecn-kpis, .wp-trn-stats, .wp-ac-stats, .bs-sum) {
+  display: flex; flex-wrap: wrap; gap: 20px 48px; margin: 20px 0;
+}
+.wp-ins.wp-ins :is(.wp-ply-stat, .wp-btl-card, .wp-mu-statcard, .wp-ecn-kpi, .wp-trn-stat, .wp-ac-stat, .bs-sc) {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; background: none; border: 0; border-radius: 0; text-align: start;
+}
+.wp-ins.wp-ins :is(.wp-ply-stat > span, .wp-btl-card > span, .wp-mu-statcard-label, .wp-ecn-kpi > span, .wp-ecn-kpi > em, .wp-ac-stat-lbl, .bs-sl, .wp-trn-statl) {
+  order: -1; font-size: var(--ins-fs-small); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--wp-ov-text-dim);
+}
+.wp-ins.wp-ins :is(.wp-ply-stat > strong, .wp-btl-card > strong, .wp-mu-statcard-value, .wp-ecn-kpi > strong, .wp-ac-stat-num, .bs-sv, .wp-trn-statv) {
+  margin: 0; font-size: var(--ins-fs-num); line-height: 1.25; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--wp-ov-text);
+}
+.wp-ins.wp-ins :is(.wp-ply-stat > em, .wp-btl-card > em, .wp-ecn-kpi > small) { font-style: normal; font-size: var(--ins-fs-label); font-weight: 400; color: var(--wp-ov-text-dim); }
+
+/* ══════════════════════════════════════════════════════════════
+   LA TESTATA IN CLASSIFICA (src/shared/insHead.js)
+   A sinistra il soggetto dentro la sua classifica, a destra il suo profilo
+   su un asse solo. L'accento della sezione vuol dire una cosa: «questo».
+   ══════════════════════════════════════════════════════════════ */
+.ins-topline { display: flex; justify-content: space-between; gap: 16px; margin: -14px 0 4px; }
+.wp-ins .bsw .ins-top { margin-bottom: 40px; }
+/* Nelle alleanze sopra c'è il titolo, non le linguette: il margine negativo ci saliva. */
+.wp-ins .bsw .ins-topline { margin-top: 8px; }
+.ins-link {
+  min-height: 36px; padding: 0; background: none; border: 0;
+  color: var(--wp-ov-text-dim); font: inherit; font-size: var(--ins-fs-body); font-weight: 500; cursor: pointer;
+}
+.ins-link:hover { color: var(--wp-ov-text); text-decoration: underline; text-underline-offset: 4px; }
+
+.ins-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 40px 88px; align-items: center; }
+
+.ins-ladder { min-width: 0; }
+.ins-ladder ol { list-style: none; margin: 0; padding: 0; }
+.ins-cap { margin: 0 0 6px; text-align: right; font-size: var(--ins-fs-small); color: var(--wp-ov-text-dim); }
+.ins-near button, .ins-me { display: grid; grid-template-columns: 46px 64px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+.ins-near button {
+  grid-template-columns: 46px 64px minmax(0, 1fr) auto 82px;
+  width: 100%; min-height: 36px; padding: 0; background: none; border: 0;
+  color: var(--wp-ov-text-dim); font: inherit; font-size: var(--ins-fs-body); text-align: start; cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.ins-near-img { width: 24px; height: auto; border-radius: 3px; justify-self: end; }
+.ins-near-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-near button:hover .ins-near-name { color: var(--wp-ov-text); text-decoration: underline; text-underline-offset: 4px; }
+.ins-near-gap { font-size: var(--ins-fs-label); }
+.ins-near-val { text-align: right; color: var(--wp-ov-text); }
+
+.ins-me { padding: 18px 0 20px; }
+.ins-me-img { width: 64px; height: auto; border-radius: 6px; }
+.ins-me-name { margin: 0; font-size: 46px; line-height: 1.02; font-weight: 700; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.ins-me.lg .ins-me-name { font-size: 34px; }
+.ins-me.xl .ins-me-name { font-size: 25px; letter-spacing: -.02em; }
+.ins-me-val { font-size: 46px; line-height: 1.02; font-weight: 700; letter-spacing: -.035em; color: var(--wp-ov-accent); }
+.ins-me-pos :is(.ins-pos, .wp-nat-pos) { display: flex; flex-direction: column; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--wp-ov-text); }
+.ins-me-pos .wp-nat-rank-move { margin: 0; font-size: var(--ins-fs-label); }
+.ins-me-sub { grid-column: 3 / -1; min-height: 20px; margin-top: 4px; text-align: right; font-size: var(--ins-fs-body); color: var(--wp-ov-text-dim); }
+.ins-me-sub strong { color: var(--wp-ov-text); font-weight: 600; unicode-bidi: isolate; }
+
+.ins-pos, .wp-nat-pos { font-size: var(--ins-fs-label); color: var(--wp-ov-text-dim); white-space: nowrap; }
+
+/* Il profilo. La linea di metà classifica è una sola dall'alto in basso: sta
+   sul corpo (::before) e non sulle righe, così non si spezza fra i gruppi. */
+.ins-prof { --pl: 176px; --pv: 74px; --pr: 74px; --pg: 104px; min-width: 0; }
+.ins-prof-body { position: relative; }
+.ins-prof-body::before {
+  content: ''; position: absolute; top: 0; bottom: 0;
+  left: calc(var(--pg) + var(--pl) + var(--pv) + 24px + (100% - var(--pg) - var(--pl) - var(--pv) - var(--pr) - 48px) / 2);
+  width: 1px; background: var(--wp-ov-text-dim); opacity: .45;
+}
+.ins-prof-axis { padding: 0 calc(var(--pr) + 24px) 0 calc(var(--pg) + var(--pl) + var(--pv) + 24px); font-size: var(--ins-fs-tick); color: var(--wp-ov-text-dim); }
+.ins-prof-axis span { display: flex; justify-content: space-between; }
+.ins-prof-axis i { font-style: normal; }
+.ins-prof-group { display: grid; grid-template-columns: var(--pg) minmax(0, 1fr); padding: 5px 0; }
+.ins-prof-title { line-height: 25px; font-size: var(--ins-fs-body); font-weight: 600; }
+.ins-prof-title::first-letter, .ins-prof-row dt::first-letter { text-transform: uppercase; }
+.ins-prof dl { margin: 0; }
+.ins-prof dd { margin: 0; }
+.ins-prof-row {
+  position: relative; display: grid; align-items: center; min-height: 25px;
+  grid-template-columns: var(--pl) var(--pv) minmax(0, 1fr) var(--pr);
+  font-size: var(--ins-fs-body); line-height: 1.2;
+}
+.ins-prof-row:hover { background: var(--ins-hover); }
+.ins-prof-row dt { color: var(--wp-ov-text-dim); }
+.ins-prof-val { text-align: right; font-weight: 600; }
+.ins-prof-line { position: relative; height: 100%; margin: 0 24px !important; }
+.ins-prof-line i { position: absolute; top: 50%; background: var(--wp-ov-accent); }
+.ins-prof-bar { height: 2px; margin-top: -1px; opacity: .5; }
+.ins-prof-dot { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; }
+.ins-prof-pos { text-align: right; }
+/* La posizione sull'asse, a parole, per chi non vede il disegno. */
+.ins-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ins-prof-note { margin: 8px 0 0; font-size: var(--ins-fs-label); line-height: 1.45; color: var(--wp-ov-text-dim); }
+
+/* Comandi della scheda, a destra del «torna indietro». */
+.ins-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+
+.wp-ins.wp-ins .ins-actions > :is(button, a) {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0;
+  min-height: 32px; padding: 4px 13px; background: var(--ins-fill); border: 0; border-radius: var(--ins-r);
+  color: var(--wp-ov-text); font: inherit; font-size: var(--ins-fs-small); font-weight: 500; line-height: 1.3; text-decoration: none; cursor: pointer;
+}
+.wp-ins.wp-ins .ins-actions > :is(button, a):hover { background: var(--ins-fill-on); }
+.wp-ins.wp-ins .ins-actions > .wp-mu-pin { font-size: 17px; padding: 0 10px; color: var(--wp-ov-text-dim); }
+.wp-ins.wp-ins .ins-actions > .wp-mu-pin-on { color: var(--ins-mixed); }
+
+/* Chi è, sotto il nome: fatti, non numeri. */
+.ins-me-facts { grid-column: 3 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; font-size: var(--ins-fs-small); color: var(--wp-ov-text-dim); }
+.ins-me-facts > :empty { display: none; }
+.ins-me-facts b { font-weight: 600; color: var(--wp-ov-text); }
+.ins-me-facts img { vertical-align: -1px; }
+
+/* Immagini tonde o quadrate (avatar, stemmi) al posto delle bandiere. */
+.ins-near :is(.wp-mu-avatar, .wp-ply-av, .ins-swatch, .ins-round) { width: 24px; height: 24px; border-radius: 6px; font-size: 11px; }
+.ins-me :is(.wp-mu-avatar, .wp-ply-av, .ins-swatch, .ins-round) { width: 64px; height: 64px; border-radius: 12px; font-size: var(--ins-fs-num); }
+.ins-near :is(.wp-ply-av, .ins-round), .ins-me :is(.wp-ply-av, .ins-round) { border-radius: 50%; object-fit: cover; }
+.ins-swatch { display: inline-block; }
+.ins-swatch::before { content: ''; display: block; width: 50%; height: 50%; margin: 25%; border-radius: 50%; background: var(--c); }
+
+/* Il livello che il gioco dà a una posizione (bronzo, argento, oro…). */
+.ins-tierdot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
+.ins-tierdot[class*="wp-ply-tier-"] { background: currentColor; }
+.ins-tierdot.wp-ply-tier- { display: none; }
+.ins-me-pos .ins-tierdot { display: none; }
+
+/* Posto tenuto ai vicini mentre arrivano. */
+.ins-ghost { display: block; height: 36px; padding: 13px 0; box-sizing: border-box; }
+.ins-ghost::before { content: ''; display: block; height: 10px; margin-left: 122px; border-radius: 5px; background: var(--ins-fill); }
+
+/* Poche righe e nessun gruppo: più aria, e niente colonna dei titoli. */
+.ins-prof-flat { --pg: 0px; --pl: 190px; }
+/* Nessuna riga ha una posizione del gioco (alleanze): l'asse prende il posto. */
+.ins-prof:not(:has(.ins-prof-pos > :not(.ins-sr))) { --pr: 0px !important; }
+.ins-prof-flat .ins-prof-group { display: block; }
+.ins-prof-flat .ins-prof-row { min-height: 30px; }
+.ins-top-world .ins-prof { --pr: 140px; --pl: 150px; }
+
+@media (max-width: 1180px) { .ins-top { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 560px) {
+  .ins-top-world .ins-prof { --pr: 66px; --pl: 112px; --pv: 56px; }
+  .ins-top-world .ins-prof-pos .ins-pos { display: block; white-space: normal; line-height: 1.2; }
+  .ins-top-world .ins-prof-pos .ins-tierdot { display: none; }
+  .ins-top-world .ins-prof-row { min-height: 36px; }
+  .ins-me-facts { grid-column: 1 / -1; }
+  .ins-near :is(.wp-mu-avatar, .wp-ply-av, .ins-swatch, .ins-round) { width: 22px; height: 22px; }
+  .ins-me :is(.wp-mu-avatar, .wp-ply-av, .ins-swatch, .ins-round) { width: 36px; height: 36px; font-size: var(--ins-fs-h4); }
+  .ins-ghost { height: 40px; }
+  .ins-topline { margin: -8px 0 8px; }
+  .ins-link { min-height: 44px; }
+  .ins-topline > :first-child { flex: none; white-space: nowrap; }
+  .ins-topline:has(> .ins-actions > :nth-child(3)) { flex-wrap: wrap; gap: 0; }
+  .ins-topline:has(> .ins-actions > :nth-child(3)) > .ins-actions { width: 100%; justify-content: flex-start; margin-bottom: 8px; }
+  .wp-ins.wp-ins .ins-actions > :is(button, a) { min-height: 36px; }
+  .ins-top { row-gap: 28px; }
+  .ins-far { display: none; }
+  .ins-near button { grid-template-columns: 42px 36px minmax(0, 1fr) auto 66px; column-gap: 8px; min-height: 40px; }
+  .ins-me { grid-template-columns: 42px 36px minmax(0, 1fr) auto; column-gap: 8px; padding: 12px 0; }
+  .ins-me-img { width: 36px; border-radius: 4px; }
+  .ins-me-name, .ins-me-val { font-size: 29px; }
+  .ins-me.lg .ins-me-name { font-size: 21px; }
+  .ins-me.xl .ins-me-name { font-size: 17px; }
+  .ins-me-pos :is(.ins-pos, .wp-nat-pos) { font-size: 14px; }
+  .ins-prof { --pg: 0px; --pl: 128px; --pv: 60px; --pr: 58px; }
+  .ins-prof-line { margin: 0 14px !important; }
+  .ins-prof-axis { padding: 0 calc(var(--pr) + 14px) 0 calc(var(--pl) + var(--pv) + 14px); }
+  .ins-prof-body::before { left: calc(var(--pl) + var(--pv) + 14px + (100% - var(--pl) - var(--pv) - var(--pr) - 28px) / 2); }
+  .ins-prof-group { grid-template-columns: minmax(0, 1fr); }
+  .ins-prof-row { min-height: 28px; font-size: var(--ins-fs-small, 13px); }
+}

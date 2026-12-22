@@ -1,3 +1,4 @@
+import '../styles/blocStats.css';
 import { state } from './state.js';
 import { worldCoreDevelopment, bonusFromShare, formatBonus, isPenalty, curveTooltip } from '../shared/allianceBonus.js';
 import { trackEvent } from '../shared/analytics.js';
@@ -17,6 +18,7 @@ import { ensureDailyDamage, sumCountryDamageToday, dailyDamageLabel } from '../s
 // tutti i cittadini dell'alleanza (src/shared/strategicResources.js).
 import { groupStrategic } from '../shared/strategicResources.js';
 import { t as tShared } from '../shared/i18n.js';
+import { ladderHtml, profileHtml, compareRow, insT, wireTabKeys } from '../shared/insHead.js';
 
 // WarEra+ — tasto Indietro: chiude il popup in cima (prima il menu/dialogo
 // del builder, poi la scheda nazione/alleanza) invece di uscire dal tool.
@@ -283,7 +285,7 @@ restoreBuilder();
 export function computeBlocStats() {
   blocColors.clear();
   state.externalBlocsInfo.forEach(b => blocColors.set(b.name, b.color));
-  blocColors.set('🌐 Unaligned', '#484f58');
+  blocColors.set('🌐 Unaligned', 'var(--wp-ov-text-dim)');
 
   const blocMembers = new Map();
   // Le alleanze cancellate nel builder non entrano: senza la loro voce in
@@ -378,8 +380,8 @@ function signed(v) {
   return v > 0 ? `+${v}` : String(v);
 }
 function regDiffColor(v) {
-  if (!v) return '#8b949e';
-  return v > 0 ? '#3fb950' : '#f85149';
+  if (!v) return 'var(--wp-ov-text-dim)';
+  return v > 0 ? 'var(--ins-eco)' : 'var(--ins-down)';
 }
 
 function buildMember(cid) {
@@ -484,605 +486,14 @@ export function renderBlocStats(stats) {
   hookLang();
   const c = document.getElementById('bloc-stats-content');
   if (!c) return;
-  if (!stats.length) { c.innerHTML = '<p style="text-align:center;color:#8b949e;padding:40px;">' + bT('No data.') + '</p>'; return; }
+  if (!stats.length) { c.innerHTML = '<p style="text-align:center;color:var(--wp-ov-text-dim);padding:40px;">' + bT('No data.') + '</p>'; return; }
   allStats = stats;
-  injectStyles();
   attachFitListener();
   if (!eventsAttached) { attachEvents(c); eventsAttached = true; }
   searchTracked = false;
   ensurePlaystyleData();
   ensureDailyDamageBand();
   buildUI();
-}
-
-/* ── CSS ── */
-function injectStyles() {
-  if (document.getElementById('bss')) return;
-  const s = document.createElement('style'); s.id = 'bss';
-  s.textContent = `
-    /* ===== DARK THEME (default) ===== */
-    .bsw{max-width:1500px;margin:0 auto;padding:24px;color:#e6edf3;font-family:'Inter',-apple-system,sans-serif}
-    .bs-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-    .bs-reset-btn{background:rgba(255,80,80,.15);border:1px solid rgba(255,80,80,.5);border-radius:8px;padding:6px 14px;color:#ff6b6b;cursor:pointer;font-size:13px;font-weight:500;transition:all .2s}
-    .bs-reset-btn:hover{background:rgba(255,80,80,.25);border-color:#ff6b6b}
-    .bs-tabs{display:flex;gap:8px;margin-bottom:28px;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:12px;flex-wrap:wrap}
-    .bs-tab{padding:8px 18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#8b949e;cursor:pointer;font-size:13px;font-weight:500;transition:all .2s}
-    .bs-tab:hover{background:rgba(255,255,255,.08);color:#e6edf3}
-    .bs-tab.active{background:rgba(88,166,255,.15);border-color:#58a6ff;color:#58a6ff}
-    .bs-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
-    .bs-sc{background:rgba(13,17,23,.6);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px}
-    .bs-sl{font-size:11px;color:#8b949e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
-    .bs-sv{font-size:22px;font-weight:700}
-    .bs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:18px;margin-top:24px}
-    .bs-card{background:rgba(13,17,23,.85);border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden;transition:transform .2s,box-shadow .2s}
-    .bs-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.4)}
-    .bs-card.unaligned{border-style:dashed;border-color:rgba(255,255,255,.2)}
-    .bs-card.drag-over{border-color:#58a6ff !important;border-style:solid !important;box-shadow:0 0 20px rgba(88,166,255,.4)}
-    .bs-card.dragging{opacity:.4;transform:scale(.96)}
-    .bs-hdr{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;cursor:grab}
-    .bs-hdr:active{cursor:grabbing}
-    .bs-stats-row{display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px;border-bottom:1px solid rgba(255,255,255,.05)}
-    .bs-chip{background:rgba(255,255,255,.05);border-radius:6px;padding:5px 10px;font-size:12px;display:flex;align-items:center;gap:5px;color:#c9d1d9}
-    .bs-chip.bonus{background:rgba(63,185,80,.15);color:#3fb950;font-weight:600}
-    /* Bonus negativo (curva dal 1 settembre 2026): stessa pastiglia, colore
-       della perdita — verde su un -12% si leggerebbe come un guadagno. */
-    .bs-chip.bonus.neg{background:rgba(248,81,73,.15);color:#f85149}
-    .bs-builder-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-    .bs-newbtn{background:rgba(63,185,80,.15);border:1px solid rgba(63,185,80,.5);border-radius:8px;padding:8px 16px;color:#3fb950;cursor:pointer;font-size:13px;font-weight:600;transition:all .2s}
-    .bs-newbtn:hover{background:rgba(63,185,80,.28);border-color:#3fb950}
-    /* Anteprima sulla mappa: viola come la sezione Alleanze, per non
-       confonderlo col verde di "crea" — non aggiunge nulla, mostra. */
-    .bs-mapbtn{background:rgba(163,113,247,.15);border:1px solid rgba(163,113,247,.5);border-radius:8px;padding:8px 16px;color:#a371f7;cursor:pointer;font-size:13px;font-weight:600;transition:all .2s}
-    .bs-mapbtn:hover{background:rgba(163,113,247,.28);border-color:#a371f7}
-    .bs-builder-hint{font-size:12px;color:#8b949e}
-    .bs-view-toggle{display:flex;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden}
-    .bs-viewbtn{background:transparent;border:0;color:#8b949e;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
-    .bs-viewbtn:hover{color:#c9d1d9;background:rgba(255,255,255,.05)}
-    .bs-viewbtn.active{background:rgba(88,166,255,.18);color:#58a6ff}
-    /* Selettore d'ordinamento: stessa altezza e stesso peso dei bottoni
-       vista, con cui divide la barra. */
-    .bs-sortbar{display:flex;align-items:center;gap:6px}
-    .bs-sortsel{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#c9d1d9;font-size:12px;font-weight:600;padding:7px 10px;cursor:pointer}
-    .bs-sortsel:hover{border-color:rgba(255,255,255,.28)}
-    .bs-sortsel:focus{outline:none;border-color:#58a6ff}
-    .bs-sortsel option{background:#161b22;color:#c9d1d9}
-    .bs-dirbtn{display:flex;align-items:center;justify-content:center;height:32px;min-width:34px;padding:0 10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#8b949e;font-size:14px;line-height:1;cursor:pointer}
-    .bs-dirbtn:hover{color:#c9d1d9;border-color:rgba(255,255,255,.28)}
-    /* Alleanze cancellate: restano elencate qui, altrimenti l'unico modo di
-       tornare indietro sarebbe il reset globale. */
-    .bs-restore-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}
-    .bs-restorebtn{background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.2);border-radius:14px;padding:3px 10px;font-size:11px;color:#8b949e;cursor:pointer}
-    .bs-restorebtn:hover{color:#3fb950;border-color:#3fb950}
-    .bs-split-btn.danger:hover{color:#f85149;border-color:#f85149}
-    /* Appuntatura: spenta è quasi invisibile (su venti alleanze venti puntine
-       accese sarebbero rumore), accesa è ambra piena. Il filtro grayscale
-       serve perché 📌 è un'emoji a colori: senza, "spenta" resta comunque
-       rossa e sembra già attiva. */
-    .bs-pin-btn{background:transparent;border:0;padding:0 4px 0 0;font-size:12px;line-height:1;cursor:pointer;opacity:.35;filter:grayscale(1);transition:opacity .15s,filter .15s}
-    .bs-hdr:hover .bs-pin-btn,.bs-btbl tr:hover .bs-pin-btn{opacity:.7}
-    .bs-pin-btn.on,.bs-hdr:hover .bs-pin-btn.on,.bs-btbl tr:hover .bs-pin-btn.on{opacity:1;filter:none}
-    /* La scheda/riga appuntata si riconosce senza dover cercare la puntina:
-       un bordo ambra, lo stesso colore del bottone acceso. */
-    .bs-card.pinned{box-shadow:inset 0 0 0 1px rgba(227,179,65,.55)}
-    .bs-btbl tr.pinned{background:rgba(227,179,65,.06)}
-    .bs-btbl tr.pinned .bs-tbl-name{box-shadow:inset 2px 0 0 #e3b341;padding-left:6px}
-    /* Tabella del builder: stesse righe della panoramica, ma la cella dei
-       membri va a capo (le pastiglie sono il bersaglio del drag) e le colonne
-       senza ordinamento non devono fingere di averlo. */
-    .bs-btbl th:not([data-bsort]){cursor:default}
-    .bs-btbl th:not([data-bsort]):hover{color:#8b949e}
-    .bs-btbl td{vertical-align:top}
-    .bs-btbl .bs-btbl-members{white-space:normal;min-width:320px}
-    .bs-btbl .bs-btbl-members .bs-pill{display:inline-flex;margin:0 4px 4px 0}
-    .bs-btbl .bs-tbl-name{cursor:grab}
-    .bs-btbl tr.unaligned .bs-tbl-name{cursor:pointer;opacity:.85}
-    .bs-btbl tr.drag-over{background:rgba(88,166,255,.16);outline:1px solid #58a6ff;outline-offset:-1px}
-    .bs-btbl-empty{color:#484f58;font-size:12px}
-    .bs-btbl-actions{white-space:nowrap}
-    .bs-btbl-actions .bs-split-btn{margin-left:4px}
-    .bs-members{padding:12px 18px;display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow-y:auto}
-    .bs-members::-webkit-scrollbar{width:4px}
-    .bs-members::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:2px}
-    .bs-pill{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:4px 10px;font-size:12px;display:flex;align-items:center;gap:5px;color:#c9d1d9;white-space:nowrap;transition:background .15s;cursor:pointer}
-    .bs-pill:hover{background:rgba(88,166,255,.2);border-color:#58a6ff}
-    .bs-pill[draggable="true"]{cursor:grab}
-    .bs-pill[draggable="true"]:hover{border-color:#58a6ff;background:rgba(88,166,255,.1)}
-    /* Peso della singola nazione sullo sviluppo core mondiale: e' il numero
-       che dice se trascinarla dentro fa scattare il decadimento del bonus. */
-    .bs-pill-core{font-size:11px;color:#8b949e;background:rgba(255,255,255,.07);border-radius:10px;padding:1px 6px;font-variant-numeric:tabular-nums}
-    /* Toglie la nazione dall'alleanza. Tenue finché non si passa sopra la
-       pastiglia: su una card con venti nazioni venti ✕ accese sarebbero
-       rumore, ma devono restare visibili (anche senza mouse, su tocco). */
-    .bs-pill-x{background:transparent;border:0;padding:0 0 0 2px;font-size:11px;line-height:1;color:#8b949e;opacity:.5;cursor:pointer}
-    .bs-pill:hover .bs-pill-x{opacity:1}
-    .bs-pill-x:hover{color:#f85149}
-    .bs-split-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:4px 10px;font-size:11px;color:#e6edf3;cursor:pointer;margin-left:8px}
-    .bs-split-btn:hover{background:rgba(255,255,255,.2)}
-    .bs-mergebtn{background:rgba(88,166,255,.15);border:1px solid rgba(88,166,255,.4);border-radius:6px;padding:2px 8px;font-size:14px;color:#58a6ff;cursor:pointer;line-height:1;transition:all .2s}
-    .bs-mergebtn:hover{background:rgba(88,166,255,.3);border-color:#58a6ff}
-    .bs-unaligned-hint{font-size:11px;color:#8b949e;padding:8px 18px 12px;font-style:italic}
-
-    /* Merge menu */
-    .bs-merge-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:10001;backdrop-filter:blur(2px)}
-    .bs-merge-menu{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#1e242c;border:1px solid #30363d;border-radius:16px;padding:20px;min-width:280px;max-width:400px;box-shadow:0 20px 40px rgba(0,0,0,.6);z-index:10002}
-    .bs-merge-menu h3{margin:0 0 12px 0;font-size:18px;color:#e6edf3}
-    .bs-merge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;max-height:400px;overflow-y:auto;padding:4px}
-    .bs-merge-option{display:flex;align-items:center;gap:10px;padding:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:8px;cursor:pointer;transition:all .15s}
-    .bs-merge-option:hover{background:rgba(88,166,255,.15);border-color:#58a6ff}
-    .bs-merge-color{width:20px;height:20px;border-radius:20px;flex-shrink:0}
-    .bs-merge-name{font-weight:500;color:#e6edf3}
-    .bs-add-tabs{display:flex;gap:8px;margin-bottom:12px}
-    .bs-add-tab{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:7px 10px;color:#8b949e;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
-    .bs-add-tab:hover{color:#e6edf3;background:rgba(255,255,255,.08)}
-    .bs-add-tab.active{background:rgba(88,166,255,.15);border-color:#58a6ff;color:#58a6ff}
-    .bs-add-search{width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:8px 12px;color:#e6edf3;font-size:13px;margin-bottom:10px;outline:none}
-    .bs-add-search:focus{border-color:#58a6ff}
-    .bs-nation-list{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto;padding:2px}
-    .bs-nation-option{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:8px;cursor:pointer;transition:all .15s}
-    .bs-nation-option:hover{background:rgba(88,166,255,.15);border-color:#58a6ff}
-    .bs-nation-option[hidden]{display:none}
-    .bs-nation-name{display:flex;align-items:center;gap:8px;font-size:13px;color:#e6edf3}
-    /* Selezione multipla: la casella dice che il click segna e non sposta —
-       lo spostamento avviene alla conferma, in blocco. */
-    .bs-nation-box{width:14px;height:14px;border:1px solid rgba(255,255,255,.25);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
-    .bs-nation-option.selected{background:rgba(88,166,255,.16);border-color:#58a6ff}
-    .bs-nation-option.selected .bs-nation-box{background:#58a6ff;border-color:#58a6ff;color:#0d1117}
-    .bs-nation-option.selected .bs-nation-box::after{content:"✓"}
-    .bs-add-actions{display:flex;align-items:center;gap:8px;padding-top:10px;margin-top:10px;border-top:1px solid rgba(255,255,255,.08)}
-    .bs-add-count{font-size:12px;color:#8b949e;margin-right:auto}
-    .bs-add-plain{background:transparent;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 12px;font-size:12px;color:#8b949e;cursor:pointer}
-    .bs-add-plain:hover{color:#c9d1d9;border-color:rgba(255,255,255,.35)}
-    #bs-add-confirm:disabled{opacity:.45;cursor:not-allowed}
-    .bs-nation-from{font-size:11px;opacity:.85;white-space:nowrap}
-    .bs-add-empty{font-size:12px;color:#8b949e;padding:10px 2px}
-    .bs-merge-close{position:absolute;top:12px;right:16px;cursor:pointer;color:#8b949e;font-size:20px}
-    .bs-merge-close:hover{color:#fff}
-    /* WarEra+ — askInPage(): nome di una nuova alleanza e conferma di cancellazione */
-    .bs-ask h3{padding-right:24px}
-    .bs-ask-msg{margin:0 0 4px;font-size:13px;line-height:1.5;color:#8b949e;white-space:pre-line}
-    .bs-ask-input{margin-bottom:6px}
-    .bs-ask-err{font-size:12px;color:#f85149;margin-bottom:4px}
-    .bs-ask .bs-add-actions{justify-content:flex-end}
-    .bs-newbtn.bs-ask-danger{background:rgba(248,81,73,.15);border-color:rgba(248,81,73,.5);color:#f85149}
-    .bs-newbtn.bs-ask-danger:hover{background:rgba(248,81,73,.25)}
-
-    /* Popup */
-    .bs-popup-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);z-index:9999;backdrop-filter:blur(3px)}
-    /* WarEra+ BUG FIX (segnalato: "in 1366x768 compare così, non è il
-       massimo"): il popup non aveva NESSUN vincolo di altezza — solo
-       max-width. Su schermi bassi (768px e giù di lì) le 5 righe di
-       riquadri + la tabella nazioni superavano il viewport e il popup,
-       centrato con translate(-50%,-50%), veniva tagliato SIA sopra SIA
-       sotto: intestazione e ultime righe fuori schermo, senza modo di
-       raggiungerle. Ora è una colonna flex alta al massimo quanto la
-       finestra: intestazione e riquadri restano interi (flex:0 0 auto),
-       la tabella si stringe per prima (flex:1 1 auto) e scorre dentro
-       di sé. Il blocco @media(max-height) più sotto compatta i riquadri
-       quando anche così non basterebbe. */
-    .bs-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#161b22;border:1px solid #30363d;border-radius:14px;padding:24px;z-index:10000;box-shadow:0 24px 80px rgba(0,0,0,.85);max-width:92vw;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
-    .bs-popup::-webkit-scrollbar{width:6px}
-    .bs-popup::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
-    .bs-popup::-webkit-scrollbar-track{background:transparent}
-    .bs-popup-header,.bs-popup-grid,.bs-breakdown-header{flex:0 0 auto}
-    /* WarEra+ (2026-10-14): su desktop i popup usano lo schermo — erano
-       560/780px fissi anche su un monitor da 1920. Più larghi, i riquadri
-       stanno su una o due righe invece di cinque. Sotto i 1024px resta il
-       95vw del blocco @media più in basso. */
-    .bs-popup.nation-popup{width:min(860px,94vw)}
-    .bs-popup.bloc-popup{width:min(1240px,94vw)}
-    @media(min-width:1100px){
-      .bs-popup.bloc-popup .bs-popup-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-      .bs-popup.nation-popup .bs-popup-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-    }
-    .bs-popup-header{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid #30363d;margin-bottom:16px}
-    .bs-popup-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;font-size:14px}
-    .bs-popup-grid.bs-popup-grid-spaced{margin-bottom:18px}
-    .bs-popup-item{display:flex;flex-direction:column;color:#8b949e;padding:10px 12px;background:rgba(255,255,255,.03);border-radius:8px}
-    .bs-popup-item span{color:#e6edf3;font-weight:600;font-size:17px;margin-top:2px}
-    .bs-popup-percent{grid-column:1/-1;background:linear-gradient(90deg,rgba(88,166,255,.18),rgba(88,166,255,.08));padding:14px;border-radius:8px;text-align:center;font-weight:700;color:#58a6ff;font-size:16px;margin-top:6px;border:1px solid rgba(88,166,255,.3)}
-    .bs-popup-close{position:absolute;top:12px;right:14px;cursor:pointer;color:#8b949e;font-size:22px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;transition:all .15s}
-    .bs-popup-close:hover{color:#fff;background:rgba(255,255,255,.1)}
-
-    /* Bloc popup breakdown */
-    .bs-breakdown-header{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:12px;color:#8b949e;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.2);border-radius:6px;margin-bottom:6px}
-    .bs-breakdown-header .col{font-weight:600;cursor:pointer;transition:color .15s;user-select:none}
-    .bs-breakdown-header .col:hover{color:#58a6ff}
-    .bs-breakdown-header .col.active{color:#58a6ff}
-    .bs-breakdown-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px;transition:background .15s}
-    .bs-breakdown-row:hover{background:rgba(255,255,255,.04)}
-    .bs-breakdown-row .flag-name{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
-    .bs-breakdown-row .flag-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6edf3;font-weight:500}
-    .bs-breakdown-row .bar-wrap{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;min-width:60px}
-    .bs-breakdown-row .bar-fill{height:100%;border-radius:3px;transition:width .3s}
-    .bs-breakdown-row .val{min-width:60px;text-align:right;font-weight:600;font-size:13px}
-    .bs-breakdown-row .val.pct{color:#58a6ff;min-width:50px}
-    .bs-breakdown-body{flex:1 1 auto;min-height:110px;max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
-    .bs-breakdown-body::-webkit-scrollbar{width:6px}
-    .bs-breakdown-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
-
-    /* WarEra+ — sezioni chiudibili del popup alleanza (vedi secHtml in
-       questo file). Il popup scorre TUTTO: nessun blocco si stringe
-       (flex-shrink 0) e la tabella nazioni non ha più uno scroll suo, così
-       non resta alta tre righe sotto i grafici. Le intestazioni delle
-       colonne restano attaccate in cima mentre scorri. */
-    .bs-popup > *{flex-shrink:0}
-    .bs-sec{margin-bottom:14px}
-    .bs-sec.bs-sec-closed{margin-bottom:6px}
-    .bs-sec:has(> .bs-sec-body:empty){display:none}
-    .bs-sec-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.06);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c9d1d9}
-    .bs-sec-head:hover{color:#fff}
-    .bs-sec-head:focus-visible{outline:2px solid #58a6ff;outline-offset:2px;border-radius:4px}
-    .bs-sec-chev{margin-left:auto;font-size:13px;color:#8b949e;transition:transform .15s}
-    .bs-sec-closed .bs-sec-chev{transform:rotate(-90deg)}
-    .bs-sec-body{padding-top:10px}
-    .bs-sec-closed .bs-sec-body{display:none}
-    .bs-sec .bs-cv-title{display:none}
-    .bs-popup-ps-sub{font-size:11px;color:#8b949e;margin-bottom:6px}
-    .bs-popup.bloc-popup .bs-breakdown-body{flex:none;min-height:0;max-height:none;overflow:visible}
-    /* top negativo = il padding del popup: lo sticky si ferma al bordo
-       interno del padding, e sopra resterebbe una striscia di righe. */
-    .bs-popup.bloc-popup .bs-breakdown-header{position:sticky;top:-24px;z-index:2;background:#1b2028}
-    @media(max-height:820px){.bs-popup.bloc-popup .bs-breakdown-header{top:-16px}}
-
-    /* WarEra+ — schermi bassi (il caso 1366×768 segnalato): stessi
-       contenuti, riquadri e righe più compatti, così la tabella nazioni
-       conserva un'altezza utile invece di ridursi al minimo. */
-    @media(max-height:820px){
-      .bs-popup{padding:16px 18px}
-      .bs-popup-header{padding-bottom:10px;margin-bottom:12px}
-      .bs-popup-header > div > div:first-child{font-size:19px}
-      .bs-popup-grid{gap:7px 10px;font-size:12px}
-      .bs-popup-item{padding:6px 10px}
-      .bs-popup-item span{font-size:15px}
-      .bs-popup-percent{padding:10px;font-size:14px}
-      .bs-popup-grid.bs-popup-grid-spaced{margin-bottom:12px}
-      .bs-breakdown-header{padding:6px 12px}
-      .bs-breakdown-row{padding:5px 12px}
-    }
-
-    /* WarEra+ (2026-10-29) — la scheda di un'alleanza è una PAGINA nel
-       contenitore della vista, non più un popup: stesse sezioni, ma a
-       larghezza piena e senza lo scroll interno del popup. */
-    .bs-back{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;margin-bottom:14px;border:1px solid #30363d;border-radius:8px;background:#161b22;color:#e6edf3;font-size:13px;font-weight:600}
-    .bs-back:hover{border-color:#58a6ff;color:#fff}
-    .bs-back:focus-visible{outline:2px solid #58a6ff;outline-offset:2px}
-    .bs-detail-name{font-weight:700;font-size:22px;color:#fff}
-    .bs-detail .bs-breakdown-body{flex:none;min-height:0;max-height:none;overflow:visible}
-    @media(min-width:1100px){.bs-detail .bs-popup-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
-    /* I grafici condivisi con Statistiche nazioni (wp-nat-*, nations.css)
-       leggono queste variabili, definite lì solo dentro l'overlay Political. */
-    #bloc-stats-content{--wp-ov-surface:#161b22;--wp-ov-border:#30363d;--wp-ov-text:#e6edf3;--wp-ov-text-dim:#8b949e;--wp-ov-bg:#0d1117}
-    body.light-theme #bloc-stats-content{--wp-ov-surface:#fdfaf5;--wp-ov-border:#c4b394;--wp-ov-text:#3e2f1c;--wp-ov-text-dim:#6b5a47;--wp-ov-bg-light:#f1ebe0}
-    body.light-theme .bs-back{background:#fdfaf5;border-color:#c4b394;color:#3e2f1c}
-    body.light-theme .bs-back:hover{border-color:#8b5a2b;color:#2e1f0c}
-    body.light-theme .bs-detail-name{color:#2e1f0c}
-
-    @keyframes glowPulse{0%,100%{opacity:.6;box-shadow:0 0 6px currentColor}50%{opacity:1;box-shadow:0 0 14px currentColor}}
-    .bs-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;animation:glowPulse 2s ease-in-out infinite}
-
-    .bs-sel{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;margin-bottom:28px;align-items:start}
-    .bs-fsec{background:rgba(13,17,23,.6);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:14px}
-    .bs-ftitle{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
-    .bs-ftitle.f1{color:#58a6ff} .bs-ftitle.f2{color:#3fb950}
-    .bs-bi{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:6px;cursor:pointer;transition:all .2s;font-size:13px;margin-bottom:6px}
-    .bs-bi:hover{background:rgba(255,255,255,.06)}
-    .bs-bi.sel1{background:rgba(88,166,255,.15);border-color:#58a6ff}
-    .bs-bi.sel2{background:rgba(63,185,80,.15);border-color:#3fb950}
-    .bs-bi.taken{opacity:.3;pointer-events:none;filter:grayscale(1)}
-    .bs-vs{display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#8b949e;opacity:.6;padding:20px}
-    .bs-fcmp{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:center;margin-bottom:28px}
-    .bs-fcard{background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.3);border-radius:14px;padding:20px;text-align:center}
-    .bs-fcard.f2{background:rgba(63,185,80,.1);border-color:rgba(63,185,80,.3)}
-    /* WarEra+ — il versus (src/styles/versus.css) legge i token --wp-ov-* delle
-       sezioni in overlay; questa pagina non e' una di quelle e li dichiara qui. */
-    #bs-fcmp-stats{--wp-ov-surface:rgba(22,27,34,.85);--wp-ov-border:rgba(255,255,255,.12);--wp-ov-text:#e6edf3;--wp-ov-text-dim:#8b949e}
-    .bs-sgrid{background:rgba(13,17,23,.6);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:20px}
-    .bs-srow{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
-    .bs-srow:last-child{border:none}
-    /* WarEra+ 1 vs 2: chi vince la riga, di quanto, e il tabellone */
-    .bs-srow.w1 .bs-bval.f1,.bs-srow.w2 .bs-bval.f2{font-weight:800;font-size:14px}
-    .bs-srow.w1 .bs-bval.f2,.bs-srow.w1 .bs-bfill.f2,.bs-srow.w2 .bs-bval.f1,.bs-srow.w2 .bs-bfill.f1{opacity:.4}
-    .bs-srow.nt .bs-bfill{opacity:.45}
-    .bs-srow.nt .bs-slbl{font-style:italic}
-    .bs-adv{display:inline-block;margin:0 4px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:1px}
-    .bs-adv.f1{background:rgba(88,166,255,.18);color:#79b8ff}
-    .bs-adv.f2{background:rgba(63,185,80,.18);color:#56d364}
-    .bs-arrow{font-size:10px}
-    .bs-arrow.f1{color:#58a6ff} .bs-arrow.f2{color:#3fb950}
-    .bs-score{display:grid;grid-template-columns:1fr minmax(120px,1.2fr) 1fr;gap:14px;align-items:center;padding:6px 0 10px}
-    .bs-score-side{text-align:center;opacity:.7}
-    .bs-score-side.lead{opacity:1}
-    .bs-score-n{font-size:34px;font-weight:800;line-height:1}
-    .bs-score-side.f1 .bs-score-n{color:#58a6ff} .bs-score-side.f2 .bs-score-n{color:#3fb950}
-    .bs-score-side.lead .bs-score-n::after{content:' 👑';font-size:18px}
-    .bs-score-name{font-weight:700;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .bs-score-sub{font-size:11px;color:#8b949e}
-    .bs-score-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.08)}
-    .bs-score-bar .f1{background:#58a6ff} .bs-score-bar .f2{background:#3fb950} .bs-score-bar .pari{background:#6e7681}
-    .bs-score-even{text-align:center;font-size:11px;color:#8b949e;margin-top:4px}
-    .bs-score-note{font-size:11px;color:#8b949e;text-align:center;margin:0 0 6px}
-    body.light-theme .bs-score-name{color:#3e2f1c}
-    @media(max-width:640px){.bs-score{grid-template-columns:1fr 1fr;gap:10px}.bs-score-mid{grid-column:1/-1;order:3}.bs-score-n{font-size:28px}.bs-adv{margin:0 2px;padding:1px 4px;font-size:10px}}
-    /* WarEra+ gruppi nel confronto 1 vs 2 */
-    .bs-sgroup{margin:18px 0 2px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c9d1d9}
-    .bs-sgroup-note{font-weight:400;text-transform:none;letter-spacing:0;color:#8b949e}
-    .bs-sgroup-wait{padding:8px 0}
-    body.light-theme .bs-sgroup{color:#3e2f1c;border-top-color:rgba(0,0,0,.1)}
-    /* WarEra+ mobilitazione nel dettaglio di un'alleanza */
-    .bs-popup-ps{margin:4px 0 18px}
-    .bs-popup-ps:empty{display:none}
-    .bs-popup-ps-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c9d1d9;margin-bottom:6px}
-    .bs-popup-ps-title span{font-weight:400;text-transform:none;letter-spacing:0;color:#8b949e}
-    body.light-theme .bs-popup-ps-title{color:#3e2f1c}
-    .bs-slbl{text-align:center;color:#8b949e;font-size:13px;white-space:nowrap}
-    .bs-bwrap{display:flex;align-items:center;gap:10px}
-    .bs-btrack{flex:1;height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;min-width:60px}
-    .bs-bfill{height:100%;border-radius:4px}
-    .bs-bfill.f1{background:#58a6ff} .bs-bfill.f2{background:#3fb950}
-    .bs-bval{min-width:70px;font-weight:600;font-size:13px}
-    .bs-bval.f1{color:#58a6ff;text-align:left} .bs-bval.f2{color:#3fb950;text-align:right}
-    .bs-wsec{background:rgba(13,17,23,.6);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:20px;margin-top:16px}
-    .bs-wi{display:flex;align-items:center;gap:10px;padding:10px;background:rgba(255,255,255,.03);border-radius:8px;margin-bottom:7px;font-size:13px}
-    .bs-linput{width:100%;padding:11px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#e6edf3;font-size:14px;margin-bottom:14px;box-sizing:border-box}
-    .bs-linput:focus{outline:none;border-color:#58a6ff}
-    .bs-addbtn{padding:5px 10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);border-radius:6px;color:#e6edf3;cursor:pointer;font-size:11px;transition:background .2s}
-    .bs-addbtn:hover{background:rgba(255,255,255,.1)}
-    .bs-addbtn.f1{border-color:#58a6ff;color:#58a6ff} .bs-addbtn.f2{border-color:#3fb950;color:#3fb950}
-    @media(max-width:1024px){.bs-sum{grid-template-columns:repeat(2,1fr)}.bs-sel,.bs-fcmp{grid-template-columns:1fr}.bs-popup.bloc-popup{width:95vw}.bs-popup.nation-popup{width:95vw}}
-    @media(max-width:640px){.bs-sum{grid-template-columns:1fr}.bs-grid{grid-template-columns:1fr}
-      /* 1vs1: le barre di confronto (bs-srow) restavano a 3 colonne con
-         valori/tracce a min-width fissa → sforavano in orizzontale sul
-         telefono. Qui riduciamo gap e min-width così la barra "tiro alla
-         fune" rientra nella larghezza dello schermo. */
-      .bs-srow{gap:8px}
-      .bs-sgrid,.bs-wsec{padding:14px}
-      .bs-bwrap{gap:6px}
-      .bs-btrack{min-width:0}
-      .bs-bval{min-width:0}
-      .bs-slbl{font-size:11px;white-space:normal}
-      .bs-vs{padding:8px;font-size:22px}}
-
-    /* Fascia a ciambelle in cima ad Alliance Overview */
-    .bs-charts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
-    .bs-chart-card{background:rgba(13,17,23,.6);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:16px}
-    .bs-chart-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
-    .bs-chart-total{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-    .bs-chart-body{display:flex;align-items:center;gap:12px}
-    .bs-donut{width:104px;height:104px;flex-shrink:0}
-    .bs-donut-arc{transition:stroke-dasharray .3s}
-    .bs-donut-bg{stroke:rgba(255,255,255,.07)}
-    .bs-donut-mid{fill:#e6edf3;font-size:17px;font-weight:700;font-family:'Inter',-apple-system,sans-serif}
-    .bs-chart-legend{list-style:none;margin:0;padding:0;flex:1;min-width:0;font-size:11.5px;display:flex;flex-direction:column;gap:3px}
-    .bs-chart-legend li{display:flex;align-items:center;gap:6px;color:#c9d1d9}
-    .bs-chart-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
-    .bs-chart-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .bs-chart-pct{color:#8b949e;font-variant-numeric:tabular-nums}
-    .bs-chart-today{display:flex;align-items:baseline;gap:6px;margin:-4px 0 10px;font-size:12px;color:#8b949e}
-    .bs-chart-today b{color:#58a6ff;font-size:14px;font-variant-numeric:tabular-nums}
-    .bs-sum-mini{grid-template-columns:repeat(3,1fr)}
-    .bs-sum-mini .bs-sc{padding:12px 16px}
-    .bs-sum-mini .bs-sv{font-size:18px}
-    @media(max-width:1200px){.bs-charts{grid-template-columns:repeat(2,1fr)}}
-    /* WarEra+ audit mobile 2026-09-24: "1fr" vuol dire "almeno largo quanto
-       il contenuto", e i nomi lunghi delle alleanze nella legenda tenevano la
-       scheda a 422px su 287 disponibili: tagliata a destra. minmax(0,1fr)
-       lascia ai nomi l'ellissi che hanno già. */
-    /* WarEra+ audit mobile: le griglie di Wars & Enemies erano stili INLINE
-       (1fr 1fr, repeat(4,1fr)), che battono qualunque media query: su
-       telefono la seconda colonna finiva tutta fuori a destra. Ora classi. */
-    .bs-wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:20px}
-    .bs-wgrid-last{margin-bottom:0}
-    .bs-sum.bs-sum-4{grid-template-columns:repeat(4,minmax(0,1fr))}
-    @media(max-width:1024px){.bs-sum.bs-sum-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:640px){.bs-wgrid{grid-template-columns:minmax(0,1fr);gap:14px}}
-    @media(max-width:640px){.bs-charts{grid-template-columns:minmax(0,1fr)}.bs-sum-mini{grid-template-columns:minmax(0,1fr)}.bs-chart-card{min-width:0}.bsw{padding-left:12px;padding-right:12px}}
-
-    /* Tabella riassuntiva alleanze (tutte le alleanze su una riga sola) */
-    .bs-tbl-wrap{overflow:auto;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(13,17,23,.6);margin-bottom:20px;max-height:max(320px,calc(100dvh - 250px))}
-    /* Quando la tabella è l'ULTIMA cosa della pagina (tab Alliance Overview)
-       i margini di coda diventano vuoto sotto la barra di scorrimento
-       orizzontale, a fine pagina: il riquadro deve chiudere la schermata,
-       non galleggiare sopra 80px di sfondo. */
-    .bs-tbl-wrap:last-child{margin-bottom:0}
-    .bsw:has(> .bs-tbl-wrap:last-child){padding-bottom:12px}
-    .bs-tbl{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
-    .bs-tbl th{position:sticky;top:0;background:rgba(13,17,23,.95);text-align:right;padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#8b949e;font-weight:600;cursor:pointer;user-select:none;border-bottom:1px solid rgba(255,255,255,.1)}
-    .bs-tbl th:hover{color:#58a6ff}
-    .bs-tbl th.sorted{color:#58a6ff}
-    .bs-tbl th.left,.bs-tbl td.left{text-align:left}
-    .bs-tbl td{padding:9px 12px;text-align:right;border-bottom:1px solid rgba(255,255,255,.05);font-variant-numeric:tabular-nums;color:#c9d1d9}
-    .bs-tbl tr:last-child td{border-bottom:none}
-    .bs-tbl tbody tr{cursor:pointer;transition:background .15s}
-    .bs-tbl tbody tr:hover{background:rgba(88,166,255,.08)}
-    .bs-tbl .bs-tbl-name{display:flex;align-items:center;gap:8px;font-weight:600;color:#e6edf3}
-    /* WarEra+ audit mobile: la tabella di tutte le alleanze scorre di lato
-       per scelta (17 metriche); il nome resta fermo a sinistra, altrimenti
-       alla colonna BUILD non si sa piu' di quale alleanza sia la riga. */
-    .bs-tbl th:first-child,.bs-tbl td:first-child{position:sticky;left:0;z-index:1;background:#0f141b;box-shadow:6px 0 6px -6px rgba(0,0,0,.6)}
-    .bs-tbl th:first-child{z-index:2}
-    body.light-theme .bs-tbl th:first-child,body.light-theme .bs-tbl td:first-child{background:#f3ead8;box-shadow:6px 0 6px -6px rgba(0,0,0,.18)}
-    .bs-tbl .bs-tbl-swatch{width:8px;height:20px;border-radius:3px;flex-shrink:0}
-    .bs-tbl .bs-tbl-open{color:#8b949e;font-size:12px}
-    .bs-tbl .money{color:#3fb950}
-    .bs-tbl .dmg{color:#f0ad4e}
-    .bs-tbl .wk{color:#58a6ff}
-    .bs-tbl .today{color:#d29922;font-weight:600}
-    .bs-tbl .war{color:#f85149}
-    .bs-tbl .eco{color:#3fb950}
-    .bs-tbl .hyb{color:#e3b341}
-    .bs-tbl .gain{color:#3fb950}
-    .bs-tbl .loss{color:#f85149}
-    .bs-tbl-build{display:flex;align-items:center;gap:8px;justify-content:flex-end}
-    .bs-tbl-bar{width:90px;height:7px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.1);display:flex;flex-shrink:0}
-    .bs-tbl-seg{height:100%}
-    .bs-tbl-seg.war{background:#f85149}.bs-tbl-seg.eco{background:#3fb950}
-    .bs-tbl-seg.mixed{background:#e3b341}.bs-tbl-seg.undecided{background:#6e7681}
-    .bs-tbl-known{color:#8b949e;font-size:12px;min-width:34px;text-align:right}
-    .bs-tbl-note{font-size:11px;color:#8b949e;padding:8px 12px;font-style:italic;border-top:1px solid rgba(255,255,255,.06)}
-
-    /* ===== LIGHT THEME ===== */
-    body.light-theme .bsw{color:#3e2f1c}
-    body.light-theme .bs-tabs{border-bottom-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-tab{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1);color:#6b5a47}
-    body.light-theme .bs-tab:hover{background:rgba(0,0,0,.08);color:#2e1f0c}
-    body.light-theme .bs-tab.active{background:rgba(139,90,43,.15);border-color:#8b5a2b;color:#8b5a2b}
-    body.light-theme .bs-sum .bs-sc{background:rgba(240,230,210,.6);border-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-sl{color:#6b5a47}
-    body.light-theme .bs-sv{color:#3e2f1c}
-    body.light-theme .bs-card{background:rgba(255,245,235,.9);border-color:rgba(0,0,0,.1);box-shadow:0 4px 12px rgba(0,0,0,.1)}
-    body.light-theme .bs-card:hover{box-shadow:0 8px 24px rgba(0,0,0,.2)}
-    body.light-theme .bs-card.unaligned{border-color:rgba(0,0,0,.15)}
-    body.light-theme .bs-hdr{background:rgba(139,90,43,.1) !important}
-    body.light-theme .bs-stats-row{border-bottom-color:rgba(0,0,0,.05)}
-    body.light-theme .bs-chip{background:rgba(0,0,0,.05);color:#3e2f1c}
-    body.light-theme .bs-members::-webkit-scrollbar-thumb{background:rgba(0,0,0,.2)}
-    body.light-theme .bs-pill{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.08);color:#3e2f1c}
-    body.light-theme .bs-pill:hover{background:rgba(139,90,43,.15);border-color:#8b5a2b}
-    body.light-theme .bs-pill-core{color:#6b5a47;background:rgba(0,0,0,.06)}
-    body.light-theme .bs-split-btn{background:rgba(0,0,0,.1);border-color:rgba(0,0,0,.2);color:#3e2f1c}
-    body.light-theme .bs-split-btn:hover{background:rgba(0,0,0,.2)}
-    body.light-theme .bs-mergebtn{background:rgba(139,90,43,.15);border-color:rgba(139,90,43,.4);color:#8b5a2b}
-    body.light-theme .bs-mergebtn:hover{background:rgba(139,90,43,.3)}
-    body.light-theme .bs-unaligned-hint{color:#6b5a47}
-    body.light-theme .bs-merge-overlay{background:rgba(240,230,210,.7)}
-    body.light-theme .bs-merge-menu{background:#fdfaf5;border-color:#c4b394;box-shadow:0 10px 30px rgba(0,0,0,.2)}
-    body.light-theme .bs-merge-menu h3{color:#3e2f1c}
-    body.light-theme .bs-merge-option{background:rgba(0,0,0,.02);border-color:rgba(0,0,0,.08)}
-    body.light-theme .bs-merge-option:hover{background:rgba(139,90,43,.1);border-color:#8b5a2b}
-    body.light-theme .bs-merge-name{color:#3e2f1c}
-    body.light-theme .bs-merge-close{color:#6b5a47}
-    body.light-theme .bs-merge-close:hover{color:#2e1f0c}
-    body.light-theme .bs-popup-overlay{background:rgba(240,230,210,.7)}
-    body.light-theme .bs-popup{background:#fdfaf5;border-color:#c4b394;box-shadow:0 24px 80px rgba(0,0,0,.3);scrollbar-color:rgba(139,90,43,.35) transparent}
-    body.light-theme .bs-popup::-webkit-scrollbar-thumb,body.light-theme .bs-breakdown-body::-webkit-scrollbar-thumb{background:rgba(139,90,43,.35)}
-    body.light-theme .bs-breakdown-body{scrollbar-color:rgba(139,90,43,.35) transparent}
-    body.light-theme .bs-popup-header{border-bottom-color:#c4b394}
-    body.light-theme .bs-popup-item{background:rgba(0,0,0,.03);color:#3e2f1c}
-    body.light-theme .bs-popup-item span{color:#3e2f1c}
-    body.light-theme .bs-popup-percent{background:linear-gradient(90deg,rgba(139,90,43,.15),rgba(139,90,43,.05));border-color:rgba(139,90,43,.3);color:#8b5a2b}
-    body.light-theme .bs-popup-close{color:#6b5a47}
-    body.light-theme .bs-popup-close:hover{color:#2e1f0c;background:rgba(0,0,0,.05)}
-    body.light-theme .bs-breakdown-header{background:rgba(0,0,0,.03);color:#6b5a47;border-bottom-color:rgba(0,0,0,.08)}
-    body.light-theme .bs-popup.bloc-popup .bs-breakdown-header{background:#f1ebe0}
-    body.light-theme .bs-sec-head{color:#3e2f1c;border-bottom-color:rgba(0,0,0,.08)}
-    body.light-theme .bs-sec-head:hover{color:#2e1f0c}
-    body.light-theme .bs-sec-chev,body.light-theme .bs-popup-ps-sub{color:#6b5a47}
-    body.light-theme .bs-breakdown-header .col:hover{color:#8b5a2b}
-    body.light-theme .bs-breakdown-header .col.active{color:#8b5a2b}
-    body.light-theme .bs-breakdown-row{border-bottom-color:rgba(0,0,0,.04)}
-    body.light-theme .bs-breakdown-row:hover{background:rgba(0,0,0,.02)}
-    body.light-theme .bs-breakdown-row .flag-name span{color:#3e2f1c}
-    body.light-theme .bs-breakdown-row .bar-wrap{background:rgba(0,0,0,.08)}
-    body.light-theme .bs-breakdown-row .val{color:#3e2f1c}
-    body.light-theme .bs-breakdown-row .val.pct{color:#8b5a2b}
-    body.light-theme .bs-breakdown-body::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15)}
-    body.light-theme .bs-dot{animation:glowPulse 2s ease-in-out infinite}
-    body.light-theme .bs-sel .bs-fsec{background:rgba(240,230,210,.6);border-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-ftitle.f1{color:#8b5a2b} body.light-theme .bs-ftitle.f2{color:#3fb950}
-    body.light-theme .bs-bi{background:rgba(0,0,0,.02);border-color:rgba(0,0,0,.06);color:#3e2f1c}
-    body.light-theme .bs-bi:hover{background:rgba(0,0,0,.05)}
-    body.light-theme .bs-bi.sel1{background:rgba(139,90,43,.15);border-color:#8b5a2b}
-    body.light-theme .bs-bi.sel2{background:rgba(63,185,80,.15);border-color:#3fb950}
-    body.light-theme .bs-vs{color:#6b5a47}
-    body.light-theme .bs-fcard{background:rgba(139,90,43,.1);border-color:rgba(139,90,43,.2)}
-    body.light-theme .bs-fcard.f2{background:rgba(63,185,80,.1);border-color:rgba(63,185,80,.2)}
-    body.light-theme #bs-fcmp-stats{--wp-ov-surface:rgba(255,251,244,.9);--wp-ov-border:rgba(0,0,0,.12);--wp-ov-text:#1f2430;--wp-ov-text-dim:#5b6473}
-    body.light-theme .bs-sgrid{background:rgba(240,230,210,.6);border-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-srow{border-bottom-color:rgba(0,0,0,.05)}
-    body.light-theme .bs-slbl{color:#6b5a47}
-    body.light-theme .bs-btrack{background:rgba(0,0,0,.1)}
-    body.light-theme .bs-bval{color:#3e2f1c}
-    body.light-theme .bs-bval.f1{color:#8b5a2b} body.light-theme .bs-bval.f2{color:#3fb950}
-    body.light-theme .bs-wsec{background:rgba(240,230,210,.6);border-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-wi{background:rgba(0,0,0,.02);color:#3e2f1c}
-    body.light-theme .bs-linput{background:rgba(0,0,0,.02);border-color:rgba(0,0,0,.1);color:#3e2f1c}
-    body.light-theme .bs-linput:focus{border-color:#8b5a2b}
-    body.light-theme .bs-addbtn{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1);color:#3e2f1c}
-    body.light-theme .bs-addbtn:hover{background:rgba(0,0,0,.1)}
-    body.light-theme .bs-addbtn.f1{border-color:#8b5a2b;color:#8b5a2b} body.light-theme .bs-addbtn.f2{border-color:#3fb950;color:#3fb950}
-    body.light-theme #bloc-stats-page {
-      background: #f0e6d2 !important;
-    }
-    body.light-theme #bloc-stats-content {
-      background: #f0e6d2;
-    }
-
-    /* ── Faction 1vs2: toolbar reset selezione ── */
-    .bs-f-toolbar{display:flex;justify-content:flex-end;margin-bottom:14px}
-    .bs-f-reset{background:rgba(255,80,80,.15);border:1px solid rgba(255,80,80,.5);border-radius:8px;padding:6px 14px;color:#ff6b6b;cursor:pointer;font-size:13px;font-weight:500;transition:all .2s}
-    .bs-f-reset:hover:not(:disabled){background:rgba(255,80,80,.25);border-color:#ff6b6b}
-    .bs-f-reset:disabled{opacity:.4;cursor:default}
-    body.light-theme .bs-f-reset{background:rgba(158,43,43,.12);border-color:rgba(140,40,40,.4);color:#9e2b2b}
-    body.light-theme .bs-f-reset:hover:not(:disabled){background:rgba(158,43,43,.2);border-color:#7e1f1f}
-
-    /* ── Alliance Overview: banner istruzioni drag & drop ── */
-    .bs-dnd-tip{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:22px;background:linear-gradient(90deg,rgba(88,166,255,.14),rgba(88,166,255,.04));border:1px solid rgba(88,166,255,.3);border-radius:12px}
-    .bs-dnd-ico{font-size:22px;flex-shrink:0}
-    .bs-dnd-txt{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.45}
-    .bs-dnd-txt strong{color:#58a6ff;font-size:14px}
-    .bs-dnd-txt span{color:#8b949e}
-    .bs-dnd-txt em{color:#c9d1d9;font-style:normal;background:rgba(255,255,255,.08);padding:1px 6px;border-radius:4px}
-    body.light-theme .bs-dnd-tip{background:linear-gradient(90deg,rgba(139,90,43,.14),rgba(139,90,43,.04));border-color:rgba(139,90,43,.3)}
-    body.light-theme .bs-dnd-txt strong{color:#8b5a2b}
-    body.light-theme .bs-dnd-txt span{color:#6b5a47}
-    body.light-theme .bs-dnd-txt em{color:#3e2f1c;background:rgba(0,0,0,.06)}
-
-    /* ── Wars & Enemies: bar chart orizzontale per alleanze ── */
-    .bs-hbar-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px}
-    .bs-hbar-label{flex:0 0 140px;display:flex;align-items:center;gap:7px;min-width:0}
-    .bs-hbar-label span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6edf3;font-weight:500}
-    .bs-hbar-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
-    .bs-hbar-track{flex:1;height:9px;background:rgba(255,255,255,.06);border-radius:5px;overflow:hidden;min-width:40px}
-    .bs-hbar-fill{height:100%;border-radius:5px;transition:width .4s ease}
-    .bs-hbar-val{flex:0 0 auto;min-width:64px;text-align:right;font-weight:600;font-size:12.5px;color:#c9d1d9}
-    body.light-theme .bs-hbar-label span:last-child{color:#3e2f1c}
-    body.light-theme .bs-tbl-wrap{background:rgba(240,230,210,.6);border-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-tbl th{background:#f3ead9;color:#6b5a47;border-bottom-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-tbl th:hover,body.light-theme .bs-tbl th.sorted{color:#8b5a2b}
-    body.light-theme .bs-tbl td{color:#3e2f1c;border-bottom-color:rgba(0,0,0,.06)}
-    body.light-theme .bs-tbl tbody tr:hover{background:rgba(139,90,43,.08)}
-    body.light-theme .bs-tbl .bs-tbl-name{color:#2e1f0c}
-    body.light-theme .bs-tbl .wk{color:#2f6fb5}
-    body.light-theme .bs-chip.bonus{background:rgba(47,125,58,.14);color:#2f7d3a}
-    body.light-theme .bs-chip.bonus.neg{background:rgba(194,43,34,.14);color:#c22b22}
-    body.light-theme .bs-newbtn{background:rgba(47,125,58,.12);border-color:rgba(47,125,58,.5);color:#2f7d3a}
-    body.light-theme .bs-mapbtn{background:rgba(110,64,201,.12);border-color:rgba(110,64,201,.5);color:#6e40c9}
-    body.light-theme .bs-builder-hint{color:#6b5a47}
-    body.light-theme .bs-view-toggle{border-color:rgba(0,0,0,.15)}
-    body.light-theme .bs-viewbtn{color:#6b5a47}
-    body.light-theme .bs-viewbtn.active{background:rgba(139,90,43,.16);color:#8b5a2b}
-    body.light-theme .bs-sortsel,body.light-theme .bs-dirbtn{background:rgba(0,0,0,.03);border-color:rgba(0,0,0,.15);color:#3e2f1c}
-    body.light-theme .bs-sortsel option{background:#fdfaf5;color:#3e2f1c}
-    body.light-theme .bs-sortsel:hover,body.light-theme .bs-dirbtn:hover{border-color:#8b5a2b;color:#8b5a2b}
-    body.light-theme .bs-restorebtn{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.2);color:#6b5a47}
-    body.light-theme .bs-nation-box{border-color:rgba(0,0,0,.25)}
-    body.light-theme .bs-nation-option.selected{background:rgba(139,90,43,.14);border-color:#8b5a2b}
-    body.light-theme .bs-nation-option.selected .bs-nation-box{background:#8b5a2b;border-color:#8b5a2b;color:#fff}
-    body.light-theme .bs-add-count,body.light-theme .bs-add-plain{color:#6b5a47}
-    body.light-theme .bs-add-plain{border-color:rgba(0,0,0,.15)}
-    body.light-theme .bs-ask-input{background:#fff;border-color:#c4b394;color:#3e2f1c}
-    body.light-theme .bs-ask-input:focus{border-color:#8b5a2b}
-    body.light-theme .bs-ask-msg{color:#6b5a47}
-    body.light-theme .bs-newbtn.bs-ask-danger{background:rgba(207,34,46,.1);border-color:rgba(207,34,46,.45);color:#cf222e}
-    body.light-theme .bs-btbl tr.drag-over{background:rgba(139,90,43,.14);outline-color:#8b5a2b}
-    body.light-theme .bs-card.pinned{box-shadow:inset 0 0 0 1px rgba(155,115,45,.6)}
-    body.light-theme .bs-btbl tr.pinned{background:rgba(155,115,45,.08)}
-    body.light-theme .bs-btbl tr.pinned .bs-tbl-name{box-shadow:inset 2px 0 0 #9b732d}
-    body.light-theme .bs-btbl-empty{color:#9b8b76}
-    body.light-theme .bs-tbl .gain{color:#2f7d3a}
-    body.light-theme .bs-tbl .loss{color:#c22b22}
-    body.light-theme .bs-tbl-bar{background:rgba(0,0,0,.1)}
-    body.light-theme .bs-tbl-known,body.light-theme .bs-tbl-note{color:#6b5a47}
-    body.light-theme .bs-hbar-track{background:rgba(0,0,0,.08)}
-    body.light-theme .bs-hbar-val{color:#3e2f1c}
-    body.light-theme .bs-chart-card{background:rgba(240,230,210,.6);border-color:rgba(0,0,0,.1)}
-    body.light-theme .bs-donut-mid{fill:#3e2f1c}
-    body.light-theme .bs-donut-bg{stroke:rgba(0,0,0,.08)}
-    body.light-theme .bs-chart-legend li{color:#3e2f1c}
-    body.light-theme .bs-chart-pct,body.light-theme .bs-chart-today{color:#6b5a47}
-    body.light-theme .bs-chart-today b{color:#2f6fb5}
-  `;
-  document.head.appendChild(s);
 }
 
 /* ── Popup Nazione ── */
@@ -1117,17 +528,17 @@ function showPopup(nationId) {
     <div class="bs-popup-header">
       ${flagImg(nation.code, '32px')}
       <div style="flex:1">
-        <div style="font-weight:700;font-size:20px;color:#fff">${nation.name}</div>
-        <div style="font-size:12px;color:#8b949e">${blocName} · ${bT('{n} nations', { n: blocSize })} · ${nation.code?.toUpperCase() || ''}</div>
+        <div style="font-weight:700;font-size:20px">${nation.name}</div>
+        <div style="font-size:12px;color:var(--wp-ov-text-dim)">${blocName} · ${bT('{n} nations', { n: blocSize })} · ${nation.code?.toUpperCase() || ''}</div>
       </div>
     </div>
     <div class="bs-popup-grid">
       <div class="bs-popup-item">${bT('Population')} <span>${fmt(nation.rankings?.countryActivePopulation?.value)}</span></div>
       <div class="bs-popup-item">${bT('Wealth')} <span>${fmt(nation.rankings?.countryWealth?.value ?? nation.money)}</span></div>
-      <div class="bs-popup-item">${bT('Weekly Damage')} <span style="color:#58a6ff">${fmt(nationDmg)}</span></div>
-      <div class="bs-popup-item">${bT('Total Damage')} <span style="color:#f0ad4e">${fmt(nationAbsDmg)}</span></div>
-      <div class="bs-popup-item">${bT('Active Wars')} <span style="color:#f85149">${nation.warsWith?.length || 0}</span></div>
-      <div class="bs-popup-item">${bT('Defensive Pacts')} <span style="color:#3fb950">${state.diplomacyData?.get(nationId)?.defensivePacts?.length || 0}</span></div>
+      <div class="bs-popup-item">${bT('Weekly Damage')} <span style="color:var(--wp-ov-text)">${fmt(nationDmg)}</span></div>
+      <div class="bs-popup-item">${bT('Total Damage')} <span style="color:var(--wp-ov-text)">${fmt(nationAbsDmg)}</span></div>
+      <div class="bs-popup-item">${bT('Active Wars')} <span style="color:var(--wp-ov-text)">${nation.warsWith?.length || 0}</span></div>
+      <div class="bs-popup-item">${bT('Defensive Pacts')} <span style="color:var(--wp-ov-text)">${state.diplomacyData?.get(nationId)?.defensivePacts?.length || 0}</span></div>
       <div class="bs-popup-item">${bT('Development')} <span>${nation.rankings?.countryDevelopment?.value?.toFixed(1) ?? '—'}</span></div>
       <div class="bs-popup-item">${bT('Expansion')} <span style="color:${regDiffColor(nationRegDiff)}">${signed(nationRegDiff)}</span></div>
       <div class="bs-popup-percent"> ${bT('{pct}% of {bloc} Weekly Damage · {pctAbs}% Total Damage', { pct, bloc: blocName, pctAbs })}</div>
@@ -1222,6 +633,53 @@ function closeBlocDetail() {
   if (page) page.scrollTop = listScroll;
 }
 
+/* La testata (src/shared/insHead.js): l'alleanza nella classifica del danno
+   settimanale, le altre misure su un asse contro tutte le alleanze. I Non
+   allineati non sono un'alleanza: non entrano nel confronto delle altre. */
+function detailHeadHtml(bloc) {
+  const blocs = allStats.filter(b => !b.isUnaligned || b === bloc);
+  const per = (b, v) => (b.countryCount ? v / b.countryCount : 0);
+  const row = (key, label, get, show = fmt, extra = {}) => compareRow({
+    key, label: bT(label), val: show(get(bloc)), v: get(bloc), all: blocs.map(get).filter(v => v != null), ...extra,
+  });
+  const bonus = (b) => (b.isUnaligned || !b.bonus ? null : b.bonus.bonus);
+  const share = (b) => (b.isUnaligned || !b.bonus ? null : b.bonus.share);
+  const orDash = (f) => (v) => (v == null ? '—' : f(v));
+  const day = dailyBaseline ? sumCountryDamageToday(bloc.members.map(m => ({
+    _id: m.id, rankings: { weeklyCountryDamages: { value: m.dmg } } }))) : 0;
+
+  const ladder = ladderHtml({
+    caption: bT('Weekly Damage'), id: bloc.id, attr: 'data-bloc-near', fmt, fmtGap: fmt,
+    items: blocs.slice().sort((a, b) => b.totalDmg - a.totalDmg).map(b => ({ id: b.id, name: b.name, v: b.totalDmg, bloc: b })),
+    imgHtml: (x, cls) => {
+      const url = x.bloc.isMerged ? null : blocAvatarUrl(x.name);
+      return url
+        ? `<img class="${cls} ins-round" src="${escapeHtml(url)}" alt="" onerror="this.style.visibility='hidden'">`
+        : `<span class="${cls} ins-swatch" style="--c:${x.bloc.color}"></span>`;
+    },
+    me: {
+      subHtml: day ? `${dailyDamageLabel(tShared)} <strong>${fmt(day)}</strong>` : '',
+      factsHtml: `<span>${bT('{n} nations', { n: bloc.countryCount })}</span>${bloc.isMerged ? `<span>${bT('MERGED')}</span>` : ''}`,
+    },
+  });
+  const profile = profileHtml({
+    groups: [{ rows: [
+      row('total', 'Total Damage', b => b.totalAbsoluteDmg),
+      row('avgDmg', 'Avg Dmg/Nation', b => per(b, b.totalDmg)),
+      row('dpd', 'Dmg / Core Dev', b => (b.totalCore ? b.dpd : null), orDash(fmt), { tipExtra: bT('Weekly damage per point of core development') }),
+      row('bonus', 'Damage Bonus', bonus, orDash(formatBonus), { tipExtra: bonus(bloc) == null ? '' : curveTooltip() }),
+      row('share', 'Core Dev Share', share, orDash(v => v.toFixed(2) + '%')),
+      row('pop', 'Population', b => b.totalPop),
+      row('avgPop', 'Avg Pop/Nation', b => per(b, b.totalPop)),
+      row('money', 'Wealth', b => b.totalMoney),
+      row('wars', 'Active Wars', b => b.totalWars),
+      row('pacts', 'Defensive Pacts', b => b.totalAllies),
+    ] }],
+    note: insT('note', { n: blocs.length }),
+  });
+  return `<div class="ins-top">${ladder}${profile}</div>`;
+}
+
 /** Disegna la pagina dell'alleanza in `#bloc-stats-content`. Ritorna false
  *  se l'alleanza non esiste più (fusa, cancellata): buildUI torna alla lista. */
 function renderBlocDetail() {
@@ -1242,88 +700,62 @@ function renderBlocDetail() {
   const conQuote = () => bloc.members.forEach(m => { m.warPct = warPct(m.id); });
   conQuote();
 
-  function renderRows(key, dir) {
+  // Una riga per nazione, tutte le misure in colonna. Prima se ne vedeva una
+  // alla volta con una barra, e i titoli delle altre stavano sopra i vuoti.
+  const COLS = [
+    { key: 'dmg', label: 'Wk Dmg' }, { key: 'totalDmg', label: 'Total Dmg' }, { key: 'money', label: 'Wealth' },
+    { key: 'pop', label: 'Pop' }, { key: 'dpd', label: 'Dmg/Core', tip: 'Weekly damage per point of core development' },
+    { key: 'wars', label: 'Wars' }, { key: 'warPct', label: 'War %', tip: 'Share of players with a war build' },
+  ];
+  function nationsTable(key, dir) {
     const sorted = [...bloc.members].sort((a, b) => {
       // null (build ignota) sempre in fondo, in entrambe le direzioni.
       if (a[key] == null && b[key] != null) return 1;
       if (b[key] == null && a[key] != null) return -1;
-      const valA = a[key] || 0;
-      const valB = b[key] || 0;
-      return dir * (valB - valA);
+      return dir * ((b[key] || 0) - (a[key] || 0));
     });
-    const maxVal = Math.max(...sorted.map(m => m[key] || 0), 1);
-    return sorted.map(m => {
-      const pctDmg = bloc.totalDmg > 0 ? (m.dmg / bloc.totalDmg * 100).toFixed(1) : '0.0';
-      return `
-        <div class="bs-breakdown-row">
-          <div class="flag-name">${flagImg(m.code, '16px')}<span title="${m.name}">${m.name}</span></div>
-          <div class="bar-wrap"><div class="bar-fill" style="width:${(m[key] / maxVal) * 100}%;background:${bloc.color}"></div></div>
-          <div class="val" style="color:#58a6ff">${key === 'warPct' ? (m.warPct == null ? '—' : m.warPct.toFixed(0) + '%') : fmt(m[key])}</div>
-          ${key === 'dmg' ? `<div class="val pct">${pctDmg}%</div>` : ''}
-        </div>
-      `;
-    }).join('');
+    const maxDmg = Math.max(...sorted.map(m => m.dmg || 0), 1);
+    const cell = (m, k) => (k === 'warPct' ? (m.warPct == null ? '—' : m.warPct.toFixed(0) + '%') : fmt(m[k]));
+    const head = COLS.map(c => `<th aria-sort="${key === c.key ? (dir === 1 ? 'descending' : 'ascending') : 'none'}"${c.key === 'dmg' ? ' colspan="2"' : ''}>
+      <button type="button" class="bs-nth${key === c.key ? ' active' : ''}" data-key="${c.key}"${c.tip ? ` title="${bT(c.tip)}"` : ''}>${bT(c.label)}${key === c.key ? (dir === 1 ? ' ▾' : ' ▴') : ''}</button></th>`).join('');
+    return `<table class="bs-ntbl">
+      <thead><tr><th class="left">${bT('Nation')}</th>${head}</tr></thead>
+      <tbody>${sorted.map(m => `<tr>
+        <td class="left"><span class="bs-nname">${flagImg(m.code, '16px')}<span>${escapeHtml(m.name)}</span></span></td>
+        ${COLS.map(c => `<td${key === c.key ? ' class="on"' : ''}>${cell(m, c.key)}</td>${c.key === 'dmg'
+          ? `<td class="bs-nshare"><i style="width:${((m.dmg || 0) / maxDmg) * 100}%"></i><span>${bloc.totalDmg > 0 ? (m.dmg / bloc.totalDmg * 100).toFixed(1) : '0.0'}%</span></td>` : ''}`).join('')}
+      </tr>`).join('')}</tbody>
+    </table>`;
   }
 
   const closed = closedSections();
   c.innerHTML = `<div class="bsw bs-detail">
-    <button type="button" class="bs-back" id="bs-detail-back">← ${bT('Back to alliances')}</button>
-    <div class="bs-popup-header">
-      ${blocAvatarUrl(bloc.name) && !bloc.isMerged
-        ? blocMarkHtml(bloc, 40)
-        : `<div style="width:16px;height:16px;border-radius:50%;background:${bloc.color};flex-shrink:0;box-shadow:0 0 12px ${withAlpha(bloc.color, .53)}"></div>`}
-      <div style="flex:1">
-        <div class="bs-detail-name">${bloc.name}</div>
-        <div style="font-size:12px;color:#8b949e">${bT('{n} nations', { n: bloc.countryCount })}${bloc.isMerged ? ' · ' + bT('MERGED') : ''}</div>
-      </div>
-    </div>
-    ${secHtml('summary', bT('Summary'), `<div class="bs-popup-grid">
-      <div class="bs-popup-item">${bT('Weekly Damage')} <span style="color:#58a6ff">${fmt(bloc.totalDmg)}</span></div>
-      <div class="bs-popup-item">${bT('Total Damage')} <span style="color:#f0ad4e">${fmt(bloc.totalAbsoluteDmg)}</span></div>
-      <div class="bs-popup-item">${bT('Population')} <span>${fmt(bloc.totalPop)}</span></div>
-      <div class="bs-popup-item">${bT('Wealth')} <span style="color:#3fb950">${fmt(bloc.totalMoney)}</span></div>
-      <div class="bs-popup-item">${bT('Active Wars')} <span style="color:#f85149">${bloc.totalWars}</span></div>
-      <div class="bs-popup-item">${bT('Defensive Pacts')} <span>${bloc.totalAllies}</span></div>
-      <div class="bs-popup-item">${bT('Avg Dmg/Nation')} <span>${fmt(bloc.countryCount ? bloc.totalDmg / bloc.countryCount : 0)}</span></div>
-      <div class="bs-popup-item">${bT('Avg Pop/Nation')} <span>${fmt(bloc.countryCount ? bloc.totalPop / bloc.countryCount : 0)}</span></div>
-      <div class="bs-popup-item" title="${bloc.isUnaligned || !bloc.bonus ? '' : curveTooltip()}">${bT('Damage Bonus')} <span style="color:${isPenalty(bloc.bonus?.bonus) ? '#f85149' : '#3fb950'}">${bloc.isUnaligned || !bloc.bonus ? '—' : formatBonus(bloc.bonus.bonus)}</span></div>
-      <div class="bs-popup-item" title="${bT('Weekly damage per point of core development')}">${bT('Dmg / Core Dev')} <span style="color:#58a6ff">${bloc.totalCore ? fmt(bloc.dpd) : '—'}</span></div>
-      <div class="bs-popup-item">${bT('Core Dev Share')} <span>${bloc.isUnaligned || !bloc.bonus ? '—' : bloc.bonus.share.toFixed(2) + '%'}</span></div>
-    </div>`, closed)}
+    <div class="ins-topline"><button type="button" class="ins-link" id="bs-detail-back"><span aria-hidden="true">←</span> ${bT('Back to alliances')}</button></div>
+    ${detailHeadHtml(bloc)}
     ${(() => { try { return secHtml('bonuses', bT('Alliance bonuses'), bonusSectionHtml(bloc), closed); } catch (err) { console.warn('WarEra+ bonus d\u2019alleanza:', err); return ''; } })()}
     ${secHtml('mobilization', bT('Mobilization'), '', closed, 'bloc-popup-ps')}
     ${secHtml('trend', bT('Players over time'), '', closed, 'bloc-detail-trend')}
     ${secHtml('wealth', bT('Wealth over time'), '', closed, 'bloc-detail-wealth')}
     ${secHtml('curves', bT('Hourly damage & pilled players'), '', closed, 'bloc-popup-curves')}
-    ${secHtml('nations', bT('Nations'), `<div class="bs-breakdown-header">
-      <span style="flex:1">${bT('Nation')}</span>
-      <span class="col ${sortKey === 'dmg' ? 'active' : ''}" data-key="dmg" style="flex:1">${bT('Wk Dmg')}</span>
-      <span class="col ${sortKey === 'totalDmg' ? 'active' : ''}" data-key="totalDmg" style="flex:1">${bT('Total Dmg')}</span>
-      <span class="col ${sortKey === 'money' ? 'active' : ''}" data-key="money" style="flex:1">${bT('Wealth')}</span>
-      <span class="col ${sortKey === 'pop' ? 'active' : ''}" data-key="pop" style="flex:1">${bT('Pop')}</span>
-      <span class="col ${sortKey === 'dpd' ? 'active' : ''}" data-key="dpd" style="flex:1" title="${bT('Weekly damage per point of core development')}">${bT('Dmg/Core')}</span>
-      <span class="col ${sortKey === 'wars' ? 'active' : ''}" data-key="wars" style="min-width:40px">${bT('Wars')}</span>
-      <span class="col ${sortKey === 'warPct' ? 'active' : ''}" data-key="warPct" style="min-width:48px" title="${bT('Share of players with a war build')}">${bT('War %')}</span>
-    </div>
-    <div class="bs-breakdown-body" id="bloc-popup-rows">${renderRows(sortKey, sortDir)}</div>`, closed)}
+    ${secHtml('nations', bT('Nations'), nationsTable(sortKey, sortDir), closed, 'bloc-popup-rows')}
   </div>`;
 
   const page = c.querySelector('.bs-detail');
   page.querySelector('#bs-detail-back').onclick = () => closeBlocDetail();
 
-  page.querySelectorAll('.col').forEach(hdr => {
-    hdr.addEventListener('click', () => {
-      const key = hdr.dataset.key;
-      if (key === sortKey) {
-        sortDir *= -1;
-      } else {
-        sortKey = key;
-        sortDir = 1;
-      }
-      const rowsContainer = page.querySelector('#bloc-popup-rows');
-      if (rowsContainer) rowsContainer.innerHTML = renderRows(sortKey, sortDir);
-      page.querySelectorAll('.col').forEach(col => col.classList.toggle('active', col.dataset.key === sortKey));
-    });
+  page.querySelector('.ins-ladder')?.addEventListener('click', (e) => {
+    const near = e.target.closest('[data-bloc-near]');
+    if (near) openBlocDetail(near.dataset.blocNear);
+  });
+
+  // In delega sul contenitore: la tabella si riscrive a ogni ordinamento.
+  const rowsHost = page.querySelector('#bloc-popup-rows');
+  rowsHost?.addEventListener('click', (e) => {
+    const key = e.target.closest('.bs-nth')?.dataset.key;
+    if (!key) return;
+    if (key === sortKey) sortDir *= -1; else { sortKey = key; sortDir = 1; }
+    rowsHost.innerHTML = nationsTable(sortKey, sortDir);
+    rowsHost.querySelector(`[data-key="${sortKey}"]`)?.focus();
   });
 
   // WarEra+ — danno ora per ora e pillati dell'alleanza, sommati sulle sue
@@ -1387,7 +819,7 @@ function renderBlocDetail() {
         + playstyleBarHtml(ps, labels);
     }
     const rows = page.querySelector('#bloc-popup-rows');
-    if (rows) rows.innerHTML = renderRows(sortKey, sortDir);
+    if (rows) rows.innerHTML = nationsTable(sortKey, sortDir);
   });
   return true;
 }
@@ -1421,9 +853,9 @@ function buildUI() {
       <div></div>
       <button class="bs-reset-btn" id="bs-reset-all">${bT('⟳ Reset all merges & assignments')}</button>
     </div>
-    <div class="bs-tabs">
+    <div class="bs-tabs" role="tablist">
       ${Object.entries(TABS).map(([t, label]) => `
-        <div class="bs-tab${currentTab === t ? ' active' : ''}" data-tab="${t}">${bT(label)}</div>`).join('')}
+        <button type="button" role="tab" class="bs-tab${currentTab === t ? ' active' : ''}" aria-selected="${currentTab === t}" tabindex="${currentTab === t ? 0 : -1}" data-tab="${t}">${bT(label)}</button>`).join('')}
     </div>`;
   if (currentTab === 'builder') html += renderBuilder();
   else if (currentTab === 'faction1vs2') html += render1vs1();
@@ -1508,9 +940,9 @@ function renderFactions() {
   return `
   ${donutBandHtml()}
   <div class="bs-sum bs-sum-mini">
-    <div class="bs-sc"><div class="bs-sl">${bT('Nations')}</div><div class="bs-sv" style="color:#e6edf3">${fmt(globalNations, 0, true)}</div></div>
-    <div class="bs-sc"><div class="bs-sl">${bT('Active Wars')}</div><div class="bs-sv" style="color:#f85149">${fmt(globalWars, 0, true)}</div></div>
-    <div class="bs-sc"><div class="bs-sl">${bT('Unaligned')}</div><div class="bs-sv" style="color:#8b949e">${unaligned?.countryCount || 0}</div></div>
+    <div class="bs-sc"><div class="bs-sl">${bT('Nations')}</div><div class="bs-sv" style="color:var(--wp-ov-text)">${fmt(globalNations, 0, true)}</div></div>
+    <div class="bs-sc"><div class="bs-sl">${bT('Active Wars')}</div><div class="bs-sv" style="color:var(--wp-ov-text)">${fmt(globalWars, 0, true)}</div></div>
+    <div class="bs-sc"><div class="bs-sl">${bT('Unaligned')}</div><div class="bs-sv" style="color:var(--wp-ov-text-dim)">${unaligned?.countryCount || 0}</div></div>
   </div>
   ${allianceTableHtml()}`;
 }
@@ -1711,7 +1143,7 @@ function donutCardHtml({ key, label, color }) {
     <div class="bs-chart-card">
       <div class="bs-chart-head">
         <div class="bs-sl">${bT(label)}</div>
-        <div class="bs-chart-total" style="color:${color}">${fmt(total)}</div>
+        <div class="bs-chart-total">${fmt(total)}</div>
       </div>
       ${extra}
       <div class="bs-chart-body">
@@ -1813,7 +1245,7 @@ function todayDamageLine(weeklyTotal) {
   const today = sumCountryDamageToday(nations);
   if (!today) return '';
   const pct = weeklyTotal ? ((today / weeklyTotal) * 100).toFixed(0) : null;
-  return `<div class="bs-chart-today">${dailyDamageLabel()} <b>${fmt(today)}</b>${pct ? `<span> · ${bT('{pct}% of the week', { pct })}</span>` : ''}</div>`;
+  return `<div class="bs-chart-today">${dailyDamageLabel(tShared)} <b>${fmt(today)}</b>${pct ? `<span> · ${bT('{pct}% of the week', { pct })}</span>` : ''}</div>`;
 }
 
 // I nomi delle alleanze li scrivono i giocatori: testo, mai markup.
@@ -1946,7 +1378,7 @@ function allianceTableHtml() {
       : '<span class="bs-tbl-known">—</span>';
     const psCell = (v, cls) => `<td class="${cls}">${ps ? fmt(v, 0, true) : '—'}</td>`;
     return `<tr data-tbl-bloc="${b.id}">
-      <td class="left"><span class="bs-tbl-name"><span class="bs-tbl-swatch" style="background:${b.color}"></span>${b.name}<span class="bs-tbl-open">↗</span></span></td>
+      <td class="left"><span class="bs-tbl-name"><span class="bs-tbl-swatch" style="background:${b.color}"></span><span class="bs-tbl-label" title="${escapeHtml(b.name)}">${escapeHtml(b.name)}</span><span class="bs-tbl-open">↗</span></span></td>
       <td>${b.countryCount}</td>
       <td class="money">${fmt(b.totalMoney)}</td>
       <td class="money">${fmt(r.moneyPerCit)}</td>
@@ -2189,7 +1621,7 @@ function blocCard(bloc, isUnaligned) {
       <div class="bs-chip" title="${bT('Regions gained or lost since the start')}">🗺️ ${signed(bloc.totalRegDiff)}</div>
       ${bonusChips}
     </div>` : `<div class="bs-unaligned-hint">${bT('Drag nations onto an alliance bloc to assign them')}</div>`}
-    <div class="bs-members">${pills || '<span style="color:#484f58;font-size:12px;">' + bT('No members') + '</span>'}</div>
+    <div class="bs-members">${pills || '<span style="color:var(--wp-ov-text-dim);font-size:12px;">' + bT('No members') + '</span>'}</div>
   </div>`;
 }
 
@@ -2248,7 +1680,7 @@ function factionSel(n, fst) {
   return `<div class="bs-fsec">
     <div class="bs-ftitle ${cls}">
       <span>${n === 1 ? '🔵' : '🟢'} ${bT('Faction {n}', { n })}</span>
-      <span style="color:#8b949e;font-size:12px">${bT('{n} nations', { n: fst.countryCount })}</span>
+      <span style="color:var(--wp-ov-text-dim);font-size:12px">${bT('{n} nations', { n: fst.countryCount })}</span>
       <button class="bs-addbtn ${cls}" data-addf="${n}" style="margin-left:auto">${bT('+ Random')}</button>
     </div>
     ${allStats.map(b => {
@@ -2257,8 +1689,8 @@ function factionSel(n, fst) {
       <div class="bs-bi ${biCls}" data-bloc="${b.id}" data-faction="${n}">
         ${blocMarkHtml(b, 18)}
         <span style="flex:1">${b.name}</span>
-        <span style="color:#8b949e;font-size:11px">${b.countryCount}</span>
-        <button class="bs-addbtn ${cls}" data-bloc="${b.id}" data-faction="${n}" style="padding:2px 6px;font-size:10px;margin-left:4px">+</button>
+        <span style="color:var(--wp-ov-text-dim);font-size:12px">${b.countryCount}</span>
+        <button class="bs-addbtn ${cls}" data-bloc="${b.id}" data-faction="${n}" style="padding:2px 6px;font-size:12px;margin-left:4px">+</button>
       </div>`;
     }).join('')}
   </div>`;
@@ -2302,7 +1734,7 @@ function bonusSectionHtml(bloc) {
   const dmg = bloc.bonus
     ? `<div class="bs-srb-dmg" title="${escapeHtml(curveTooltip())}">
         <span>${bT('Damage bonus')}</span>
-        <b style="color:${isPenalty(bloc.bonus.bonus) ? '#f85149' : '#3fb950'}">${formatBonus(bloc.bonus.bonus)}</b>
+        <b style="color:${isPenalty(bloc.bonus.bonus) ? 'var(--ins-down)' : 'var(--ins-eco)'}">${formatBonus(bloc.bonus.bonus)}</b>
         <em>${bT('{p}% of the world core development', { p: bloc.bonus.share.toFixed(2) })}</em>
         <p class="bs-srb-do">${escapeHtml(tShared('sr_do_damage'))}</p>
       </div>` : '';
@@ -2519,7 +1951,7 @@ function renderWars() {
 
   const statRow = (m, val, color = '#e6edf3') => `<div class="bs-wi">${flagImg(m.code, '16px')}
     <span style="font-weight:600">${m.name}</span>
-    <span style="color:#8b949e;font-size:12px">${m.blocName}</span>
+    <span style="color:var(--wp-ov-text-dim);font-size:12px">${m.blocName}</span>
     <span style="margin-left:auto;font-weight:600;color:${color}">${val}</span>
   </div>`;
 
@@ -2544,16 +1976,16 @@ function renderWars() {
         <div class="bs-hbar-track"><div class="bs-hbar-fill" style="width:${(v / max * 100).toFixed(1)}%;background:${b.color}"></div></div>
         <div class="bs-hbar-val">${fmtFn(v)}</div>
       </div>`;
-    }).join('') || '<p style="color:#8b949e">' + bT('No data') + '</p>';
+    }).join('') || '<p style="color:var(--wp-ov-text-dim)">' + bT('No data') + '</p>';
   };
   const dev1 = v => v.toFixed(1);
 
   return `
     <div class="bs-sum bs-sum-4">
-      <div class="bs-sc"><div class="bs-sl">${bT('Alliances')}</div><div class="bs-sv" style="color:#e6edf3">${aligned.length}</div></div>
-      <div class="bs-sc"><div class="bs-sl">${bT('Nations at War')}</div><div class="bs-sv" style="color:#f85149">${fmt(wars.length, 0, true)}</div></div>
-      <div class="bs-sc"><div class="bs-sl">${bT('Avg Dmg / Citizen')}</div><div class="bs-sv" style="color:#58a6ff">${fmt(globalDpc)}</div></div>
-      <div class="bs-sc"><div class="bs-sl">${bT('Total Bounty')}</div><div class="bs-sv" style="color:#f0ad4e">${fmt(gBounty)}</div></div>
+      <div class="bs-sc"><div class="bs-sl">${bT('Alliances')}</div><div class="bs-sv" style="color:var(--wp-ov-text)">${aligned.length}</div></div>
+      <div class="bs-sc"><div class="bs-sl">${bT('Nations at War')}</div><div class="bs-sv" style="color:var(--wp-ov-text)">${fmt(wars.length, 0, true)}</div></div>
+      <div class="bs-sc"><div class="bs-sl">${bT('Avg Dmg / Citizen')}</div><div class="bs-sv" style="color:var(--wp-ov-text)">${fmt(globalDpc)}</div></div>
+      <div class="bs-sc"><div class="bs-sl">${bT('Total Bounty')}</div><div class="bs-sv" style="color:var(--wp-ov-text)">${fmt(gBounty)}</div></div>
     </div>
     <div class="bs-wgrid">
       <div class="bs-wsec">
@@ -2588,17 +2020,17 @@ function renderWars() {
     <div class="bs-wgrid">
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Weekly Damage') })}</h3>
-        ${topWeekly.map(m => statRow(m, fmt(m.dmg), '#58a6ff')).join('')}
+        ${topWeekly.map(m => statRow(m, fmt(m.dmg), 'var(--wp-ov-text)')).join('')}
       </div>
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Total Damage') })}</h3>
-        ${topTotal.map(m => statRow(m, fmt(m.totalDmg), '#f0ad4e')).join('')}
+        ${topTotal.map(m => statRow(m, fmt(m.totalDmg), 'var(--wp-ov-text)')).join('')}
       </div>
     </div>
     <div class="bs-wgrid">
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Dmg / Citizen') })}</h3>
-        ${topDpc.map(m => statRow(m, fmt(m.dpc), '#58a6ff')).join('')}
+        ${topDpc.map(m => statRow(m, fmt(m.dpc), 'var(--wp-ov-text)')).join('')}
       </div>
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Development') })}</h3>
@@ -2612,17 +2044,17 @@ function renderWars() {
       </div>
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Wealth') })}</h3>
-        ${topWealth.map(m => statRow(m, fmt(m.money), '#3fb950')).join('')}
+        ${topWealth.map(m => statRow(m, fmt(m.money), 'var(--ins-eco)')).join('')}
       </div>
     </div>
     <div class="bs-wgrid bs-wgrid-last">
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Bounty') })}</h3>
-        ${topBounty.map(m => statRow(m, fmt(m.bounty), '#f0ad4e')).join('')}
+        ${topBounty.map(m => statRow(m, fmt(m.bounty), 'var(--wp-ov-text)')).join('')}
       </div>
       <div class="bs-wsec">
         <h3 style="margin:0 0 10px">${bT('Top 10 {m}', { m: bT('Defensive Pacts') })}</h3>
-        ${topAllies.map(m => statRow(m, `🤝 ${m.allies}`, '#3fb950')).join('')}
+        ${topAllies.map(m => statRow(m, `🤝 ${m.allies}`, 'var(--ins-eco)')).join('')}
       </div>
     </div>`;
 }
@@ -2831,7 +2263,7 @@ function attachSearchEvent(c) {
           <div class="bs-card" style="border-top:3px solid ${m.blocColor}">
             <div class="bs-hdr" style="background:linear-gradient(135deg,${withAlpha(m.blocColor, .19)},${withAlpha(m.blocColor, .03)})">
               <span style="display:flex;align-items:center;gap:8px">${flagImg(m.code, '18px')} ${m.name}</span>
-              <span style="font-size:12px;color:#8b949e">${m.blocName}</span>
+              <span style="font-size:12px;color:var(--wp-ov-text-dim)">${m.blocName}</span>
             </div>
             <div class="bs-stats-row">
               <div class="bs-chip">👥 ${fmt(m.pop, 2)}</div>
@@ -2842,12 +2274,13 @@ function attachSearchEvent(c) {
               <div class="bs-chip">🤝 ${bT('Pacts')}: ${m.allies}</div>
             </div>
           </div>`).join('')}</div>`
-      : '<p style="color:#8b949e;text-align:center;padding:20px">' + bT('No nations found') + '</p>';
+      : '<p style="color:var(--wp-ov-text-dim);text-align:center;padding:20px">' + bT('No nations found') + '</p>';
   });
 }
 
 /* ── Eventi principali (Drag & Drop, click) ── */
 function attachEvents(c) {
+  wireTabKeys(c);
   c.addEventListener('click', e => {
     const tab = e.target.closest('.bs-tab');
     if (tab) { currentTab = tab.dataset.tab; buildUI(); return; }

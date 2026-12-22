@@ -25,10 +25,7 @@
 }
 
 .wp-btl {
-  max-width: 1400px;
   margin: 0 auto;
-  padding: 22px 18px 90px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   /* Le due voci di spesa, definite una volta sola (vedi testata). */
   --wp-btl-bounty: #e3b341;
   --wp-btl-contracts: #a371f7;
@@ -39,55 +36,21 @@ body.light-theme .wp-btl {
 }
 
 .wp-btl-head { margin-bottom: 14px; }
-.wp-btl-title { margin: 0; font-size: clamp(22px, 3.4vw, 30px); font-weight: 800; letter-spacing: .01em; }
-.wp-btl-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-sub { margin: 4px 0 0; font-size: var(--ins-fs-small, 13px); color: var(--wp-ov-text-dim, #8b949e); }
 
 .wp-btl-loading,
-.wp-btl-empty { color: var(--wp-ov-text-dim, #8b949e); font-size: 13px; padding: 26px 0; }
+.wp-btl-empty { color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-small, 13px); padding: 26px 0; }
 
 /* ── Schede ─────────────────────────────────────────────────── */
-.wp-btl-tabs {
-  display: flex;
-  gap: 6px;
-  margin: 16px 0 14px;
-  border-bottom: 1px solid var(--wp-ov-border, #30363d);
-}
 .wp-btl-tab {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--wp-ov-text-dim, #8b949e);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 9px 14px;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   transition: color .15s, border-color .15s;
-}
-.wp-btl-tab:hover { color: var(--wp-ov-text, #e6edf3); }
-.wp-btl-tab.active {
-  color: var(--wp-ov-accent, #e5484d);
-  border-bottom-color: var(--wp-ov-accent, #e5484d);
 }
 
 /* ── Avvisi ─────────────────────────────────────────────────── */
-.wp-btl-notice {
-  margin: 0 0 10px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 11.5px;
-  background: rgba(139, 148, 158, .09);
-  border: 1px solid var(--wp-ov-border, #30363d);
-  color: var(--wp-ov-text-dim, #8b949e);
-}
 .wp-btl-notice.warn {
   background: rgba(227, 179, 65, .1);
   border-color: rgba(227, 179, 65, .32);
-  color: #e3b341;
 }
-body.light-theme .wp-btl-notice.warn { color: #8a6410; }
 
 /* ── Barra strumenti ────────────────────────────────────────── */
 .wp-btl-toolbar {
@@ -97,40 +60,19 @@ body.light-theme .wp-btl-notice.warn { color: #8a6410; }
   gap: 10px 14px;
   margin: 0 0 12px;
 }
-.wp-btl-lbl { font-size: 11.5px; color: var(--wp-ov-text-dim, #8b949e); font-weight: 600; }
+.wp-btl-lbl { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); font-weight: 600; }
 .wp-btl-search {
   flex: 1 1 240px;
   min-width: 0;
   max-width: 360px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  background: var(--wp-ov-surface, rgba(255, 255, 255, .04));
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
 }
-.wp-btl-search:focus { outline: none; border-color: var(--wp-ov-accent, #e5484d); }
 
-.wp-btl-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wp-btl-filters { align-items: center; }
 .wp-btl-chip {
-  appearance: none;
-  padding: 6px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  background: transparent;
-  color: var(--wp-ov-text-dim, #8b949e);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
   transition: color .15s, border-color .15s, background .15s;
 }
-.wp-btl-chip:hover { color: var(--wp-ov-text, #e6edf3); }
 .wp-btl-chip.active {
-  color: var(--wp-ov-accent, #e5484d);
   border-color: var(--wp-ov-accent, #e5484d);
-  background: color-mix(in srgb, var(--wp-ov-accent, #e5484d) 12%, transparent);
 }
 
 /* ── Tabella ────────────────────────────────────────────────── */
@@ -140,8 +82,6 @@ body.light-theme .wp-btl-notice.warn { color: #8a6410; }
    grigia di sistema, regola globale del progetto. */
 .wp-btl-tablewrap {
   overflow-x: auto;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  border-radius: 10px;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--wp-ov-accent, #e5484d) 45%, transparent) transparent;
 }
@@ -158,62 +98,49 @@ body.light-theme .wp-btl-notice.warn { color: #8a6410; }
 .wp-btl-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
   white-space: nowrap;
 }
 .wp-btl-table th {
+  text-align: left;
   position: sticky;
   top: 0;
   z-index: 1;
-  text-align: left;
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .5px;
-  color: var(--wp-ov-text-dim, #8b949e);
-  padding: 9px 12px;
   /* Fondo OPACO obbligatorio: l'intestazione è sticky e deve coprire le
      righe che le scorrono sotto. ⚠️ --wp-ov-bg vale #0d1117 in ENTRAMBI i
      temi (shell.css lo dichiara una volta sola sull'overlay); il fondo
      chiaro è una variabile diversa, --wp-ov-bg-light. Usare il token
      "sbagliato" con una fallback chiara non funziona: la fallback non
      scatta mai, perché il token esiste sempre. */
-  background: var(--wp-ov-bg, #0d1117);
-  border-bottom: 1px solid var(--wp-ov-border, #30363d);
-}
-body.light-theme .wp-btl-table th { background: var(--wp-ov-bg-light, #f4f6fa); }
-.wp-btl-table td {
-  padding: 8px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--wp-ov-border, #30363d) 55%, transparent);
 }
 .wp-btl-table tbody tr:last-child td { border-bottom: none; }
-.wp-btl-row:hover { background: rgba(255, 255, 255, .035); }
-body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 .wp-btl-clickable { cursor: pointer; }
 
+.wp-btl-table th.wp-btl-num { text-align: right; }
 .wp-btl-num { text-align: right; font-variant-numeric: tabular-nums; }
 .wp-btl-sortable { cursor: pointer; user-select: none; }
 .wp-btl-sortable:hover { color: var(--wp-ov-text, #e6edf3); }
-.wp-btl-sortable.active { color: var(--wp-ov-accent, #e5484d); }
 
-.wp-btl-when { color: var(--wp-ov-text-dim, #8b949e); font-size: 11.5px; }
+.wp-btl-when { color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-label, 12px); }
 .wp-btl-region { color: var(--wp-ov-text-dim, #8b949e); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.wp-btl-sep { opacity: .45; margin: 0 3px; }
-.wp-btl-sub { font-size: 10px; opacity: .65; margin-left: 4px; }
-.wp-btl-unk { opacity: .45; }
+.wp-btl-sep { color: var(--wp-ov-text-dim); margin: 0 3px; }
+.wp-btl-sub { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim); margin-left: 4px; }
+.wp-btl-unk { color: var(--wp-ov-text-dim); }
 
 .wp-btl-flag { height: 12px; width: auto; border-radius: 2px; flex-shrink: 0; vertical-align: -1px; }
-.wp-btl-match { display: flex; align-items: center; gap: 7px; }
+/* Una cella resta una cella: `flex` su un <td> lo toglie dal layout della
+   tabella, e il filo della riga si spezzava lì sotto. */
+.wp-btl-match { white-space: nowrap; }
+.wp-btl-match > * { vertical-align: middle; }
+.wp-btl-match > .wp-btl-vs { margin: 0 7px; }
+.wp-btl-match > .wp-btl-type { margin-left: 9px; }
 .wp-btl-side { display: inline-flex; align-items: center; gap: 5px; }
 /* Il vincitore in grassetto e nella tinta della sezione: l'esito è la
    prima cosa che si cerca in una riga d'archivio. */
 .wp-btl-side.won { font-weight: 700; color: var(--wp-ov-accent, #e5484d); }
-.wp-btl-vs { font-size: 10px; opacity: .5; }
-.wp-btl-noname { opacity: .55; font-style: italic; }
+.wp-btl-vs { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim); }
+.wp-btl-noname { color: var(--wp-ov-text-dim); }
 .wp-btl-type {
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: .4px;
+  font-size: var(--ins-fs-label, 12px);
   padding: 2px 6px;
   border-radius: 4px;
   background: rgba(139, 148, 158, .14);
@@ -223,7 +150,9 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
    (vedi la classifica spese più sotto). Un `display:flex` su una cella di
    tabella la toglie dal layout tabellare, e le larghezze delle colonne
    smettono di rispondere. */
-.wp-btl-nation { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.wp-btl-nation { font-weight: 600; }
+:not(td).wp-btl-nation { display: inline-flex; align-items: center; gap: 7px; }
+td.wp-btl-nation > .wp-btl-flag:not(:last-child), td.wp-btl-nation > img { margin-right: 7px; }
 
 .wp-btl-bounty { color: var(--wp-btl-bounty); }
 .wp-btl-contracts { color: var(--wp-btl-contracts); }
@@ -231,16 +160,8 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 
 .wp-btl-load {
   appearance: none;
-  padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  background: transparent;
-  color: var(--wp-ov-text-dim, #8b949e);
-  font: inherit;
-  font-size: 10.5px;
-  cursor: pointer;
 }
-.wp-btl-load:hover:not(:disabled) { color: var(--wp-ov-accent, #e5484d); border-color: var(--wp-ov-accent, #e5484d); }
+.wp-btl-load:hover:not(:disabled) { border-color: var(--wp-ov-accent, #e5484d); }
 .wp-btl-load:disabled { opacity: .55; cursor: progress; }
 
 /* ══════════════════════════════════════════════════════════════
@@ -268,13 +189,13 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--wp-ov-text-dim, #8b949e);
-  font-size: 11px;
+  font-size: var(--ins-fs-label, 12px);
   padding-right: 4px !important;
 }
 
 .wp-btl-dim { color: var(--wp-ov-text-dim, #8b949e); }
-.wp-btl-caret { margin-left: 4px; font-size: 8px; vertical-align: 1px; }
-.wp-btl-meta { font-size: 11px; color: var(--wp-ov-text-dim, #8b949e); margin-left: auto; }
+.wp-btl-caret { margin-left: 4px; font-size: var(--ins-fs-label, 12px); vertical-align: 1px; }
+.wp-btl-meta { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); margin-left: auto; }
 
 /* Barra impilata: lunghezza = spesa totale, riempimento = quanto è
    taglia e quanto contratti (vedi la testata di warExpenses.js). Il
@@ -298,27 +219,24 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 
 /* La legenda vive NELL'INTESTAZIONE della colonna, non in fondo alla
    pagina: i due colori si spiegano dove si guardano. */
-.wp-btl-key-inline { display: inline-flex; gap: 12px; align-items: center; text-transform: none; letter-spacing: 0; }
+.wp-btl-key-inline { display: inline-flex; gap: 12px; align-items: center; }
 
 /* ── Battaglie in corso ─────────────────────────────────────────
-   Il blocco vivo si distingue da quello d'archivio con un filo di
-   colore a sinistra e un fondo appena acceso — non con un colore di
-   testo diverso, che qui vorrebbe dire "vincitore" (vedi .won). */
-.wp-btl-live > td { background: color-mix(in srgb, var(--wp-ov-accent, #e5484d) 5%, transparent); }
-.wp-btl-live > td:first-child { box-shadow: inset 2px 0 0 var(--wp-ov-accent, #e5484d); }
+   Il blocco vivo si distingue da quello d'archivio col pallino e la
+   scritta «In corso» nella prima colonna: un fondo acceso su tutte le
+   righe vive ne copriva cinquanta di fila, e non distingueva più niente. */
+.wp-btl-live > td { vertical-align: top; }
 
 .wp-btl-livetag {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-weight: 700;
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: .4px;
+  font-size: var(--ins-fs-label, 12px);
   color: var(--wp-ov-accent, #e5484d);
 }
-.wp-btl-since { display: block; font-size: 10.5px; opacity: .6; margin-top: 2px; }
-.wp-btl-tempi { display: block; font-size: 10.5px; opacity: .75; margin-top: 3px; line-height: 1.35; white-space: normal; }
+.wp-btl-since { display: block; font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim); margin-top: 2px; }
+.wp-btl-tempi { display: block; font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim); margin-top: 3px; line-height: 1.35; white-space: normal; }
 
 .wp-btl-livedot {
   width: 7px;
@@ -345,10 +263,8 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 /* Separatore fra il blocco vivo e l'archivio. */
 .wp-btl-divider td {
   padding: 6px 12px !important;
-  font-size: 10px;
+  font-size: var(--ins-fs-label, 12px);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .5px;
   color: var(--wp-ov-text-dim, #8b949e);
   background: color-mix(in srgb, var(--wp-ov-text-dim, #8b949e) 8%, transparent);
 }
@@ -358,27 +274,12 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 .wp-btl-load-inline { margin-left: 6px; padding: 2px 6px; line-height: 1; }
 
 .wp-btl-more {
-  display: block;
-  width: 100%;
   margin-top: 10px;
-  padding: 9px;
-  border-radius: 8px;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  background: transparent;
-  color: var(--wp-ov-text-dim, #8b949e);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
 }
-.wp-btl-more:hover { color: var(--wp-ov-accent, #e5484d); border-color: var(--wp-ov-accent, #e5484d); }
+.wp-btl-more:hover { border-color: var(--wp-ov-accent, #e5484d); }
 
 .wp-btl-foot {
   margin: 12px 0 0;
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--wp-ov-text-dim, #8b949e);
-  max-width: 108ch;
 }
 
 /* ── Dettaglio nazione ──────────────────────────────────────── */
@@ -386,12 +287,12 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 .wp-btl-seebattles {
   appearance: none;
   padding: 7px 13px;
-  border-radius: 8px;
-  border: 1px solid var(--wp-ov-border, #30363d);
+  border-radius: var(--ins-r, 8px);
+  border: 1px solid var(--ins-line, #30363d);
   background: transparent;
   color: var(--wp-ov-text-dim, #8b949e);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ins-fs-label, 12px);
   font-weight: 600;
   cursor: pointer;
 }
@@ -400,50 +301,54 @@ body.light-theme .wp-btl-row:hover { background: rgba(0, 0, 0, .035); }
 .wp-btl-seebattles { margin-top: 14px; }
 /* Replay della battaglia sulla mappa (battleReplay.js: replayOnMap), solo
    per le battaglie registrate dal server. Oro come il bottone del replay
-   sopra la scheda battaglia. */
-.wp-btl-replay {
-  appearance: none;
-  margin: 2px 0 12px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 209, 102, .5);
-  background: rgba(255, 209, 102, .08);
-  color: #ffd166;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.wp-btl-replay:hover { background: rgba(255, 209, 102, .16); }
-body.light-theme .wp-btl-replay { color: #8b5a2b; border-color: rgba(139, 90, 43, .45); background: rgba(139, 90, 43, .06); }
+   sopra la scheda battaglia; la forma è quella degli altri comandi. */
+.wp-btl-replay { color: var(--ins-mixed); }
 
-.wp-btl-dtitle {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 14px 0 12px;
-  font-size: 19px;
-  font-weight: 700;
+/* ── La testata di una battaglia: due lati, un metro solo ────── */
+.wp-btl-face {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 14px 40px;
+  margin: 14px 0 30px;
 }
-.wp-btl-dtitle .wp-btl-flag { height: 18px; }
+.wp-btl-face-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 20px; min-width: 0; }
+.wp-btl-face-side.defender { --side: var(--wp-btl-def); }
+.wp-btl-face-side.attacker { --side: var(--wp-btl-atk); grid-template-columns: auto minmax(0, 1fr); }
+.wp-btl-face-role { grid-column: 1 / -1; font-size: var(--ins-fs-small); color: var(--wp-ov-text-dim); }
+.won > .wp-btl-face-role { color: var(--wp-ov-text); font-weight: 600; }
+.wp-btl-face-name { display: flex; align-items: center; gap: 14px; min-width: 0; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+.wp-btl-face-name.long { font-size: 28px; letter-spacing: -.02em; }
+.wp-btl-face-name .wp-btl-flag { height: 32px; border-radius: 5px; }
+.wp-btl-face-name > span { min-width: 0; overflow-wrap: anywhere; }
+.wp-btl-face-dmg { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: var(--side); font-variant-numeric: tabular-nums; }
+.wp-btl-face-pct { grid-column: 2; text-align: right; font-size: var(--ins-fs-body); color: var(--wp-ov-text-dim); font-variant-numeric: tabular-nums; }
+.attacker > .wp-btl-face-role, .attacker > .wp-btl-face-name { text-align: right; }
+.attacker > .wp-btl-face-name { grid-column: 2; grid-row: 2; flex-direction: row-reverse; }
+.attacker > .wp-btl-face-dmg { grid-column: 1; grid-row: 2; }
+.attacker > .wp-btl-face-pct { grid-column: 1; grid-row: 3; text-align: left; }
+.wp-btl-face-mid { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 92px; padding-top: 20px; }
+.wp-btl-face-mid strong { font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wp-btl-face-mid span { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ins-fs-small); color: var(--wp-ov-text-dim); }
+.wp-btl-face-bar { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px; }
+.wp-btl-face-bar i { background: var(--wp-btl-def); border-radius: 4px 0 0 4px; }
+.wp-btl-face-bar i + i { flex: 1; background: var(--wp-btl-atk); border-radius: 0 4px 4px 0; }
+@media (max-width: 900px) {
+  .wp-btl-face { gap: 14px 14px; }
+  .wp-btl-face-side, .wp-btl-face-side.attacker { grid-template-columns: minmax(0, 1fr); }
+  .wp-btl-face-side > *, .attacker > * { grid-column: 1 !important; grid-row: auto !important; }
+  .wp-btl-face-side > .wp-btl-face-pct { text-align: left; }
+  .attacker > .wp-btl-face-dmg, .attacker > .wp-btl-face-pct { text-align: right; }
+  .wp-btl-face-name, .wp-btl-face-name.long { font-size: 19px; gap: 8px; letter-spacing: -.01em; }
+  .wp-btl-face-name .wp-btl-flag { height: 16px; border-radius: 3px; }
+  .wp-btl-face-dmg { font-size: 26px; }
+  .wp-btl-face-mid { min-width: 0; padding-top: 18px; }
+  .wp-btl-face-mid strong { font-size: 26px; }
+}
 
 .wp-btl-cards {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
 }
-.wp-btl-card {
-  padding: 11px 13px;
-  border-radius: 10px;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  background: var(--wp-ov-surface, rgba(255, 255, 255, .03));
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.wp-btl-card span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--wp-ov-text-dim, #8b949e); }
-.wp-btl-card strong { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.wp-btl-card em { font-size: 10.5px; font-style: normal; opacity: .65; }
+.wp-btl-card span { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-card strong { font-size: var(--ins-fs-h3, 18px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.wp-btl-card em { font-size: var(--ins-fs-label, 12px); font-style: normal; }
 
 /* ── Grafico ────────────────────────────────────────────────── */
 .wp-btl-chartwrap {
@@ -462,9 +367,9 @@ body.light-theme .wp-btl-replay { color: #8b5a2b; border-color: rgba(139, 90, 43
 .wp-btl-bar-b { fill: var(--wp-btl-bounty); }
 .wp-btl-bar-c { fill: var(--wp-btl-contracts); }
 .wp-btl-axis { stroke: var(--wp-ov-border, #30363d); stroke-width: 1; }
-.wp-btl-axislbl { fill: var(--wp-ov-text-dim, #8b949e); font-size: 9px; }
+.wp-btl-axislbl { fill: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-tick, 11px); }
 
-.wp-btl-legend { display: flex; gap: 14px; margin-top: 8px; font-size: 11px; color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-legend { display: flex; gap: 14px; margin-top: 8px; font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-key { display: inline-flex; align-items: center; gap: 5px; }
 .wp-btl-key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .wp-btl-sw-b { background: var(--wp-btl-bounty); }
@@ -472,10 +377,6 @@ body.light-theme .wp-btl-replay { color: #8b5a2b; border-color: rgba(139, 90, 43
 
 /* ── Telefono ───────────────────────────────────────────────── */
 @media (max-width: 768px) {
-  .wp-btl { padding: 16px 12px 90px; }
-  .wp-btl-table { font-size: 11.5px; }
-  .wp-btl-table th,
-  .wp-btl-table td { padding: 7px 9px; }
   /* La colonna regione è la prima a sparire: su schermo stretto vince
      sapere chi contro chi e quanto è costata.
      ⚠️ Era scritta come `th:nth-child(3)`, che nella tabella delle spese
@@ -505,17 +406,24 @@ body.light-theme .wp-btl-replay { color: #8b5a2b; border-color: rgba(139, 90, 43
   .wp-btl-list tbody { display: block; }
   .wp-btl-list tr.wp-btl-row {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas: "match match match" "when dmg total";
-    gap: 4px 10px;
+    gap: 6px 16px;
     align-items: end;
-    padding: 9px 4px;
-    border-bottom: 1px solid var(--wp-ov-border, #30363d);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--ins-line, #30363d);
   }
-  .wp-btl-list tr.wp-btl-row > td { padding: 0; border: 0; }
+  /* La regola comune delle tabelle (insights.css) pesa di più: qui le celle
+     sono i pezzi di una griglia, senza aria né filo propri. */
+  .wp-ins.wp-ins .wp-btl-list tr.wp-btl-row > td { padding: 0; border: 0; }
+  /* In corso: stato e stime dei round sono una frase, non una colonna. */
+  .wp-btl-list tr.wp-btl-live { grid-template-areas: "match match match" "when when when" ". dmg total"; }
+  /* Guerre: quante battaglie, sotto le date. */
+  .wp-btl-list tr.wp-war-row { grid-template-areas: "match match match" "when dmg total" "cnt dmg total"; align-items: start; }
+  .wp-btl-list tr.wp-war-row > td:not([class*='wp-btl-dmg'], [class*='wp-btl-total'], .wp-btl-when, .wp-btl-match) { grid-area: cnt; text-align: start; }
   .wp-btl-list .wp-btl-match { grid-area: match; }
   .wp-btl-list .wp-btl-when { grid-area: when; }
-  .wp-btl-list .wp-btl-dmg { grid-area: dmg; text-align: center; }
+  .wp-btl-list .wp-btl-dmg { grid-area: dmg; text-align: right; }
   .wp-btl-list .wp-btl-total { grid-area: total; }
   .wp-btl-list .wp-btl-region,
   .wp-btl-list .wp-btl-bounty,
@@ -524,17 +432,13 @@ body.light-theme .wp-btl-replay { color: #8b5a2b; border-color: rgba(139, 90, 43
   .wp-btl-list .wp-btl-total::before {
     content: attr(data-label);
     display: block;
-    font-size: 10.5px;
+    font-size: var(--ins-fs-label, 12px);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .03em;
     color: var(--wp-ov-text-dim, #8b949e);
   }
   .wp-btl-list tr.wp-btl-divider { display: block; padding: 10px 4px 4px; }
   .wp-btl-list tr.wp-btl-divider > td { display: block; padding: 0; }
   /* Filtri e bottoni alti quanto un dito. */
-  .wp-btl-chip { min-height: 34px; }
-  .wp-btl-load { min-height: 32px; }
   /* Dettaglio: "TAGLIA INCASSATA" su una riga sola teneva la colonna a
      122px e la tabella usciva di 15px. Le intestazioni vanno a capo. */
   .wp-btl-xp th,
@@ -577,17 +481,10 @@ body.light-theme .wp-btl-replay { color: #8b5a2b; border-color: rgba(139, 90, 43
 
 .wp-btl { --wp-btl-def: #58a6ff; --wp-btl-atk: #e5484d; }
 body.light-theme .wp-btl { --wp-btl-def: #1a5fb4; --wp-btl-atk: #b02026; }
-
-.wp-btl-h3 {
-  margin: 22px 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: .01em;
-}
 .wp-btl-h3 .wp-btl-sub { font-weight: 500; margin-left: 6px; }
 .wp-btl-foot-tight { margin-top: 0; margin-bottom: 10px; }
 
-.wp-btl-card-sm { font-size: 13px !important; font-weight: 600 !important; line-height: 1.3; }
+.wp-btl-card-sm { font-size: var(--ins-fs-small, 13px) !important; font-weight: 600 !important; line-height: 1.3; }
 
 .wp-btl-sides {
   display: grid;
@@ -595,39 +492,30 @@ body.light-theme .wp-btl { --wp-btl-def: #1a5fb4; --wp-btl-atk: #b02026; }
      ~460, e sotto quella soglia i due lati vanno uno sotto l'altro invece
      di uscire dal riquadro. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
-  gap: 14px;
+  gap: 32px 40px;
   align-items: start;
 }
-.wp-btl-side-col {
-  border: 1px solid var(--wp-ov-border, #30363d);
-  border-radius: 10px;
-  overflow: hidden;
-  min-width: 0;
-}
+.wp-btl-side-col { min-width: 0; }
 .wp-btl-side-head {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 12px;
-  font-size: 13px;
-  font-weight: 700;
-  border-bottom: 1px solid var(--wp-ov-border, #30363d);
+  padding: 10px 10px 8px;
+  font-size: var(--ins-fs-h4, 15px);
+  font-weight: 600;
   /* Filo di colore in cima alla colonna: dice a quale schieramento
      appartiene senza rubare spazio a una legenda. */
-  box-shadow: inset 0 3px 0 -1px var(--side, #8b949e);
-  background: color-mix(in srgb, var(--side, #8b949e) 8%, transparent);
+  border-top: 2px solid var(--side, #8b949e);
 }
 .wp-btl-side-head .wp-btl-flag { height: 14px; }
 .wp-btl-side-name { color: var(--side, inherit); }
 .wp-btl-side-role {
   margin-left: auto;
-  font-size: 10px;
+  font-size: var(--ins-fs-label, 12px);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .5px;
   color: var(--wp-ov-text-dim, #8b949e);
 }
-.wp-btl-winner { font-size: 13px; }
+.wp-btl-winner { font-size: var(--ins-fs-small, 13px); }
 
 /* La tabella dentro la colonna non ha bordo suo (ce l'ha il contenitore)
    e può scorrere in orizzontale sui telefoni stretti. */
@@ -643,18 +531,18 @@ body.light-theme .wp-btl { --wp-btl-def: #1a5fb4; --wp-btl-atk: #b02026; }
 .wp-btl-perk-lo { color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-side-col .wp-btl-side-table { display: table; width: 100%; }
 .wp-btl-side-table tfoot td {
-  border-top: 1px solid var(--wp-ov-border, #30363d);
+  border-top: 1px solid var(--ins-line, #30363d);
   border-bottom: none;
   font-weight: 700;
 }
 .wp-btl-pct { color: var(--wp-ov-text-dim, #8b949e); }
-.wp-btl-side-more { margin: 0; border: none; border-top: 1px solid var(--wp-ov-border, #30363d); border-radius: 0; }
+.wp-btl-side-more { margin: 10px 0 0; }
 
 @media (max-width: 768px) {
   .wp-btl-sides { grid-template-columns: 1fr; }
 }
 
-.wp-btl-side-note { padding: 6px 12px 0; font-size: 10.5px; }
+.wp-btl-side-note { padding: 6px 12px 0; font-size: var(--ins-fs-label, 12px); }
 
 /* ══════════════════════════════════════════════════════════════
    Unità militari cliccabili nel dettaglio battaglia
@@ -728,7 +616,7 @@ body.light-theme .wp-btl { --wp-btl-def: #1a5fb4; --wp-btl-atk: #b02026; }
    piccola perché è il dato meno importante delle tre colonne — chi ha
    mandato e quanto vengono prima. */
 .wp-btl-when {
-  font-size: 11px;
+  font-size: var(--ins-fs-label, 12px);
   font-variant-numeric: tabular-nums;
   color: var(--wp-ov-text-dim, #8b949e);
   white-space: nowrap;
@@ -749,7 +637,7 @@ body.light-theme .wp-btl { --wp-btl-def: #1a5fb4; --wp-btl-atk: #b02026; }
    dice "questo è uscito", non "questo è il risultato".
    ══════════════════════════════════════════════════════════════ */
 .wp-btl-sent {
-  color: #f85149;
+  color: var(--ins-down, #f85149);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -778,22 +666,22 @@ body.light-theme .wp-btl { --wp-btl-flip: #9a6700; }
   margin: 4px 0 8px;
 }
 .wp-btl-tl-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.wp-btl-tl-range { flex: 1; min-width: 0; font-size: 12px; color: var(--wp-ov-text-dim, #8b949e); font-variant-numeric: tabular-nums; }
+.wp-btl-tl-range { flex: 1; min-width: 0; font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); font-variant-numeric: tabular-nums; }
 .wp-btl-tl-tools { display: flex; gap: 6px; margin-left: auto; }
 .wp-btl-tl-chipbtn,
 .wp-btl-tl-tool {
   appearance: none;
-  font: inherit; font-size: 12px; font-weight: 600;
+  font: inherit; font-size: var(--ins-fs-label, 12px); font-weight: 600;
   padding: 4px 10px; min-height: 28px;
   border-radius: 999px;
-  border: 1px solid var(--wp-ov-border, #30363d);
+  border: 1px solid var(--ins-line, #30363d);
   background: transparent;
   color: var(--wp-ov-text-dim, #8b949e);
   cursor: pointer;
   transition: color .15s, border-color .15s, background .15s;
 }
-.wp-btl-tl-tool { border-radius: 8px; min-width: 30px; }
-.wp-btl-tl-tool[data-act="in"], .wp-btl-tl-tool[data-act="out"] { font-size: 15px; line-height: 1; padding: 4px 8px; }
+.wp-btl-tl-tool { border-radius: var(--ins-r, 8px); min-width: 30px; }
+.wp-btl-tl-tool[data-act="in"], .wp-btl-tl-tool[data-act="out"] { font-size: var(--ins-fs-h4, 15px); line-height: 1; padding: 4px 8px; }
 .wp-btl-tl-chipbtn:hover,
 .wp-btl-tl-tool:hover:not(:disabled) { color: var(--wp-ov-text, #e6edf3); border-color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-tl-chipbtn.active {
@@ -819,7 +707,7 @@ body.light-theme .wp-btl { --wp-btl-flip: #9a6700; }
 .wp-btl-tl-leg { fill: none; stroke: var(--wp-btl-flip); stroke-width: 1; opacity: .7; pointer-events: none; }
 .wp-btl-tl-pill { cursor: pointer; }
 .wp-btl-tl-pill rect { fill: var(--wp-btl-flip); }
-.wp-btl-tl-pill text { fill: #0d1117; font-size: 9px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.wp-btl-tl-pill text { fill: #0d1117; font-size: var(--ins-fs-tick, 11px); font-weight: 700; text-anchor: middle; pointer-events: none; }
 .wp-btl-tl-pill:hover rect { filter: brightness(1.15); }
 body.light-theme .wp-btl-tl-pill text { fill: #fff; }
 body.light-theme .wp-btl-tl-tipnum { color: #fff; }
@@ -831,7 +719,7 @@ body.light-theme .wp-btl-tl-navdim { fill: var(--wp-ov-bg-light, #f4f6fa); }
 .wp-btl-tl-navwin { fill: none; stroke: var(--wp-ov-border, #30363d); stroke-width: 1; pointer-events: none; }
 .wp-btl-tl-navwin.is-zoomed { stroke: var(--wp-ov-accent, #e5484d); stroke-width: 1.5; }
 .wp-btl-tl-navgrip { fill: var(--wp-ov-accent, #e5484d); pointer-events: none; }
-.wp-btl-tl-hint { margin-left: auto; font-size: 10.5px; opacity: .8; }
+.wp-btl-tl-hint { margin-left: auto; font-size: var(--ins-fs-label, 12px); opacity: .8; }
 .wp-btl-tl-stage .wp-btl-legend { flex-wrap: wrap; }
 
 /* "Allarga": tutta la finestra, sopra le barre del menu (7000). Esc o il
@@ -849,7 +737,7 @@ body.light-theme .wp-btl-tl-navdim { fill: var(--wp-ov-bg-light, #f4f6fa); }
 body.light-theme .wp-btl-tl-stage.is-expanded { background: var(--wp-ov-bg-light, #f4f6fa); }
 /* l'overlay che lo contiene si alza con lui: vedi raise() in timelineChart.js */
 .wp-political-overlay.wp-btl-tl-raised { z-index: 8000; }
-.wp-btl-tl-stage.is-expanded .wp-btl-tl-xtitle { display: block; font-size: 14px; font-weight: 700; }
+.wp-btl-tl-stage.is-expanded .wp-btl-tl-xtitle { display: block; font-size: var(--ins-fs-body, 14px); font-weight: 700; }
 .wp-btl-tl-xtitle span { font-weight: 400; opacity: .6; }
 .wp-btl-tl-stage.is-expanded .wp-btl-tl-plot { flex: 1; min-height: 0; overflow: hidden; }
 @media (max-width: 600px) {
@@ -875,7 +763,7 @@ body.wp-no-motion .wp-btl-tl-fliprow.wp-btl-tl-flash { animation: none; outline:
 /* nei soldi i sorpassi sono solo un riferimento: tenui, sotto le linee */
 .wp-btl-tl-stage[data-kind="money"] .wp-btl-tl-flip { stroke-width: 1; opacity: .28; }
 .wp-btl-tl-flipdot { fill: var(--wp-btl-flip); }
-.wp-btl-tl-flipnum { fill: #0d1117; font-size: 8.5px; font-weight: 700; text-anchor: middle; }
+.wp-btl-tl-flipnum { fill: #0d1117; font-size: var(--ins-fs-tick, 11px); font-weight: 700; text-anchor: middle; }
 .wp-btl-tl-cursor { stroke: var(--wp-ov-text, #e6edf3); stroke-width: 1; opacity: .5; pointer-events: none; }
 
 .wp-btl-tl-tip {
@@ -883,10 +771,10 @@ body.wp-no-motion .wp-btl-tl-fliprow.wp-btl-tl-flash { animation: none; outline:
   z-index: 2;
   pointer-events: none;
   padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--wp-ov-border, #30363d);
+  border-radius: var(--ins-r, 8px);
+  border: 1px solid var(--ins-line, #30363d);
   background: var(--wp-ov-bg, #0d1117);
-  font-size: 11.5px;
+  font-size: var(--ins-fs-label, 12px);
   line-height: 1.55;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -894,11 +782,11 @@ body.wp-no-motion .wp-btl-tl-fliprow.wp-btl-tl-flash { animation: none; outline:
 }
 body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
 .wp-btl-tl-tiphead { font-weight: 700; margin-bottom: 2px; }
-.wp-btl-tl-tipsub { color: var(--wp-ov-text-dim, #8b949e); font-size: 10.5px; }
+.wp-btl-tl-tipsub { color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-label, 12px); }
 .wp-btl-tl-tipflip {
   display: flex; align-items: center; gap: 6px;
   margin-top: 5px; padding-top: 5px;
-  border-top: 1px solid var(--wp-ov-border, #30363d);
+  border-top: 1px solid var(--ins-line, #30363d);
   font-weight: 600;
 }
 .wp-btl-tl-tipflip + .wp-btl-tl-tipflip { border-top: 0; padding-top: 0; margin-top: 3px; }
@@ -907,9 +795,9 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
 .wp-btl-tl-tipflip em { font-style: normal; font-weight: 400; color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-tl-tipnum {
   display: inline-grid; place-items: center;
-  min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  min-width: 15px; height: 15px; padding: 0 3px; border-radius: var(--ins-r, 8px);
   background: var(--wp-btl-flip); color: #0d1117;
-  font-size: 9px; font-weight: 700;
+  font-size: var(--ins-fs-label, 12px); font-weight: 700;
 }
 .wp-btl-tl-tip i,
 .wp-btl-legend i.wp-btl-tl-swdef,
@@ -951,7 +839,7 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
   border: 1px solid transparent; border-radius: 999px; padding: 2px 8px 2px 6px;
   transition: opacity .15s, border-color .15s, background .15s;
 }
-.wp-btl-tl-tog:hover:not(:disabled) { border-color: var(--wp-ov-border, #30363d); color: var(--wp-ov-text, #e6edf3); }
+.wp-btl-tl-tog:hover:not(:disabled) { border-color: var(--ins-line, #30363d); color: var(--wp-ov-text, #e6edf3); }
 .wp-btl-tl-tog:focus-visible { outline: 2px solid var(--wp-btl-link-hover, #79c0ff); outline-offset: 1px; }
 .wp-btl-tl-tog.is-off { opacity: .42; text-decoration: line-through; }
 .wp-btl-tl-tog:disabled { opacity: .3; cursor: not-allowed; text-decoration: line-through; }
@@ -961,7 +849,7 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
 
 /* Riquadro dei soldi: una tabellina voce × lato. */
 .wp-btl-tl-tiptab { border-collapse: collapse; margin-top: 3px; }
-.wp-btl-tl-tiptab th { font-size: 10px; font-weight: 600; color: var(--wp-ov-text-dim, #8b949e); text-align: right; padding: 0 0 2px 12px; }
+.wp-btl-tl-tiptab th { font-size: var(--ins-fs-label, 12px); font-weight: 600; color: var(--wp-ov-text-dim, #8b949e); text-align: right; padding: 0 0 2px 12px; }
 .wp-btl-tl-tiptab td { text-align: right; padding: 1px 0 1px 12px; font-weight: 600; }
 .wp-btl-tl-tiptab td:first-child { text-align: left; padding-left: 0; font-weight: 400; display: flex; align-items: center; }
 .wp-btl-tl-tiptab th.wp-btl-tl-tt-def { color: var(--wp-btl-def); }
@@ -972,12 +860,12 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
   counter-increment: flip;
   padding: 9px 12px;
   margin-bottom: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--wp-ov-border, #30363d);
+  border-radius: var(--ins-r, 8px);
+  border: 1px solid var(--ins-line, #30363d);
   border-left: 3px solid var(--wp-btl-flip);
   background: var(--wp-ov-surface, rgba(255, 255, 255, .03));
 }
-.wp-btl-tl-fliphead { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: 13px; }
+.wp-btl-tl-fliphead { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: var(--ins-fs-small, 13px); }
 .wp-btl-tl-fliphead::before {
   content: counter(flip);
   display: inline-grid;
@@ -986,20 +874,20 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
   border-radius: 50%;
   background: var(--wp-btl-flip);
   color: #0d1117;
-  font-size: 10.5px;
+  font-size: var(--ins-fs-label, 12px);
   font-weight: 700;
 }
 .wp-btl-tl-fliphead strong { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .wp-btl-tl-attacker .wp-btl-tl-fliphead strong { color: var(--wp-btl-atk); }
 .wp-btl-tl-defender .wp-btl-tl-fliphead strong { color: var(--wp-btl-def); }
-.wp-btl-tl-when { font-variant-numeric: tabular-nums; color: var(--wp-ov-text-dim, #8b949e); font-size: 12px; }
-.wp-btl-tl-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; font-size: 12px; }
+.wp-btl-tl-when { font-variant-numeric: tabular-nums; color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-label, 12px); }
+.wp-btl-tl-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; font-size: var(--ins-fs-label, 12px); }
 .wp-btl-tl-wholbl { color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-tl-chip {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px;
   border-radius: 999px;
-  border: 1px solid var(--wp-ov-border, #30363d);
+  border: 1px solid var(--ins-line, #30363d);
   font-variant-numeric: tabular-nums;
 }
 .wp-btl-tl-chip em { font-style: normal; opacity: .65; }
@@ -1008,11 +896,11 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
   border-radius: 999px;
   background: color-mix(in srgb, var(--wp-btl-flip) 22%, transparent);
   color: var(--wp-btl-flip);
-  font-size: 10.5px;
+  font-size: var(--ins-fs-label, 12px);
   font-weight: 700;
 }
-.wp-btl-tl-opp { color: var(--wp-ov-text-dim, #8b949e); font-size: 11.5px; }
-.wp-btl-tl-side { font-size: 11.5px; font-weight: 600; }
+.wp-btl-tl-opp { color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-label, 12px); }
+.wp-btl-tl-side { font-size: var(--ins-fs-label, 12px); font-weight: 600; }
 .wp-btl-tl-side.wp-btl-tl-attacker { color: var(--wp-btl-atk); }
 .wp-btl-tl-side.wp-btl-tl-defender { color: var(--wp-btl-def); }
 
@@ -1042,13 +930,13 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
 .wp-btl-ally-dot-none { border: 1px dashed var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-ally-then {
   font-weight: 400;
-  font-size: 11px;
+  font-size: var(--ins-fs-label, 12px);
   color: var(--wp-ov-text-dim, #8b949e);
 }
 .wp-btl-ally-both {
   font-style: normal;
   font-weight: 600;
-  font-size: 10px;
+  font-size: var(--ins-fs-label, 12px);
   padding: 1px 6px;
   border-radius: 999px;
   color: var(--wp-btl-atk, #f85149);
@@ -1062,7 +950,7 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
   margin: 4px 0 0 17px;
 }
 .wp-btl-ally-flags .wp-btl-flag { height: 11px; }
-.wp-btl-ally-more { font-size: 10.5px; color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-ally-more { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); }
 
 /* ══════════════════════════════════════════════════════════════
    Schede del dettaglio battaglia (_dtab in battleDetail.js)
@@ -1074,44 +962,15 @@ body.light-theme .wp-btl-tl-tip { background: var(--wp-ov-bg-light, #f4f6fa); }
    Vanno a capo su telefono invece di scorrere: sei pulsanti, tutti
    visibili, è il punto di averli.
    ══════════════════════════════════════════════════════════════ */
-.wp-btl-dtabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 18px 0 14px;
-}
 .wp-btl-dtab {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  border: 1px solid var(--wp-ov-border, #30363d);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--wp-ov-text-dim, #8b949e);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
   transition: color .15s, border-color .15s, background .15s;
 }
-.wp-btl-dtab:hover { color: var(--wp-ov-text, #e6edf3); border-color: var(--wp-ov-text-dim, #8b949e); }
-.wp-btl-dtab.active {
-  color: var(--wp-ov-accent, #e5484d);
-  border-color: var(--wp-ov-accent, #e5484d);
-  background: color-mix(in srgb, var(--wp-ov-accent, #e5484d) 12%, transparent);
-}
+.wp-btl-dtab:hover { border-color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-dtab:focus-visible { outline: 2px solid var(--wp-ov-accent, #e5484d); outline-offset: 2px; }
 .wp-btl-dtab-n {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 0 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .08);
   font-variant-numeric: tabular-nums;
 }
-body.light-theme .wp-btl-dtab-n { background: rgba(0, 0, 0, .07); }
 
 /* ── Scheda "Bonus" del dettaglio battaglia (battleDetail.js) ─────
    Le due parti affiancate, difesa | attacco, ogni nazione con la sua
@@ -1119,22 +978,22 @@ body.light-theme .wp-btl-dtab-n { background: rgba(0, 0, 0, .07); }
    gioco: rosso alta, giallo media, verde bassa priorità). In cima il tuo
    bonus, col lato migliore bordato di verde. ── */
 .wp-btl-bonus-you {
-  border: 1px solid var(--wp-ov-border, #30363d); border-radius: 10px;
+  border: 1px solid var(--ins-line, #30363d); border-radius: var(--ins-r, 8px);
   padding: 10px 12px; margin: 6px 0 14px;
 }
-.wp-btl-bonus-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.wp-btl-bonus-title { font-size: var(--ins-fs-label, 12px); font-weight: 700; margin-bottom: 8px; }
 .wp-btl-bonus-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.wp-btl-bonus-cell { border-radius: 8px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.25); }
-.wp-btl-bonus-cell.best { border-color: #3fb950; background: rgba(63,185,80,.07); }
-.wp-btl-bonus-cell strong { display: block; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.wp-btl-bonus-cell.best strong { color: #3fb950; }
-.wp-btl-bonus-lab { font-size: 11px; color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-bonus-cell { border-radius: var(--ins-r, 8px); padding: 8px 10px; border: 1px solid rgba(128,128,128,.25); }
+.wp-btl-bonus-cell.best { border-color: var(--ins-eco, #3fb950); background: rgba(63,185,80,.07); }
+.wp-btl-bonus-cell strong { display: block; font-size: var(--ins-fs-h3, 18px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.wp-btl-bonus-cell.best strong { color: var(--ins-eco, #3fb950); }
+.wp-btl-bonus-lab { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); }
 .wp-btl-bonus-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
-.wp-btl-bcol-h { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; font-size: 14px; }
+.wp-btl-bcol-h { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; font-size: var(--ins-fs-body, 14px); }
 .wp-btl-bcol-defender .wp-btl-bcol-h { color: var(--wp-btl-def); }
 .wp-btl-bcol-attacker .wp-btl-bcol-h { color: var(--wp-btl-atk); }
-.wp-btl-brow { padding: 7px 0; border-bottom: 1px solid var(--wp-ov-border, #30363d); }
-.wp-btl-brow-top { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.wp-btl-brow { padding: 7px 0; border-bottom: 1px solid var(--ins-line, #30363d); }
+.wp-btl-brow-top { display: flex; align-items: center; gap: 7px; font-size: var(--ins-fs-small, 13px); }
 .wp-btl-brow-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-btl-brow-top strong { font-variant-numeric: tabular-nums; }
 .wp-btl-brow-bar { height: 3px; border-radius: 2px; background: rgba(128,128,128,.15); margin: 5px 0 4px; }
@@ -1143,41 +1002,34 @@ body.light-theme .wp-btl-dtab-n { background: rgba(0, 0, 0, .07); }
 .wp-btl-bcol-attacker .wp-btl-brow-bar i { background: var(--wp-btl-atk); }
 .wp-btl-bchips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .wp-btl-bchip {
-  font-size: 10px; line-height: 16px; border-radius: 4px; padding: 0 6px; white-space: nowrap;
+  font-size: var(--ins-fs-label, 12px); line-height: 16px; border-radius: 4px; padding: 0 6px; white-space: nowrap;
   background: rgba(128,128,128,.14);
 }
-.wp-btl-bchip.neg { background: rgba(248,81,73,.15); color: #f85149; }
+.wp-btl-bchip.neg { background: rgba(248,81,73,.15); color: var(--ins-down, #f85149); }
 .wp-btl-bchip.o-high { background: rgba(248,81,73,.18); }
 .wp-btl-bchip.o-medium { background: rgba(227,179,65,.2); }
 .wp-btl-bchip.o-low { background: rgba(63,185,80,.18); }
 /* Round per round (battleDetail.js: roundBarHtml): una fila di bottoni
    sopra Nazioni, Alleanze e Unità. Il round in corso ha il bordo rosso
    delle battaglie vive e il pallino che pulsa, così si trova a colpo d'occhio. */
-.wp-btl-rounds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.wp-btl-rchip {
-  display: inline-flex; align-items: center; gap: 5px;
-  font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
-  background: transparent; color: var(--wp-ov-text-dim, #8b949e);
-  border: 1px solid var(--wp-ov-border, #30363d);
-}
-.wp-btl-rchip em { font-style: normal; font-variant-numeric: tabular-nums; opacity: .8; }
+.wp-btl-rounds { margin: 0 0 10px; }
+.wp-btl-rchip em { font-style: normal; font-variant-numeric: tabular-nums; }
 .wp-btl-rchip .wp-btl-flag { height: 11px; }
-.wp-btl-rchip:hover { color: inherit; }
-.wp-btl-rchip.active { color: inherit; border-color: currentColor; background: rgba(128,128,128,.14); font-weight: 700; }
-.wp-btl-rchip.live { color: #f85149; border-color: rgba(248,81,73,.55); background: rgba(248,81,73,.08); }
-.wp-btl-rchip.live.active { background: rgba(248,81,73,.18); border-color: #f85149; }
+.wp-btl-rchip.active { border-color: currentColor; }
+.wp-btl-rchip.live { color: var(--ins-down, #f85149); border-color: rgba(248,81,73,.55); background: rgba(248,81,73,.08); }
+.wp-btl-rchip.live.active { background: rgba(248,81,73,.18); border-color: var(--ins-down, #f85149); }
 /* Bonus dell'unità acceso a mano (battleDetail.js: bmanHtml): un
    interruttore per voce, e accanto il livello. Spento = livelli attenuati
    ma cliccabili (sceglierne uno accende anche l'interruttore). */
 .wp-btl-bman {
-  border: 1px dashed var(--wp-ov-border, #30363d); border-radius: 10px;
+  border: 1px dashed var(--ins-line, #30363d); border-radius: var(--ins-r, 8px);
   padding: 10px 12px; margin: 0 0 14px;
 }
 .wp-btl-bman-rows { display: flex; flex-direction: column; gap: 8px; }
 .wp-btl-bman-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .wp-btl-bman-sw {
   display: inline-flex; align-items: center; gap: 8px; min-width: 130px;
-  background: none; border: 0; padding: 0; color: inherit; font: inherit; font-size: 13px; cursor: pointer;
+  background: none; border: 0; padding: 0; color: inherit; font: inherit; font-size: var(--ins-fs-small, 13px); cursor: pointer;
 }
 .wp-btl-bman-sw i {
   position: relative; width: 30px; height: 17px; border-radius: 999px; flex-shrink: 0;
@@ -1187,12 +1039,12 @@ body.light-theme .wp-btl-dtab-n { background: rgba(0, 0, 0, .07); }
   content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
   background: #fff; transition: transform .15s;
 }
-.wp-btl-bman-sw[aria-checked="true"] i { background: #3fb950; }
+.wp-btl-bman-sw[aria-checked="true"] i { background: var(--ins-eco, #3fb950); }
 .wp-btl-bman-sw[aria-checked="true"] i::after { transform: translateX(13px); }
 .wp-btl-bman-seg { display: flex; flex-wrap: wrap; gap: 4px; }
 .wp-btl-bman-seg.off { opacity: .45; }
 .wp-btl-bman-seg button {
-  font: inherit; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
+  font: inherit; font-size: var(--ins-fs-label, 12px); padding: 2px 8px; border-radius: 6px; cursor: pointer;
   background: transparent; color: var(--wp-ov-text-dim, #8b949e);
   border: 1px solid rgba(128,128,128,.3);
 }
@@ -1201,7 +1053,6 @@ body.light-theme .wp-btl-dtab-n { background: rgba(0, 0, 0, .07); }
 .wp-btl-bman-seg button.o-medium.active { background: rgba(227,179,65,.2); border-color: rgba(227,179,65,.6); }
 .wp-btl-bman-seg button.o-low.active { background: rgba(63,185,80,.18); border-color: rgba(63,185,80,.6); }
 .wp-btl-brow-others .wp-btl-brow-name { font-style: italic; color: var(--wp-ov-text-dim, #8b949e); }
-body.light-theme .wp-btl-bonus-cell.best strong { color: #1a7f37; }
 @media (max-width: 760px) {
   .wp-btl-bonus-sides, .wp-btl-bonus-cells { grid-template-columns: 1fr; }
 }
@@ -1252,7 +1103,7 @@ body.light-theme .wp-btl { --wp-btl-in: #1a7f37; --wp-btl-out: #cf222e; }
   padding: 5px 4px;
   border-radius: 6px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--ins-fs-small, 13px);
 }
 .wp-btl-flowrow:hover { background: var(--wp-ov-surface, rgba(255, 255, 255, .05)); }
 .wp-btl-flowrow b { font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -1260,7 +1111,7 @@ body.light-theme .wp-btl { --wp-btl-in: #1a7f37; --wp-btl-out: #cf222e; }
 .wp-btl-flowbar i { display: block; height: 100%; background: var(--wp-btl-contracts); border-radius: 3px; }
 .wp-btl-flowcol:nth-child(2) .wp-btl-flowbar i { background: var(--wp-btl-in); }
 /* v0.28.3: etichetta del selettore del tipo d'unità nella scheda Bonus */
-.wp-btl-bman-lab { font-size: 12px; font-weight: 700; color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-bman-lab { font-size: var(--ins-fs-label, 12px); font-weight: 700; color: var(--wp-ov-text-dim, #8b949e); }
 
 /* ══════════════════════════════════════════════════════════════
    Link, viste per alleanza, conti (WarEra+, 2026-11-26)
@@ -1281,7 +1132,7 @@ body.light-theme .wp-btl { --wp-btl-treasury: #0969da; --wp-btl-citizens: #1b7c8
   margin-left: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--ins-fs-label, 12px);
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -1302,12 +1153,12 @@ body.light-theme .wp-btl { --wp-btl-treasury: #0969da; --wp-btl-citizens: #1b7c8
   gap: 8px;
   margin: 2px 0 12px;
 }
-.wp-btl-linkbar .wp-btl-warlink { margin-left: 0; font-size: 12px; padding: 3px 10px; }
+.wp-btl-linkbar .wp-btl-warlink { margin-left: 0; font-size: var(--ins-fs-label, 12px); padding: 3px 10px; }
 .wp-btl-copylink {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--ins-fs-label, 12px);
   padding: 3px 10px;
   border-radius: 999px;
   color: var(--wp-ov-text-dim, #8b949e);
@@ -1332,7 +1183,7 @@ body.light-theme .wp-btl { --wp-btl-treasury: #0969da; --wp-btl-citizens: #1b7c8
   margin: 8px 0 6px;
 }
 .wp-btl-econchart { min-width: 0; }
-.wp-btl-econchart-t { font-size: 12px; color: var(--wp-ov-text-dim, #8b949e); margin: 0 0 4px; }
+.wp-btl-econchart-t { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); margin: 0 0 4px; }
 .wp-btl-econ-line-t { stroke: var(--wp-btl-treasury); stroke-width: 2; fill: none; }
 .wp-btl-econ-line-c { stroke: var(--wp-btl-citizens); stroke-width: 2; fill: none; }
 .wp-btl-bar-in { fill: var(--wp-btl-in); opacity: .55; }

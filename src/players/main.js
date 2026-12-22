@@ -60,6 +60,7 @@ import { resourceBarHtml } from '../shared/pillStatus.js';
 // un ReferenceError a meta' disegno, lasciando "Caricamento del giocatore…"
 // per sempre. Rotto dal 2026-10-22 ("Grafici esplorabili ovunque").
 import { tipAttr } from '../shared/chartTip.js';
+import { ladderHtml, profileHtml, compareRow, insT, wireTabKeys } from '../shared/insHead.js';
 import { partsChartSvg, PART_COLORS, PART_KEYS } from './partsChart.js';
 // WarEra+ 2026-11-11: vista "Potere d'acquisto" della ricchezza (vedi la
 // testata di purchasingPower.js). Lo storico prezzi arriva da market/api.js.
@@ -342,7 +343,9 @@ export async function openPlayer(id, { tabs = true } = {}) {
   rememberRecent(id, lite);
   render();
   if (lite?.mu) resolveMuName(lite.mu, id);
-  if (lite) fetchNationRanks(lite).then(r => { if (_pid === id) { _natRanks = r; render(); } }).catch(() => {});
+  // `false` = la nazione non si è potuta leggere: la testata smette di
+  // tenere il posto ai vicini.
+  if (lite) fetchNationRanks(lite).catch(() => null).then(r => { if (_pid === id) { _natRanks = r || false; render(); } });
   if (lite) loadLeague(id);
   if (tabs || !_cmpId) loadTab(_ptab);
 }
@@ -642,7 +645,7 @@ function duelHtml() {
   const ready = !!(_duel.a && _duel.b);
   return `
     <section class="wp-ply-duel">
-      <h3 class="wp-ply-h3 wp-ply-h3-first">⚖ ${escapeHtml(plyT('duelTitle'))}</h3>
+      <h3 class="wp-ply-h3 wp-ply-h3-first">${escapeHtml(plyT('duelTitle'))}</h3>
       <p class="wp-ply-sub">${escapeHtml(plyT('duelSub'))}</p>
       <div class="wp-ply-duel-grid">
         ${duelSlotHtml('a')}
@@ -664,15 +667,72 @@ function startDuel() {
 
 /* ── Scheda di un giocatore ───────────────────────────────────── */
 
-function statCard(label, rk, fmt = fmtCompact, type = null) {
-  const nat = type && _natRanks?.ranks?.[type];
-  return `
-    <div class="wp-ply-stat">
-      <span>${escapeHtml(label)}</span>
-      <strong>${rk?.value != null ? escapeHtml(fmt(rk.value)) : '—'}</strong>
-      ${rk?.rank ? `<em class="wp-ply-tier-${escapeHtml(rk.tier || '')}">${escapeHtml(plyT('worldRank', { n: fmtFull(rk.rank) }))}</em>` : ''}
-      ${nat ? `<em class="wp-ply-natrank" title="${escapeHtml(plyT(_natRanks.partial ? 'natRankPartial' : 'natRankNote', { n: fmtFull(_natRanks.n) }))}">${escapeHtml(plyT('natRank', { n: fmtFull(nat), c: countryName(_lite?.country) }))}</em>` : ''}
-    </div>`;
+/* La testata (src/shared/insHead.js): il giocatore nella classifica della SUA
+   nazione, perché fra ventimila al mondo i vicini non dicono niente. La
+   posizione mondiale resta accanto a ogni misura. I connazionali sono quelli
+   che la scheda chiedeva già per «1° in Italy»: nessuna richiesta in più. */
+const worldPos = (r) => (r?.rank
+  ? `<span class="ins-pos"${r.tier ? ` title="${escapeHtml(r.tier)}"` : ''}><i class="ins-tierdot wp-ply-tier-${escapeHtml(r.tier || '')}"></i>${escapeHtml(plyT('worldRank', { n: fmtFull(r.rank) }))}</span>` : '');
+
+function headTopHtml(p, ps) {
+  const rk = p.rankings || {};
+  const others = _natRanks?.rows || [];
+  const country = countryName(p.country);
+  const val = (type) => Number(rk[type]?.value) || 0;
+  const items = [
+    { id: _pid, name: p.username || _pid, avatar: p.avatarUrl, v: val('weeklyUserDamages') },
+    ...others.map(r => ({ id: r.id, name: r.u || r.id, avatar: r.a, v: Number(r.wk) || 0 })),
+  ].sort((a, b) => b.v - a.v);
+  const lv = p.leveling || {};
+  // WarEra+ 2026-11-08: `leveling.prestige` sono ora i punti prestigio NON
+  // spesi; quante volte ha fatto il prestigio è solo `prestigeLevel`.
+  const prestige = Number(lv.prestigeLevel) || 0;
+
+  const ladder = ladderHtml({
+    caption: `${plyT('stWeekly')} · ${country}`, items, id: _pid, attr: 'data-open',
+    fmt: fmtCompact, fmtGap: fmtCompact, waiting: _natRanks === null && !!p.country,
+    imgHtml: (x, cls) => avatarImg(x.avatar, x.name, `wp-ply-av ${cls}`),
+    me: {
+      // Senza connazionali «#1» sarebbe falso: si tace.
+      posHtml: others.length ? '' : '<span class="ins-pos"></span>',
+      valAttr: `title="${escapeHtml(fmtFull(val('weeklyUserDamages')))}"`,
+      subHtml: worldPos(rk.weeklyUserDamages),
+      factsHtml: `
+        <span>${flagImg(p.country, 'wp-ply-flag')} <b>${escapeHtml(country)}</b></span>
+        ${prestige ? `<span class="wp-ply-prestige" title="${escapeHtml(plyT('prestige'))}">★${prestige}</span>` : ''}
+        <span class="wp-ply-ps wp-ply-ps-${ps.mode}">${escapeHtml(plyT(`style_${ps.mode}`))}</span>
+        ${p.mu
+          ? `<button type="button" class="wp-ply-link" data-mu="${escapeHtml(p.mu)}">${escapeHtml(_muName || plyT('unit'))}</button>`
+          : `<span>${escapeHtml(plyT('noUnit'))}</span>`}
+        ${p.dates?.lastConnectionAt ? `<span>${escapeHtml(plyT('lastSeen'))} ${escapeHtml(fmtRelative(p.dates.lastConnectionAt))}</span>` : ''}
+        ${p.createdAt ? `<span>${escapeHtml(plyT('joined'))} ${escapeHtml(fmtDate(p.createdAt))}</span>` : ''}
+        ${pillHtml(p)}
+        ${p.skills?.health || p.skills?.hunger ? `<span class="wp-res-pair" title="${escapeHtml(plyT('barsNow'))}">${resourceBarHtml(p.skills?.health, 'hp', plyT('sk_health'))}${resourceBarHtml(p.skills?.hunger, 'food', plyT('sk_hunger'))}</span>` : ''}`,
+    },
+  });
+
+  // Un valore che manca (null) non è uno zero: quella riga resta senza asse.
+  const among = (mine, key) => (others.length && mine != null
+    ? [mine, ...others.map(r => r[key]).filter(x => x != null).map(Number)] : null);
+  const ranked = (type, label, key, fmt = fmtCompact) => {
+    const v = rk[type]?.value == null ? null : Number(rk[type].value);
+    const nat = _natRanks?.ranks?.[type];
+    return compareRow({ key, label: plyT(label), val: v == null ? '—' : fmt(v), v, all: among(v, key), posHtml: worldPos(rk[type]),
+      tipExtra: nat ? plyT('natRank', { n: fmtFull(nat), c: country }) : '' });
+  };
+  const plain = (key, label, v) => compareRow({ key, label: plyT(label), val: v == null ? '—' : fmtFull(v), v, all: among(v, key) });
+  const profile = profileHtml({
+    groups: [{ rows: [
+      ranked('userDamages', 'stTotal', 'dmg'),
+      ranked('userWealth', 'stWealth', 'w', fmtMoney),
+      ranked('userBounty', 'stBounty', 'b', fmtMoney),
+      plain('lv', 'level', lv.level),
+      plain('mr', 'mrank', p.militaryRank),
+      compareRow({ key: 'xp', label: plyT('stXp'), val: rk.userLevel?.value == null ? '—' : fmtCompact(rk.userLevel.value), v: null, posHtml: worldPos(rk.userLevel) }),
+    ] }],
+    note: _natRanks ? `${plyT(_natRanks.partial ? 'natRankPartial' : 'natRankNote', { n: fmtFull(_natRanks.n) })} ${insT('note', { n: _natRanks.n })}` : '',
+  });
+  return `<div class="ins-top ins-top-world">${ladder}${profile}</div>`;
 }
 
 function pillHtml(lite) {
@@ -693,10 +753,6 @@ function playerHtml() {
   const p = _lite;
   if (!p) return `${back}<p class="wp-ply-note">${escapeHtml(plyT('notFound'))}</p>`;
 
-  const lv = p.leveling || {};
-  // WarEra+ 2026-11-08: `leveling.prestige` sono ora i punti prestigio NON
-  // spesi; quante volte ha fatto il prestigio è solo `prestigeLevel`.
-  const prestige = Number(lv.prestigeLevel) || 0;
   const ps = classifyPlaystyle(p);
   const mine = safeGet(MINE_KEY) === _pid;
   const rk = p.rankings || {};
@@ -716,48 +772,19 @@ function playerHtml() {
   else body = battlesHtml();
 
   return `
-    ${back}
-    <header class="wp-ply-phead">
-      ${avatarImg(p.avatarUrl, p.username, 'wp-ply-av wp-ply-av-lg')}
-      <div class="wp-ply-pwho">
-        <h2>${escapeHtml(p.username || _pid)}</h2>
-        <div class="wp-ply-pmeta">
-          <span class="wp-ply-who">${flagImg(p.country, 'wp-ply-flag')}<span>${escapeHtml(countryName(p.country))}</span></span>
-          <span>${escapeHtml(plyT('level'))} ${escapeHtml(lv.level ?? '—')}${prestige ? ` <b class="wp-ply-prestige" title="${escapeHtml(plyT('prestige'))}">★${prestige}</b>` : ''}</span>
-          ${p.militaryRank != null ? `<span>${escapeHtml(plyT('mrank'))} ${escapeHtml(p.militaryRank)}</span>` : ''}
-          <span class="wp-ply-ps wp-ply-ps-${ps.mode}">${escapeHtml(plyT(`style_${ps.mode}`))}</span>
-        </div>
-        <div class="wp-ply-pmeta">
-          ${p.mu
-            ? `<button type="button" class="wp-ply-link" data-mu="${escapeHtml(p.mu)}">🛡 ${escapeHtml(_muName || plyT('unit'))}</button>`
-            : `<span class="wp-ply-dim">${escapeHtml(plyT('noUnit'))}</span>`}
-          ${p.dates?.lastConnectionAt ? `<span class="wp-ply-dim">${escapeHtml(plyT('lastSeen'))} ${escapeHtml(fmtRelative(p.dates.lastConnectionAt))}</span>` : ''}
-          ${p.createdAt ? `<span class="wp-ply-dim">${escapeHtml(plyT('joined'))} ${escapeHtml(fmtDate(p.createdAt))}</span>` : ''}
-          ${pillHtml(p)}
-        </div>
-        ${p.skills?.health || p.skills?.hunger ? `
-        <div class="wp-ply-pmeta">
-          <span class="wp-res-pair">${resourceBarHtml(p.skills?.health, 'hp', plyT('sk_health'))}${resourceBarHtml(p.skills?.hunger, 'food', plyT('sk_hunger'))}</span>
-          <span class="wp-ply-dim">${escapeHtml(plyT('barsNow'))}</span>
-        </div>` : ''}
-      </div>
-      <div class="wp-ply-pactions">
+    <div class="ins-topline">
+      ${back}
+      <span class="ins-actions">
         ${mine
           ? `<span class="wp-ply-dim">${escapeHtml(plyT('isMine'))}</span> <button type="button" class="wp-ply-chip" data-forget="1">${escapeHtml(plyT('forget'))}</button>`
           : `<button type="button" class="wp-ply-chip" data-mine="1">${escapeHtml(plyT('mine'))}</button>`}
-        <button type="button" class="wp-ply-chip wp-ply-chip-me" data-compare="1">⚖ ${escapeHtml(plyT('cmpWith'))}</button>
+        <button type="button" class="wp-ply-chip" data-compare="1">${escapeHtml(plyT('cmpWith'))}</button>
         <a class="wp-ply-chip" href="${APP_BASE}/user/${encodeURIComponent(_pid)}" target="_blank" rel="noopener noreferrer">${escapeHtml(plyT('openInGame'))} ↗</a>
-      </div>
-    </header>
+      </span>
+    </div>
     ${_picking ? pickerHtml() : ''}
 
-    <div class="wp-ply-stats">
-      ${statCard(plyT('stWeekly'), rk.weeklyUserDamages, fmtCompact, 'weeklyUserDamages')}
-      ${statCard(plyT('stTotal'), rk.userDamages, fmtCompact, 'userDamages')}
-      ${statCard(plyT('stWealth'), rk.userWealth, fmtMoney, 'userWealth')}
-      ${statCard(plyT('stBounty'), rk.userBounty, fmtMoney, 'userBounty')}
-      ${statCard(plyT('stXp'), rk.userLevel)}
-    </div>
+    ${headTopHtml(p, ps)}
     <div class="wp-ply-minor">
       ${[['stCases', rk.userCasesOpened], ['stMissions', rk.userMissionsClaimed], ['stReferrals', rk.userReferrals], ['stSubs', rk.userSubscribers]]
         .filter(([, r]) => r?.value != null)
@@ -766,7 +793,7 @@ function playerHtml() {
     ${leagueHtml()}
 
     <nav class="wp-ply-tabs" role="tablist">${tabs.map(t => `
-      <button type="button" role="tab" class="wp-ply-pill${_ptab === t.id ? ' active' : ''}" aria-selected="${_ptab === t.id}" data-ptab="${t.id}">${escapeHtml(t.label)}</button>`).join('')}
+      <button type="button" role="tab" class="wp-ply-pill${_ptab === t.id ? ' active' : ''}" aria-selected="${_ptab === t.id}" tabindex="${_ptab === t.id ? 0 : -1}" data-ptab="${t.id}">${escapeHtml(t.label)}</button>`).join('')}
     </nav>
     ${body}`;
 }
@@ -1251,6 +1278,7 @@ function wire() {
     render();
     resolveBoardNames();
   });
+  wireTabKeys(_root);
   _root.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches?.('.wp-ply-rowlink')) e.target.click();
   });

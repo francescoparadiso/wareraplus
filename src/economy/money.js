@@ -101,7 +101,10 @@ function serieTesori() {
  *  (più di 3 ore nella parte oraria, più di 50 in quella giornaliera). */
 function graficoHtml(punti, { giornaliera = false } = {}) {
   if (punti.length < 2) return `<p class="wp-ecn-note">${escapeHtml(moneyT('empty'))}</p>`;
-  const W = 880, H = 260, L = 62, R = 14, T = 14, B = 26;
+  // Largo quanto la pagina, così 11 px restano 11 px: con 880 fissi il
+  // disegno si stirava e gli assi diventavano più grandi dei titoli.
+  const page = document.getElementById('wp-economy-root')?.clientWidth || 928;
+  const W = Math.max(320, Math.min(1360, page) - 48), H = 240, L = 62, R = 14, T = 14, B = 26;
   const x0 = punti[0].t, x1 = punti[punti.length - 1].t, arco = Math.max(1, x1 - x0);
   let min = Math.min(...punti.map(p => p.y)), max = Math.max(...punti.map(p => p.y));
   if (max - min < 1e-9) { max = max * 1.05 || 1; min = min * 0.95; }

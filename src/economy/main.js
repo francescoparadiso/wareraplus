@@ -43,6 +43,7 @@ import { escapeHtml } from '../mu/ui.js';
 import { ecoT } from './i18n.js';
 import { loadModule } from '../shared/lazyModule.js';
 import { trackEvent } from '../shared/analytics.js';
+import { wireTabKeys } from '../shared/insHead.js';
 import { updateBackParams } from '../app/backNav.js';
 
 // WarEra+ 2026-11-03: "Soldi" — dove stanno i soldi che il gioco lascia
@@ -83,7 +84,7 @@ function shellHtml() {
       <nav class="wp-ecn-tabs" role="tablist">
         ${TABS.map(t => `
           <button type="button" role="tab" class="wp-ecn-tab${_tab === t.id ? ' active' : ''}"
-                  data-tab="${t.id}" aria-selected="${_tab === t.id}">${escapeHtml(ecoT(t.key))}</button>`).join('')}
+                  data-tab="${t.id}" aria-selected="${_tab === t.id}" tabindex="${_tab === t.id ? 0 : -1}">${escapeHtml(ecoT(t.key))}</button>`).join('')}
       </nav>
       <div class="wp-ecn-panels">
         ${TABS.map(t => `<div class="wp-ecn-panel" id="wp-ecn-panel-${t.id}" role="tabpanel"
@@ -116,6 +117,7 @@ async function apri(id) {
     const on = b.dataset.tab === id;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
     // WarEra+ su telefono la riga delle schede scorre: quella attiva va
     // portata in vista, o si apre l'Ottimizzatore e il suo titolo resta
     // mezzo fuori dal bordo.
@@ -189,6 +191,7 @@ export async function initEconomyView(container, { tab } = {}) {
     _montate.clear();
     _tab = TABS.some(t => t.id === tab) ? tab : 'prices';
     container.innerHTML = shellHtml();
+    wireTabKeys(container);
 
     container.querySelectorAll('.wp-ecn-tab').forEach(b => {
       b.addEventListener('click', () => switchTab(b.dataset.tab));

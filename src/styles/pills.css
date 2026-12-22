@@ -1,24 +1,24 @@
 /* ── Pillole dei membri (src/shared/pillStatus.js) ─────────────────────────
    Tre colonne affiancate: chi può pillare, chi è pillato, chi è in
    debuff. Su schermo stretto si impilano. */
-.wp-mu-pills-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.wp-mu-pills-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 900px) { .wp-mu-pills-grid { grid-template-columns: 1fr; } }
-.wp-mu-pills-col { border: 1px solid #30363d; border-radius: 10px; background: #161b22; min-width: 0; }
-body.light-theme .wp-mu-pills-col { border-color: #d0d7de; background: #fff; }
-.wp-mu-pills-head { margin: 0; padding: 8px 10px; font-size: 13px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #30363d; }
+.wp-mu-pills-col { border: 1px solid var(--ins-line, #30363d); border-radius: var(--ins-r, 8px); min-width: 0; }
+body.light-theme .wp-mu-pills-col { border-color: #d0d7de; }
+.wp-mu-pills-head { margin: 0; padding: 8px 10px; font-size: var(--ins-fs-small, 13px); display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--ins-line, #30363d); }
 body.light-theme .wp-mu-pills-head { border-bottom-color: #d0d7de; }
-.wp-mu-pills-can .wp-mu-pills-head { color: #3fb950; }
-.wp-mu-pills-on .wp-mu-pills-head { color: #e3b341; }
-.wp-mu-pills-down .wp-mu-pills-head { color: #f85149; }
+.wp-mu-pills-can .wp-mu-pills-head { color: var(--ins-eco, #3fb950); }
+.wp-mu-pills-on .wp-mu-pills-head { color: var(--ins-mixed, #e3b341); }
+.wp-mu-pills-down .wp-mu-pills-head { color: var(--ins-down, #f85149); }
 .wp-mu-pills-list { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; }
-.wp-mu-pill-row { display: flex; align-items: center; gap: 6px; padding: 5px 10px; text-decoration: none; color: inherit; font-size: 12.5px; }
+.wp-mu-pill-row { display: flex; align-items: center; gap: 6px; padding: 5px 10px; text-decoration: none; color: inherit; font-size: var(--ins-fs-small, 13px); }
 .wp-mu-pill-row:hover { background: rgba(88, 166, 255, .08); }
 .wp-mu-pill-nick { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .wp-mu-pill-bar { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.wp-mu-pill-bar-k { font-size: 11px; }
-.wp-mu-pill-bar-v small { opacity: .6; font-size: 10.5px; }
+.wp-mu-pill-bar-k { font-size: var(--ins-fs-label, 12px); }
+.wp-mu-pill-bar-v small { color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-label, 12px); }
 .wp-mu-pill-left { flex-shrink: 0; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
-.wp-pills-side { margin: 14px 0 6px; font-size: 13px; opacity: .85; }
+.wp-pills-side { margin: 14px 0 6px; font-size: var(--ins-fs-small, 13px); opacity: .85; }
 
 /* ── Barre vita / fame con riempimento (resourceBarHtml) ───────────────────
    Il numero sta SOPRA il riempimento, con ombra per restare leggibile sia
@@ -32,12 +32,13 @@ body.light-theme .wp-mu-pills-head { border-bottom-color: #d0d7de; }
 .wp-res-hp > i { background: rgba(63, 185, 80, .55); }
 .wp-res-food > i { background: rgba(240, 136, 62, .55); }
 .wp-res-bar > b {
-  position: relative; display: block; padding: 0 7px; font-size: 11.5px; font-weight: 700;
-  color: #e6edf3; text-shadow: 0 1px 2px rgba(0, 0, 0, .65); white-space: nowrap;
+  position: relative; display: block; padding: 0 7px; font-size: var(--ins-fs-label, 12px); font-weight: 700;
+  color: var(--wp-ov-text, #e6edf3); text-shadow: 0 1px 2px rgba(0, 0, 0, .65); white-space: nowrap;
 }
-.wp-res-bar > b small { font-weight: 500; opacity: .75; font-size: 10px; }
+.wp-res-bar > b small { font-weight: 500; opacity: .75; font-size: var(--ins-fs-label, 12px); }
 body.light-theme .wp-res-bar { background: rgba(88, 96, 105, .14); }
 body.light-theme .wp-res-bar > b { color: #1f2328; text-shadow: none; }
-.wp-res-empty { background: none; color: #8b949e; text-align: left; }
+.wp-res-empty { background: none; color: var(--wp-ov-text-dim, #8b949e); text-align: left; }
 .wp-res-pair { display: inline-flex; align-items: center; gap: 6px; }
 .wp-res-pair .wp-res-bar { width: 110px; }
+.wp-mu-pills-head .wp-mu-count { padding-bottom: 0; }

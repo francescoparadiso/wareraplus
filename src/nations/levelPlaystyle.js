@@ -48,7 +48,7 @@ import { escapeHtml, flagImg } from '../mu/ui.js';
 
 const GROUPS = ['war', 'eco', 'mixed', 'undecided'];
 // Tinte per tema in nations.css (.wp-nat-page): sul chiaro quelle dello scuro sparivano.
-const GROUP_COLORS = { war: 'var(--ps-war)', eco: 'var(--ps-eco)', mixed: 'var(--ps-mixed)', undecided: 'var(--ps-undecided)' };
+const GROUP_COLORS = { war: 'var(--ins-war)', eco: 'var(--ins-eco)', mixed: 'var(--ins-mixed)', undecided: 'var(--ins-neutral)' };
 
 const MAX_COMPARE = 3;             // oltre, le colonne diventano illeggibili
 const BIN_KEY = 'we_nat_lv_bin';

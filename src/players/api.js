@@ -487,7 +487,7 @@ const NAT_KEYS = { weeklyUserDamages: 'wk', userDamages: 'dmg', userWealth: 'w',
  * /country-citizens (lo stesso di Statistiche nazioni, stessa cache di
  * sessione): il valore del giocatore è quello DI ADESSO (getUserLite),
  * quelli degli altri sono dell'ultimo giro del server, qualche ora fa al
- * massimo. Ritorna { n, partial, ranks: { rankingType: posizione } }.
+ * massimo. Ritorna { n, partial, ranks: { rankingType: posizione }, rows }.
  */
 export async function fetchNationRanks(lite) {
   if (!lite?.country) return null;
@@ -500,5 +500,6 @@ export async function fetchNationRanks(lite) {
     if (!Number.isFinite(mine)) continue;
     ranks[type] = 1 + rows.filter(r => (Number(r[key]) || 0) > mine).length;
   }
-  return { n: rows.length + 1, partial: !!data.partial, ranks };
+  // `rows` (gli altri cittadini) serve alla testata: classifica e profilo.
+  return { n: rows.length + 1, partial: !!data.partial, ranks, rows };
 }

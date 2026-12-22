@@ -421,20 +421,16 @@ function referralsCell(m) {
 }
 
 function rowHtml(m, position) {
-  // Il colore della riga segue la colonna su cui si ordina: se non è una
-  // classifica (nome, membri, nazione…) si ricade sul tier dei danni
-  // settimanali, il metro di paragone principale fra unità.
-  const tintRanking = m.rankings?.[sortId] || m.rankings?.muWeeklyDamages;
-  const tier = tierOf(tintRanking);
-
+  // Il livello del gioco (bronzo, argento, oro…) resta sul colore della
+  // posizione accanto a ogni valore: tingere tutta la riga copriva i numeri.
   const composition = compositionCell(m);
 
   return `
-    <div class="wp-mu-row${tier ? ` wp-mu-tint-${tier}` : ''}" data-mu-id="${escapeHtml(m._id)}" tabindex="0">
+    <div class="wp-mu-row" data-mu-id="${escapeHtml(m._id)}" tabindex="0">
       <span class="wp-mu-cell-pos">${position}</span>
       <span class="wp-mu-cell-name">
         ${avatarImg(m.avatarUrl, m.name, 'wp-mu-avatar wp-mu-avatar-sm')}
-        <span class="wp-mu-name-text">${escapeHtml(m.name)}</span>${m._id === getMeMeta()?.muId ? `<span class="wp-mu-mine" title="${escapeHtml(muT('mineUnit'))}">★</span>` : ''}${muTypeBadge(m, { short: true })}
+        <span class="wp-mu-name-box"><span><span class="wp-mu-name-text">${escapeHtml(m.name)}</span>${m._id === getMeMeta()?.muId ? `<span class="wp-mu-mine" title="${escapeHtml(muT('mineUnit'))}">★</span>` : ''}</span>${muTypeBadge(m, { short: true })}</span>
       </span>
       <span class="wp-mu-cell-country">
         ${flagImg(m.country)}

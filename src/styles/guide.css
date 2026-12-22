@@ -19,51 +19,32 @@
   width: 100%;
   overflow-y: auto;
   background: transparent;
-  color: #e6edf3;
+  color: var(--wp-ov-text, #e6edf3);
 }
 
 .wp-guide {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 26px 20px 90px;
 }
 
 /* ── Testata ───────────────────────────────────────────────── */
-.wp-guide-head { text-align: center; margin-bottom: 26px; }
-.wp-guide-title {
-  margin: 0 0 10px;
-  font-size: clamp(22px, 4vw, 32px);
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  color: var(--wp-ov-accent, #e6edf3);
-}
+.wp-guide-head { margin-bottom: 36px; }
 .wp-guide-intro {
-  margin: 0 auto;
   max-width: 62ch;
-  font-size: 14px;
-  line-height: 1.6;
-  color: #a9b4c0;
 }
 
 /* ── Griglia delle schede ──────────────────────────────────── */
 .wp-guide-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 14px;
+  gap: 36px 48px;
 }
 
+/* Un filo in cima al posto della scheda: undici riquadri uguali erano un
+   muro, e le altezze pareggiate lasciavano mezze schede vuote. */
 .wp-guide-card {
-  border: 1px solid #21262d;
-  border-radius: 12px;
-  padding: 14px 16px 12px;
-  /* Semi-trasparente di proposito: le particelle della sezione devono
-     restare percepibili sotto le schede, come nelle altre viste. */
-  background: rgba(13, 17, 23, 0.62);
-  transition: border-color .15s ease, transform .15s ease;
-}
-.wp-guide-card:hover {
-  border-color: var(--wp-ov-accent, #30363d);
-  transform: translateY(-1px);
+  border-top: 1px solid var(--ins-line, #21262d);
+  padding: 16px 0 0;
 }
 
 .wp-guide-card-head {
@@ -84,9 +65,9 @@
 }
 .wp-guide-card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--ins-fs-h4, 15px);
   font-weight: 700;
-  color: #e6edf3;
+  color: var(--wp-ov-text, #e6edf3);
 }
 
 .wp-guide-points {
@@ -98,9 +79,9 @@
   position: relative;
   padding-left: 14px;
   margin-bottom: 7px;
-  font-size: 13px;
+  font-size: var(--ins-fs-small, 13px);
   line-height: 1.5;
-  color: #a9b4c0;
+  color: var(--wp-ov-text-dim, #8b949e);
 }
 .wp-guide-points li:last-child { margin-bottom: 0; }
 .wp-guide-points li::before {
@@ -118,31 +99,12 @@
 /* ── Nota finale ───────────────────────────────────────────── */
 .wp-guide-tip {
   max-width: 74ch;
-  margin: 22px auto 0;
-  padding: 12px 14px;
-  border: 1px solid #21262d;
-  border-left: 3px solid var(--wp-ov-accent, #30363d);
-  border-radius: 8px;
-  background: rgba(13, 17, 23, 0.62);
-  font-size: 13px;
+  margin: 40px 0 0;
+  font-size: var(--ins-fs-small, 13px);
   line-height: 1.55;
-  color: #a9b4c0;
+  color: var(--wp-ov-text-dim, #8b949e);
 }
-
-/* ── Tema chiaro ───────────────────────────────────────────── */
-body.light-theme #wp-guide-root { color: #1a1a1a; }
-body.light-theme .wp-guide-intro,
-body.light-theme .wp-guide-points li,
-body.light-theme .wp-guide-tip { color: #4a5560; }
-body.light-theme .wp-guide-card,
-body.light-theme .wp-guide-tip {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: #d8dee6;
-}
-body.light-theme .wp-guide-tip { border-left-color: var(--wp-ov-accent, #d8dee6); }
-body.light-theme .wp-guide-card-title { color: #1a1a1a; }
 
 @media (max-width: 768px) {
-  .wp-guide { padding: 18px 14px 80px; }
   .wp-guide-grid { grid-template-columns: 1fr; }
 }

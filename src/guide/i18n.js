@@ -65,7 +65,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Military Units",
         b: [
-          "Directory of every unit, sortable columns, rows tinted by tier.",
+          "Directory of every unit, sortable columns, with each unit’s rank coloured by tier.",
           "The Composition column says how many members come from each nation and marks the de facto unit of a country.",
           "A unit card shows six leaderboards, the composition by nationality and the member list.",
         ],
@@ -161,7 +161,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Unità Militari",
         b: [
-          "Elenco di tutte le unità, colonne ordinabili, righe tinte per tier.",
+          "Elenco di tutte le unità, colonne ordinabili, posizione in classifica colorata per tier.",
           "La colonna Composizione dice quanti membri arrivano da ogni nazione e segnala l'unità de facto di un paese.",
           "La scheda di un'unità mostra sei classifiche, la composizione per nazionalità e i membri.",
         ],
@@ -257,7 +257,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Unidades militares",
         b: [
-          "Directorio de todas las unidades, columnas ordenables, filas coloreadas por nivel.",
+          "Directorio de todas las unidades, columnas ordenables, puesto en la clasificación coloreado por nivel.",
           "La columna Composición dice cuántos miembros vienen de cada nación y marca la unidad de facto de un país.",
           "La ficha de una unidad muestra seis clasificaciones, la composición por nacionalidad y los miembros.",
         ],
@@ -353,7 +353,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Militäreinheiten",
         b: [
-          "Verzeichnis aller Einheiten, sortierbare Spalten, nach Tier eingefärbte Zeilen.",
+          "Verzeichnis aller Einheiten, sortierbare Spalten, Rangplatz nach Tier eingefärbt.",
           "Die Spalte Zusammensetzung nennt die Mitglieder je Nation und markiert die De-facto-Einheit eines Landes.",
           "Die Einheitenkarte zeigt sechs Ranglisten, die Zusammensetzung nach Nationalität und die Mitglieder.",
         ],
@@ -449,7 +449,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Unités militaires",
         b: [
-          "Annuaire de toutes les unités, colonnes triables, lignes teintées par palier.",
+          "Annuaire de toutes les unités, colonnes triables, rang coloré par palier.",
           "La colonne Composition indique les membres par nation et signale l'unité de facto d'un pays.",
           "La fiche d'une unité montre six classements, la composition par nationalité et les membres.",
         ],
@@ -545,7 +545,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Militaire eenheden",
         b: [
-          "Overzicht van alle eenheden, sorteerbare kolommen, rijen gekleurd per tier.",
+          "Overzicht van alle eenheden, sorteerbare kolommen, plaats in de ranglijst gekleurd per tier.",
           "De kolom Samenstelling toont de leden per natie en markeert de de facto eenheid van een land.",
           "De eenheidskaart toont zes ranglijsten, de samenstelling per nationaliteit en de leden.",
         ],
@@ -641,7 +641,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Militära enheter",
         b: [
-          "Katalog över alla enheter, sorterbara kolumner, rader färgade per tier.",
+          "Katalog över alla enheter, sorterbara kolumner, placeringen färgad per tier.",
           "Kolumnen Sammansättning visar medlemmar per nation och märker ut ett lands de facto-enhet.",
           "Enhetskortet visar sex topplistor, sammansättning per nationalitet och medlemmarna.",
         ],
@@ -737,7 +737,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "Unidades militares",
         b: [
-          "Diretório de todas as unidades, colunas ordenáveis, linhas coloridas por nível.",
+          "Diretório de todas as unidades, colunas ordenáveis, posição na classificação colorida por nível.",
           "A coluna Composição diz quantos membros vêm de cada nação e assinala a unidade de facto de um país.",
           "A ficha de uma unidade mostra seis classificações, a composição por nacionalidade e os membros.",
         ],
@@ -833,7 +833,7 @@ export const GUIDE_DICT = {
       mu: {
         t: "الوحدات العسكرية",
         b: [
-          "دليل بكل الوحدات، بأعمدة قابلة للترتيب وصفوف ملوّنة حسب المستوى.",
+          "دليل بكل الوحدات، بأعمدة قابلة للترتيب ومركز ملوّن حسب المستوى.",
           "عمود التركيب يبيّن عدد الأعضاء من كل دولة ويشير إلى الوحدة الفعلية للبلد.",
           "بطاقة الوحدة تعرض ستة تصنيفات، والتركيب حسب الجنسية، والأعضاء.",
         ],

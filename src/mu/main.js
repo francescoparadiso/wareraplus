@@ -25,6 +25,7 @@ import { escapeHtml } from './ui.js';
 import { trackEvent } from '../shared/analytics.js';
 import { haSessionePlus } from '../app/privateOverlay.js';
 import { loadModule } from '../shared/lazyModule.js';
+import { wireTabKeys } from '../shared/insHead.js';
 import { syncBack, updateBackParams } from '../app/backNav.js';
 
 let rootEl = null;
@@ -173,15 +174,16 @@ function render() {
         <h1 class="wp-mu-title">${escapeHtml(muT('title'))}</h1>
         <div class="wp-mu-subtitle">${directory.length} ${escapeHtml(muT('subtitle'))}${stamp ? ` · ${escapeHtml(stamp)}` : ''}</div>
       </header>
-      <nav class="wp-mu-tabs">
-        <button type="button" class="wp-mu-tab${tab === 'list' ? ' active' : ''}" data-tab="list">${escapeHtml(muT('tabList'))}</button>
-        <button type="button" class="wp-mu-tab${tab === 'ranking' ? ' active' : ''}" data-tab="ranking">${escapeHtml(muT('tabRanking'))}</button>
-        <button type="button" class="wp-mu-tab${tab === 'compare' ? ' active' : ''}" data-tab="compare">⚔ ${escapeHtml(muT('tabCompare'))}</button>
-        ${bilancio ? `<button type="button" class="wp-mu-tab wp-mu-tab-riservata${tab === 'wealth' ? ' active' : ''}" data-tab="wealth">🔒 ${escapeHtml(muT('tabWealth'))}</button>` : ''}
+      <nav class="wp-mu-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="${tab === 'list'}" tabindex="${tab === 'list' ? 0 : -1}" class="wp-mu-tab${tab === 'list' ? ' active' : ''}" data-tab="list">${escapeHtml(muT('tabList'))}</button>
+        <button type="button" role="tab" aria-selected="${tab === 'ranking'}" tabindex="${tab === 'ranking' ? 0 : -1}" class="wp-mu-tab${tab === 'ranking' ? ' active' : ''}" data-tab="ranking">${escapeHtml(muT('tabRanking'))}</button>
+        <button type="button" role="tab" aria-selected="${tab === 'compare'}" tabindex="${tab === 'compare' ? 0 : -1}" class="wp-mu-tab${tab === 'compare' ? ' active' : ''}" data-tab="compare">⚔ ${escapeHtml(muT('tabCompare'))}</button>
+        ${bilancio ? `<button type="button" role="tab" aria-selected="${tab === 'wealth'}" tabindex="${tab === 'wealth' ? 0 : -1}" class="wp-mu-tab wp-mu-tab-riservata${tab === 'wealth' ? ' active' : ''}" data-tab="wealth">🔒 ${escapeHtml(muT('tabWealth'))}</button>` : ''}
       </nav>
       <div id="wp-mu-view"></div>
     </div>`;
 
+  wireTabKeys(rootEl);
   rootEl.querySelectorAll('.wp-mu-tab').forEach(btn => {
     btn.addEventListener('click', () => {
       tab = btn.dataset.tab;

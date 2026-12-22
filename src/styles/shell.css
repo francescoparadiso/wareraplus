@@ -731,6 +731,11 @@ body.light-theme .wp-nations-overlay { --wp-ov-accent: #0e7479; }
 .wp-battles-overlay { --wp-ov-accent: #db6d28; } /* Battaglie: arancio bruciato */
 .wp-players-overlay { --wp-ov-accent: #ec4899; } /* Giocatori: rosa */
 body.light-theme .wp-players-overlay { --wp-ov-accent: #be185d; }
+/* Tinte sotto 4,5:1 come testo sul loro fondo (colonna ordinata, numero
+   della testata): la stessa tinta, un gradino più in là. */
+body.light-theme .wp-economy-overlay { --wp-ov-accent: #1a7f37; }
+body.light-theme .wp-mu-overlay { --wp-ov-accent: #c02a30; }
+body.light-theme .wp-guide-overlay { --wp-ov-accent: #8a5d00; }
 .wp-accordi-overlay { --wp-ov-accent: #00d4ff; } /* Accordi: il ciano dei NAP sulla mappa */
 body.light-theme .wp-accordi-overlay { --wp-ov-accent: #0077a3; }
 .wp-tournament-overlay { --wp-ov-accent: #a3e635; } /* Tornei: lime */
@@ -753,6 +758,10 @@ body.light-theme .wp-battles-overlay { --wp-ov-accent: #9a4811; }
    canvas, il resto del suo chrome resta il suo. */
 #bloc-stats-page {
   --wp-ov-accent: #a371f7;                       /* viola */
+  --wp-ov-bg: #0d1117;
+  --wp-ov-bg-light: #f4f6fa;
+  background: var(--ins-bg);
+  color: var(--wp-ov-text);
   /* Il padding inferiore inline (20px) sommato ai margini della tabella
      lasciava una fascia vuota sotto la barra di scorrimento orizzontale
      a fine pagina: il contenuto deve chiudere la schermata. !important
@@ -824,7 +833,6 @@ body.light-theme .wp-political-overlay {
 /* Testata di sezione: stessa scala tipografica in Eco e Unità Militari.
    News resta fuori di proposito — la sua testata è in serif da prima
    pagina, è la sua identità, non una disomogeneità da correggere. */
-.wp-political-overlay .wp-eco-title,
 .wp-political-overlay .wp-mu-title {
   font-size: clamp(22px, 3.4vw, 30px);
   font-weight: 800;
@@ -832,7 +840,6 @@ body.light-theme .wp-political-overlay {
   margin: 0;
   color: var(--wp-ov-text);
 }
-.wp-political-overlay .wp-eco-subtitle,
 .wp-political-overlay .wp-mu-subtitle {
   margin-top: 4px;
   font-size: 12.5px;

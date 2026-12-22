@@ -35,6 +35,7 @@ import { renderWarExpenses, wireWarExpenses, getExpensesLinkState, setExpensesLi
 import { renderWars, wireWars, getWarsLinkState, openWar, setWarsLinkState, takeWarsFocus } from './wars.js';
 import { loadBlocHistory } from './alliances.js';
 import { trackEvent } from '../shared/analytics.js';
+import { wireTabKeys } from '../shared/insHead.js';
 import { syncBack, updateBackParams } from '../app/backNav.js';
 
 let _container = null;
@@ -67,12 +68,12 @@ function shellHtml() {
     <div class="wp-btl">
       <header class="wp-btl-head">
         <h1 class="wp-btl-title">${btlT('title')}</h1>
-        <p class="wp-btl-sub">${btlT('subtitle')}</p>
+        <p class="wp-btl-headsub">${btlT('subtitle')}</p>
       </header>
       <nav class="wp-btl-tabs" role="tablist">
         ${TABS.map(t => `
           <button type="button" role="tab" class="wp-btl-tab${_tab === t.id ? ' active' : ''}"
-                  data-tab="${t.id}" aria-selected="${_tab === t.id}">${btlT(t.key)}</button>`).join('')}
+                  data-tab="${t.id}" aria-selected="${_tab === t.id}" tabindex="${_tab === t.id ? 0 : -1}">${btlT(t.key)}</button>`).join('')}
       </nav>
       <div class="wp-btl-body" id="wp-btl-body">
         <div class="wp-btl-loading">${btlT('loading')}</div>
@@ -134,6 +135,7 @@ function copyLink(a) {
 
 const _delegated = new WeakSet();
 function wireLinks(container) {
+  wireTabKeys(container);
   if (_delegated.has(container)) return;
   _delegated.add(container);
   container.addEventListener('click', (e) => {
@@ -247,6 +249,7 @@ function switchTab(id) {
     const on = b.dataset.tab === id;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
   });
   paintBody();
   ensureData();

@@ -29,16 +29,6 @@
   line-height: 1.45;
 }
 
-/* Gli stili di gioco: una tinta per gruppo in tutta la scheda, ma due valori
-   per tema. Sul chiaro il verde e il giallo dello scuro stavano sotto 2,5:1. */
-.wp-nat-page {
-  --ps-war: #ec5a5e; --ps-eco: #3fb950; --ps-mixed: #e3b341; --ps-undecided: #7d8590;
-  --nat-up: #57ab5a; --nat-down: #f0686b;
-}
-body.light-theme .wp-nat-page {
-  --ps-war: #cf222e; --ps-eco: #1a7f37; --ps-mixed: #9a6700; --ps-undecided: #6e7781;
-  --nat-up: #1a7f37; --nat-down: #cf222e;
-}
 .wp-nat-page :is(button, a, select, input):focus-visible { outline: 2px solid var(--wp-ov-accent, #39d0d8); outline-offset: 2px; }
 
 .wp-nat-masthead { margin-bottom: 20px; }
@@ -171,17 +161,16 @@ body.light-theme .wp-nat-crow > :first-child {
 /* ── Confronto 1 vs 2 ──────────────────────────────────────── */
 .wp-nat-hint { margin: 0 0 12px; font-size: var(--ins-fs-small, 13px); color: var(--wp-ov-text-dim, #8b949e); }
 .wp-nat-sides { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 18px; }
+.wp-nat-side h4 > span { margin-inline-start: 6px; }
 .wp-nat-side {
   flex: 1; min-width: 240px;
-  padding: 12px;
-  background: var(--wp-ov-surface, #161b22);
-  border: 1px solid var(--wp-ov-border, #30363d);
-  border-radius: var(--wp-ov-radius, 12px);
+  padding: 12px 0;
+  border-top: 2px solid var(--ins-line);
 }
 .wp-nat-side h4 { margin: 0 0 8px; font-size: var(--ins-fs-small, 13px);  color: var(--wp-ov-text-dim, #8b949e); }
 .wp-nat-side h4 span { color: var(--wp-ov-text, #e6edf3); font-weight: 800; }
-.wp-nat-side-a { border-left: 3px solid #58a6ff; }
-.wp-nat-side-b { border-left: 3px solid #f0883e; }
+.wp-nat-side-a { border-top-color: var(--vs-a, #58a6ff); }
+.wp-nat-side-b { border-top-color: var(--vs-b, #f0883e); }
 .wp-nat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .wp-nat-chip {
   display: inline-flex; align-items: center; gap: 6px;
@@ -195,11 +184,9 @@ body.light-theme .wp-nat-crow > :first-child {
 .wp-nat-chip-b { border-color: #f0883e; }
 .wp-nat-chip-x { color: var(--wp-ov-text-dim, #8b949e); font-size: var(--ins-fs-label, 12px); }
 .wp-nat-reset {
-  padding: 8px 14px;
-  background: rgba(248, 81, 73, .12);
-  border: 1px solid rgba(248, 81, 73, .4);
-  border-radius: 8px;
-  color: #f85149; font-size: var(--ins-fs-small, 13px); font-weight: 600; cursor: pointer;
+  min-height: 32px; padding: 4px 0;
+  background: none; border: 0;
+  color: var(--wp-ov-text-dim); font-size: var(--ins-fs-small, 13px); font-weight: 600; cursor: pointer;
 }
 
 /* Il confronto 1 vs 2 (barre, tabellone, chi vince) è disegnato dal versus
@@ -212,17 +199,15 @@ body.light-theme .wp-nat-crow > :first-child {
 .wp-nat-pickers {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 24px 40px;
 }
 .wp-nat-picker {
   min-width: 0;
-  padding: 12px;
-  background: var(--wp-ov-surface, #161b22);
-  border: 1px solid var(--wp-ov-border, #30363d);
-  border-radius: var(--wp-ov-radius, 12px);
+  padding: 14px 0 0;
+  border-top: 2px solid var(--ins-line);
 }
-.wp-nat-picker-a { border-left: 3px solid #58a6ff; }
-.wp-nat-picker-b { border-left: 3px solid #f0883e; }
+.wp-nat-picker-a { border-top-color: var(--vs-a, #58a6ff); }
+.wp-nat-picker-b { border-top-color: var(--vs-b, #f0883e); }
 .wp-nat-picker h4 {
   margin: 0 0 8px;
   font-size: var(--ins-fs-small, 13px);
@@ -248,16 +233,16 @@ body.light-theme .wp-nat-crow > :first-child {
 .wp-nat-pick {
   display: flex; align-items: center; gap: 8px;
   padding: 7px 10px;
-  background: var(--wp-ov-surface, #161b22);
-  border: 1px solid var(--wp-ov-border, #30363d);
-  border-radius: 9px;
+  background: transparent;
+  border: 1px solid var(--ins-line);
+  border-radius: var(--ins-r, 8px);
   color: inherit; font-size: var(--ins-fs-small, 13px); cursor: pointer; text-align: left;
 }
 .wp-nat-pick:hover { border-color: var(--wp-ov-accent, #39d0d8); }
 .wp-nat-pick-a { border-color: #58a6ff; }
 .wp-nat-pick-b { border-color: #f0883e; }
 .wp-nat-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.wp-nat-pick-val { color: #58a6ff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wp-nat-pick-val { color: var(--wp-ov-text-dim); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ── Grafici ───────────────────────────────────────────────── */
 .wp-nat-chart-grid, .wp-nat-charts {
@@ -290,78 +275,9 @@ body.light-theme .wp-nat-crow > :first-child {
    A sinistra la nazione dentro la classifica del danno, a destra il suo
    profilo su un asse solo. L'accento della sezione vuol dire una cosa:
    «questa nazione». */
-.wp-nat-topline { display: flex; justify-content: space-between; gap: 16px; margin: -14px 0 4px; }
-.wp-nat-link {
-  min-height: 36px; padding: 0; background: none; border: 0;
-  color: var(--wp-ov-text-dim, #8b949e); font: inherit; font-size: var(--ins-fs-body, 14px); font-weight: 500; cursor: pointer;
-}
-.wp-nat-link:hover { color: var(--wp-ov-text, #e6edf3); text-decoration: underline; text-underline-offset: 4px; }
 #wp-nat-political { color: var(--wp-ov-accent, #39d0d8); }
-
-.wp-nat-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 40px 88px; align-items: center; }
-
-.wp-nat-ladder { min-width: 0; }
-.wp-nat-ladder ol { list-style: none; margin: 0; padding: 0; }
-.wp-nat-cap { margin: 0 0 6px; text-align: right; font-size: var(--ins-fs-small, 13px); color: var(--wp-ov-text-dim, #8b949e); }
-.wp-nat-near button, .wp-nat-me { display: grid; grid-template-columns: 46px 64px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
-.wp-nat-near button {
-  grid-template-columns: 46px 64px minmax(0, 1fr) auto 82px;
-  width: 100%; min-height: 36px; padding: 0; background: none; border: 0;
-  color: var(--wp-ov-text-dim, #8b949e); font: inherit; font-size: var(--ins-fs-body, 14px); text-align: start; cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-.wp-nat-near-flag { width: 24px; height: auto; border-radius: 3px; justify-self: end; }
-.wp-nat-near-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wp-nat-near button:hover .wp-nat-near-name { color: var(--wp-ov-text, #e6edf3); text-decoration: underline; text-underline-offset: 4px; }
-.wp-nat-near-gap { font-size: var(--ins-fs-label, 12px); }
-.wp-nat-near-val { text-align: right; color: var(--wp-ov-text, #e6edf3); }
-
-.wp-nat-me { padding: 18px 0 20px; }
-.wp-nat-me-flag { width: 64px; height: auto; border-radius: 6px; }
-.wp-nat-me-name { margin: 0; font-size: 46px; line-height: 1.02; font-weight: 700; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.wp-nat-me.lg .wp-nat-me-name { font-size: 34px; }
-.wp-nat-me.xl .wp-nat-me-name { font-size: 25px; letter-spacing: -.02em; }
-.wp-nat-me-val { font-size: 46px; line-height: 1.02; font-weight: 700; letter-spacing: -.035em; color: var(--wp-ov-accent, #39d0d8); }
-.wp-nat-me-pos .wp-nat-pos { display: flex; flex-direction: column; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--wp-ov-text, #e6edf3); }
-.wp-nat-me-pos .wp-nat-rank-move { margin: 0; font-size: var(--ins-fs-label, 12px); }
-.wp-nat-me-today { grid-column: 3 / -1; min-height: 20px; margin-top: 4px; text-align: right; font-size: var(--ins-fs-body, 14px); color: var(--wp-ov-text-dim, #8b949e); }
-.wp-nat-me-today strong { color: var(--wp-ov-text, #e6edf3); font-weight: 600; unicode-bidi: isolate; }
-
-.wp-nat-pos { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); white-space: nowrap; }
+.wp-nat-mix-lab b::first-letter { text-transform: uppercase; }
 .wp-nat-statcard-value { font-variant-numeric: tabular-nums; }
-
-/* Il profilo. La linea di metà classifica è una sola dall'alto in basso: sta
-   sull'elenco (::before) e non sulle righe, così non si spezza fra i gruppi. */
-.wp-nat-prof { --pl: 176px; --pv: 74px; --pr: 74px; --pg: 104px; position: relative; min-width: 0; }
-.wp-nat-prof::before {
-  content: ''; position: absolute; top: 18px; bottom: 28px;
-  left: calc(var(--pg) + var(--pl) + var(--pv) + 24px + (100% - var(--pg) - var(--pl) - var(--pv) - var(--pr) - 48px) / 2);
-  width: 1px; background: var(--wp-ov-text-dim, #8b949e); opacity: .45;
-}
-.wp-nat-prof-axis { padding: 0 calc(var(--pr) + 24px) 0 calc(var(--pg) + var(--pl) + var(--pv) + 24px); font-size: var(--ins-fs-tick, 11px); color: var(--wp-ov-text-dim, #8b949e); }
-.wp-nat-prof-axis span { display: flex; justify-content: space-between; }
-.wp-nat-prof-axis i { font-style: normal; }
-.wp-nat-prof-group { display: grid; grid-template-columns: var(--pg) minmax(0, 1fr); padding: 5px 0; }
-.wp-nat-prof-title { line-height: 25px; font-size: var(--ins-fs-body, 14px); font-weight: 600; }
-.wp-nat-prof-title::first-letter, .wp-nat-prof-row dt::first-letter, .wp-nat-mix-lab b::first-letter { text-transform: uppercase; }
-.wp-nat-prof dl { margin: 0; }
-.wp-nat-prof dd { margin: 0; }
-.wp-nat-prof-row {
-  position: relative; display: grid; align-items: center; min-height: 25px;
-  grid-template-columns: var(--pl) var(--pv) minmax(0, 1fr) var(--pr);
-  font-size: var(--ins-fs-body, 14px); line-height: 1.2;
-}
-.wp-nat-prof-row:hover { background: var(--ins-hover); }
-.wp-nat-prof-row dt { color: var(--wp-ov-text-dim, #8b949e); }
-.wp-nat-prof-val { text-align: right; font-weight: 600; }
-.wp-nat-prof-line { position: relative; height: 100%; margin: 0 24px !important; }
-.wp-nat-prof-line i { position: absolute; top: 50%; background: var(--wp-ov-accent, #39d0d8); }
-.wp-nat-prof-bar { height: 2px; margin-top: -1px; opacity: .5; }
-.wp-nat-prof-dot { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; }
-.wp-nat-prof-pos { text-align: right; }
-/* La posizione sull'asse, a parole, per chi non vede il disegno. */
-.wp-nat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.wp-nat-prof-note { margin: 8px 0 0; font-size: var(--ins-fs-label, 12px); line-height: 1.45; color: var(--wp-ov-text-dim, #8b949e); }
 
 /* ── Scheda nazione: «Stile di gioco» ─────────────────────────── */
 .wp-nat-mix-bar { display: flex; gap: 3px; height: 18px; }
@@ -399,7 +315,7 @@ body.light-theme .wp-nat-crow > :first-child {
 .wp-nat-topd-track i { display: block; height: 100%; }
 
 @media (max-width: 1180px) {
-  .wp-nat-top, .wp-nat-pair { grid-template-columns: minmax(0, 1fr); }
+  .wp-nat-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .wp-nat-mix-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
@@ -532,8 +448,8 @@ body.light-theme .wp-nat-ccard-stats { border-top-color: #e3e7ee; }
   padding: 3px 9px; border-radius: 6px;
   font-size: var(--ins-fs-label, 12px); font-weight: 500; white-space: nowrap;
 }
-.wp-nat-ps-war { color: #f85149; background: rgba(248, 81, 73, .12); }
-.wp-nat-ps-eco { color: #3fb950; background: rgba(63, 185, 80, .12); }
+.wp-nat-ps-war { color: var(--ins-war); background: color-mix(in srgb, var(--ins-war) 10%, transparent); }
+.wp-nat-ps-eco { color: var(--ins-eco); background: color-mix(in srgb, var(--ins-eco) 10%, transparent); }
 .wp-nat-ps-mixed { color: #e3b341; background: rgba(227, 179, 65, .12); }
 .wp-nat-ps-undecided { color: #8b949e; background: rgba(139, 148, 158, .1); }
 
@@ -774,10 +690,9 @@ body.light-theme .wp-nat-trend-cursor { stroke: rgba(0, 0, 0, .3); }
 .wp-nat-lab-flag { width: 17px; height: 12px; object-fit: cover; border-radius: 2px; flex: 0 0 auto; }
 .wp-nat-lab-name { flex: 0 0 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-nat-lab-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--ins-bg, #0d1117); overflow: hidden; }
-.wp-nat-lab-bar > span { display: block; height: 100%; background: #e3b341; border-radius: 3px; }
+.wp-nat-lab-bar > span { display: block; height: 100%; background: var(--ins-mixed); border-radius: 3px; }
 .wp-nat-lab-num { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--wp-ov-text-dim, #8b949e); }
 
-body.light-theme .wp-nat-lab-bar > span { background: #9c6b1f; }
 
 /* WarEra+ — telefono (audit mobile 2026-09-24). In FONDO al file apposta:
    a parità di specificità vince la regola che viene dopo, e scritto più
@@ -785,23 +700,6 @@ body.light-theme .wp-nat-lab-bar > span { background: #9c6b1f; }
 @media (max-width: 560px) {
   .wp-nat-page { padding: 20px 16px 88px; }
   .wp-nat-tabs { gap: 0 20px; }
-  .wp-nat-topline { margin: -8px 0 8px; }
-  .wp-nat-link { min-height: 44px; }
-  .wp-nat-top { row-gap: 28px; }
-  .wp-nat-far { display: none; }
-  .wp-nat-near button { grid-template-columns: 34px 36px minmax(0, 1fr) auto 66px; column-gap: 8px; min-height: 40px; }
-  .wp-nat-me { grid-template-columns: 34px 36px minmax(0, 1fr) auto; column-gap: 8px; padding: 12px 0; }
-  .wp-nat-me-flag { width: 36px; border-radius: 4px; }
-  .wp-nat-me-name, .wp-nat-me-val { font-size: 29px; }
-  .wp-nat-me.lg .wp-nat-me-name { font-size: 21px; }
-  .wp-nat-me.xl .wp-nat-me-name { font-size: 17px; }
-  .wp-nat-me-pos .wp-nat-pos { font-size: 14px; }
-  .wp-nat-prof { --pg: 0px; --pl: 128px; --pv: 60px; --pr: 58px; }
-  .wp-nat-prof-line { margin: 0 14px !important; }
-  .wp-nat-prof-axis { padding: 0 calc(var(--pr) + 14px) 0 calc(var(--pl) + var(--pv) + 14px); }
-  .wp-nat-prof::before { left: calc(var(--pl) + var(--pv) + 14px + (100% - var(--pl) - var(--pv) - var(--pr) - 28px) / 2); bottom: 46px; }
-  .wp-nat-prof-group { grid-template-columns: minmax(0, 1fr); }
-  .wp-nat-prof-row { min-height: 28px; font-size: var(--ins-fs-small, 13px); }
   .wp-nat-pill-stats, .wp-nat-trend-stats, .wp-nat-lab-tiles { gap: 14px 28px; }
   .wp-nat-table { --wp-nat-cols: minmax(118px, 1.2fr) repeat(15, minmax(68px, .75fr)); }
   .wp-nat-ctable { --wp-nat-ccols: minmax(118px, 1.3fr) 48px 40px 56px 86px repeat(5, minmax(70px, .8fr)); }
@@ -911,9 +809,9 @@ body.light-theme .wp-nat-mut-row > :first-child, body.light-theme .wp-nat-ecot-r
 /* Guerra / misto / eco: una barra sola, stessi colori delle pastiglie dello
    stile di gioco (rosso, giallo, verde). */
 .wp-nat-mut-split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--ins-bg, #0d1117); }
-.wp-nat-mut-war { background: #e5484d; }
-.wp-nat-mut-mix { background: #e3b341; }
-.wp-nat-mut-eco { background: #3fb950; }
+.wp-nat-mut-war { background: var(--ins-war); }
+.wp-nat-mut-mix { background: var(--ins-mixed); }
+.wp-nat-mut-eco { background: var(--ins-eco); }
 
 /* Importo ricevuto: barra proporzionale al massimo dietro al numero. */
 .wp-nat-ecot-bar { position: relative; display: block; }
@@ -958,27 +856,26 @@ body.light-theme .wp-nat-cmpt-row > :first-child { background: var(--wp-ov-bg-li
 .wp-nat-cmpt-key.on { color: var(--wp-ov-accent, #39d0d8); font-weight: 700; }
 /* Tutte le nazioni, in un riquadro che scorre: l'intestazione resta ferma in
    alto (sticky, vale la regola di .wp-nat-mut-head) e il nome a sinistra. */
-.wp-nat-cmpt-scroll { max-height: 560px; overflow: auto; border: 1px solid var(--wp-ov-border, #30363d); border-radius: 10px; }
+.wp-nat-cmpt-scroll { max-height: 560px; overflow: auto; border-block: 1px solid var(--ins-line); }
 .wp-nat-rank { min-width: 28px; color: var(--wp-ov-text-dim, #8b949e); font-variant-numeric: tabular-nums; }
 
 /* ── v0.28.3: Eserciti di Stato (src/nations/stateArmies.js) ── */
 .wp-nat-sa-wrap { overflow-x: auto; margin-top: 8px; }
-.wp-nat-sa { width: 100%; border-collapse: collapse; font-size: var(--ins-fs-small, 13px); }
-.wp-nat-sa th { text-align: left; font-size: var(--ins-fs-label, 12px);  color: #8b949e; padding: 6px 8px; border-bottom: 1px solid #30363d; white-space: nowrap; }
-.wp-nat-sa td { padding: 6px 8px; border-bottom: 1px solid rgba(48, 54, 61, .6); white-space: nowrap; }
+.wp-nat-sa { width: 100%; border-collapse: collapse; font-size: var(--ins-fs-body, 14px); }
+.wp-nat-sa th { text-align: left; font-size: var(--ins-fs-label, 12px);  font-weight: 500; color: var(--wp-ov-text-dim); padding: 8px; border-bottom: 1px solid var(--ins-line); white-space: nowrap; }
+.wp-nat-sa td { padding: 9px 8px; border-bottom: 1px solid var(--ins-line-soft); white-space: nowrap; }
 .wp-nat-sa .wp-nat-num { text-align: right; font-variant-numeric: tabular-nums; }
 .wp-nat-sa a.wp-nat-cname { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
 .wp-nat-sa a.wp-nat-cname:hover .wp-nat-cnick { text-decoration: underline; }
-.wp-nat-sa-offered td { opacity: .8; font-style: italic; }
-.wp-nat-sa-ended td { opacity: .5; }
-.wp-nat-sa-days { display: flex; align-items: flex-end; gap: 6px; height: 70px; margin: 10px 0 4px; }
-.wp-nat-sa-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; flex: 0 0 34px; }
-.wp-nat-sa-bar { display: block; width: 18px; border-radius: 3px 3px 0 0; background: #d4a72c; }
-.wp-nat-sa-dlab { font-size: var(--ins-fs-label, 12px); color: #8b949e; margin-top: 3px; }
+.wp-nat-sa :is(.wp-nat-sa-offered, .wp-nat-sa-ended) td { color: var(--wp-ov-text-dim); }
+.wp-nat-sa-days { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin: 12px 0 8px; }
+.wp-nat-sa-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; flex: 1 1 0; min-width: 0; max-width: 40px; }
+.wp-nat-sa-bar { display: block; width: 100%; max-width: 18px; border-radius: 3px 3px 0 0; background: var(--ins-mixed); }
+.wp-nat-sa-dlab { font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim); margin-top: 3px; white-space: nowrap; }
 /* v0.28.3: posizione in classifica rispetto a ieri (paintRankTrend in nationDetail.js) */
 .wp-nat-rank-move { font-weight: 700; margin-left: 2px; }
-.wp-nat-rank-move.up { color: var(--nat-up); }
-.wp-nat-rank-move.down { color: var(--nat-down); }
+.wp-nat-rank-move.up { color: var(--ins-up); }
+.wp-nat-rank-move.down { color: var(--ins-down); }
 .wp-nat-rank-move.same { color: inherit; font-weight: 400; }
 
 /* Cursore dei grafici a linea dell'Economia (ecoSection.js: lineChartHtml).
