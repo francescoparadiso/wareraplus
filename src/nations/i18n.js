@@ -14,7 +14,14 @@ import { getLang } from '../shared/i18n.js';
 
 const N_DICT = {
   en: {
-    grpState: 'Diplomacy and territory',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Weekly damage",
+    totalFull: "Total damage",
+    profNote: "Each row places the nation among all {n}: the line is the middle of the table, further right means a higher value.",
+    profTip: "Higher than {n} of the other {t} nations",
+    lvUnit: "Each square is one citizen.",
+    topTitle: "Who deals the damage",
+    topShare: "The top {n} deal {p} of this week’s damage.",
     title: 'Nation Statistics', tabOverview: 'Overview', tabCompare: '1 vs 2', tabCharts: 'Charts',
     nation: 'Nation', nations: 'nations', back: 'Back to the list', search: 'Search a nation…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -103,7 +110,14 @@ const N_DICT = {
     trendGroupFill: "Where a nation has no record yet at the start, its first known value is used instead.",
   },
   it: {
-    grpState: 'Diplomazia e territorio',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Danni settimanali",
+    totalFull: "Danni totali",
+    profNote: "Ogni riga mette la nazione fra tutte le {n}: la linea è metà classifica, più a destra il valore è più alto.",
+    profTip: "Più alto di {n} delle altre {t} nazioni",
+    lvUnit: "Ogni quadratino è un cittadino.",
+    topTitle: "Chi porta il danno",
+    topShare: "I primi {n} fanno il {p} del danno di questa settimana.",
     title: 'Statistiche nazioni', tabOverview: 'Panoramica', tabCompare: '1 vs 2', tabCharts: 'Grafici',
     nation: 'Nazione', nations: 'nazioni', back: "Torna all'elenco", search: 'Cerca una nazione…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -192,7 +206,14 @@ const N_DICT = {
     trendGroupFill: "Dove una nazione non ha ancora uno storico all’inizio, si usa il suo primo valore noto.",
   },
   es: {
-    grpState: 'Diplomacia y territorio',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Daño semanal",
+    totalFull: "Daño total",
+    profNote: "Cada fila sitúa a la nación entre las {n}: la línea es la mitad de la tabla; más a la derecha, valor más alto.",
+    profTip: "Más alto que {n} de las otras {t} naciones",
+    lvUnit: "Cada cuadrado es un ciudadano.",
+    topTitle: "Quién hace el daño",
+    topShare: "Los {n} primeros hacen el {p} del daño de esta semana.",
     title: 'Estadísticas de naciones', tabOverview: 'Resumen', tabCompare: '1 vs 2', tabCharts: 'Gráficos',
     nation: 'Nación', nations: 'naciones', back: 'Volver al listado', search: 'Buscar una nación…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -281,7 +302,14 @@ const N_DICT = {
     trendGroupFill: "Donde una nación aún no tiene registro al principio, se usa su primer valor conocido.",
   },
   de: {
-    grpState: 'Diplomatie und Gebiet',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Wochenschaden",
+    totalFull: "Gesamtschaden",
+    profNote: "Jede Zeile zeigt die Nation unter allen {n}: Die Linie ist die Tabellenmitte, weiter rechts ist der Wert höher.",
+    profTip: "Höher als {n} der anderen {t} Nationen",
+    lvUnit: "Jedes Quadrat ist ein Bürger.",
+    topTitle: "Wer den Schaden macht",
+    topShare: "Die ersten {n} machen {p} des Schadens dieser Woche.",
     title: 'Nationsstatistiken', tabOverview: 'Überblick', tabCompare: '1 vs 2', tabCharts: 'Diagramme',
     nation: 'Nation', nations: 'Nationen', back: 'Zurück zur Liste', search: 'Nation suchen…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -370,7 +398,14 @@ const N_DICT = {
     trendGroupFill: "Wo eine Nation am Anfang noch keinen Eintrag hat, wird ihr erster bekannter Wert verwendet.",
   },
   fr: {
-    grpState: 'Diplomatie et territoire',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Dégâts hebdomadaires",
+    totalFull: "Dégâts totaux",
+    profNote: "Chaque ligne situe la nation parmi les {n} : le trait marque le milieu du classement, plus à droite la valeur est plus haute.",
+    profTip: "Plus haut que {n} des {t} autres nations",
+    lvUnit: "Chaque carré est un citoyen.",
+    topTitle: "Qui fait les dégâts",
+    topShare: "Les {n} premiers font {p} des dégâts de la semaine.",
     title: 'Statistiques des nations', tabOverview: "Vue d'ensemble", tabCompare: '1 vs 2', tabCharts: 'Graphiques',
     nation: 'Nation', nations: 'nations', back: 'Retour à la liste', search: 'Rechercher une nation…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -459,7 +494,14 @@ const N_DICT = {
     trendGroupFill: "Là où une nation n’a pas encore d’historique au début, on utilise sa première valeur connue.",
   },
   nl: {
-    grpState: 'Diplomatie en gebied',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Weekschade",
+    totalFull: "Totale schade",
+    profNote: "Elke rij plaatst de natie tussen alle {n}: de lijn is het midden van de ranglijst, verder naar rechts is de waarde hoger.",
+    profTip: "Hoger dan {n} van de andere {t} naties",
+    lvUnit: "Elk vierkantje is één burger.",
+    topTitle: "Wie de schade doet",
+    topShare: "De top {n} doet {p} van de schade van deze week.",
     title: 'Natiestatistieken', tabOverview: 'Overzicht', tabCompare: '1 vs 2', tabCharts: 'Grafieken',
     nation: 'Natie', nations: 'naties', back: 'Terug naar de lijst', search: 'Zoek een natie…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -548,7 +590,14 @@ const N_DICT = {
     trendGroupFill: "Waar een natie aan het begin nog geen gegevens heeft, wordt haar eerste bekende waarde gebruikt.",
   },
   sv: {
-    grpState: 'Diplomati och territorium',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Veckoskada",
+    totalFull: "Total skada",
+    profNote: "Varje rad placerar nationen bland alla {n}: linjen är mitten av tabellen, längre åt höger är värdet högre.",
+    profTip: "Högre än {n} av de andra {t} nationerna",
+    lvUnit: "Varje ruta är en medborgare.",
+    topTitle: "Vem som gör skadan",
+    topShare: "De {n} främsta gör {p} av veckans skada.",
     title: 'Nationsstatistik', tabOverview: 'Översikt', tabCompare: '1 mot 2', tabCharts: 'Diagram',
     nation: 'Nation', nations: 'nationer', back: 'Tillbaka till listan', search: 'Sök en nation…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -637,7 +686,14 @@ const N_DICT = {
     trendGroupFill: "Där en nation ännu saknar historik i början används dess första kända värde.",
   },
   pt: {
-    grpState: 'Diplomacia e território',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "Dano semanal",
+    totalFull: "Dano total",
+    profNote: "Cada linha situa a nação entre as {n}: a linha é o meio da tabela; mais à direita, valor mais alto.",
+    profTip: "Mais alto do que {n} das outras {t} nações",
+    lvUnit: "Cada quadrado é um cidadão.",
+    topTitle: "Quem causa o dano",
+    topShare: "Os {n} primeiros causam {p} do dano desta semana.",
     title: 'Estatísticas das nações', tabOverview: 'Visão geral', tabCompare: '1 vs 2', tabCharts: 'Gráficos',
     nation: 'Nação', nations: 'nações', back: 'Voltar à lista', search: 'Procurar uma nação…',
     // WarEra+: ponte verso Political (nationDetail.js)
@@ -726,7 +782,14 @@ const N_DICT = {
     trendGroupFill: "Onde uma nação ainda não tem registo no início, usa-se o seu primeiro valor conhecido.",
   },
   ar: {
-    grpState: 'الدبلوماسية والأراضي',
+    // testata e Stile di gioco (nationHead.js, playstyleOverview.js)
+    weeklyFull: "الضرر الأسبوعي",
+    totalFull: "إجمالي الضرر",
+    profNote: "كل صف يضع الدولة بين جميع الدول الـ{n}: الخط هو منتصف الترتيب، وكلما اتجهنا يمينًا كانت القيمة أعلى.",
+    profTip: "أعلى من {n} من الدول الأخرى البالغ عددها {t}",
+    lvUnit: "كل مربع يمثل مواطنًا واحدًا.",
+    topTitle: "من يصنع الضرر",
+    topShare: "أول {n} يصنعون {p} من ضرر هذا الأسبوع.",
     title: 'إحصاءات الدول', tabOverview: 'نظرة عامة', tabCompare: '1 ضد 2', tabCharts: 'الرسوم',
     nation: 'الدولة', nations: 'دول', back: 'العودة إلى القائمة', search: 'ابحث عن دولة…',
     // WarEra+: ponte verso Political (nationDetail.js)

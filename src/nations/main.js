@@ -87,6 +87,7 @@ function render() {
       rootEl.innerHTML = '<div class="wp-nat-page" id="wp-nat-body"></div>';
       renderNationDetail(rootEl.querySelector('#wp-nat-body'), nation, {
         onBack: () => { openCountryId = null; render(); },
+        onOpen: (id) => openNationDetail(id),
       });
       // WarEra+: Indietro torna all'elenco, non chiude la sezione (app/backNav.js).
       syncBack('nations/detail', true, () => { openCountryId = null; render(); }, () => !!openCountryId,

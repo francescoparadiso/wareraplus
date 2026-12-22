@@ -47,7 +47,8 @@ import { classifyPlaystyle } from '../mu/playstyle.js';
 import { escapeHtml, flagImg } from '../mu/ui.js';
 
 const GROUPS = ['war', 'eco', 'mixed', 'undecided'];
-const GROUP_COLORS = { war: '#e5484d', eco: '#3fb950', mixed: '#e3b341', undecided: '#6e7681' };
+// Tinte per tema in nations.css (.wp-nat-page): sul chiaro quelle dello scuro sparivano.
+const GROUP_COLORS = { war: 'var(--ps-war)', eco: 'var(--ps-eco)', mixed: 'var(--ps-mixed)', undecided: 'var(--ps-undecided)' };
 
 const MAX_COMPARE = 3;             // oltre, le colonne diventano illeggibili
 const BIN_KEY = 'we_nat_lv_bin';
@@ -129,43 +130,66 @@ const visibleTotal = b => GROUPS.reduce((s, g) => s + (_hidden.has(g) ? 0 : b[g]
    Disegno — SVG scritto a mano, come il resto di charts.js
    ══════════════════════════════════════════════════════════════ */
 
-const PAD_L = 36, PAD_R = 8, PAD_T = 16, PAD_B = 28, PLOT_H = 170;
+// Il margine sinistro serve solo all'asse, che c'è solo in percentuale.
+const padL = () => (_mode === 'pct' ? 36 : 0);
+const PAD_R = 8, PAD_T = 16, PAD_B = 28, PLOT_H = 200;
 const MIN_STEP_BIN = 46, MIN_STEP_LEVEL = 24, MAX_STEP = 240, MAX_BAR_W = 96;
 
-/** Tetto "tondo" dell'asse: 7 → 8, 23 → 25, 260 → 300. */
-function niceMax(v) {
-  if (!(v > 0)) return 1;
-  const mag = Math.pow(10, Math.floor(Math.log10(v)));
-  const step = ([1, 2, 2.5, 5, 10].find(s => v <= s * mag) || 10) * mag;
-  return Math.ceil(v / (step / 4)) * (step / 4);
+/* In numeri assoluti ogni quadratino è UN cittadino (proposta del
+   2026-12-22): si vede che gli 11 della prima fascia sono undici persone, e
+   l'asse con le tacche non serve più, il conto è scritto sopra la colonna.
+   Il lato è il più grande che fa stare in altezza la colonna più alta. */
+const MAX_CELL = 14;
+function cellFit(peak, barW) {
+  for (let c = Math.max(1, Math.ceil(barW / MAX_CELL)); ; c++) {
+    const cell = barW / c;
+    if (Math.ceil(peak / c) * cell <= PLOT_H || cell < 1.5) return { perRow: c, cell };
+  }
 }
 
-function columnsSvg(bins, { binSize, mode, yMax, colStep }) {
+/** I quadratini di un gruppo, dal cittadino `from` in poi, in un solo path. */
+function cellsPath(from, n, x0, { perRow, cell }) {
+  const s = cell > 6 ? cell - 2 : cell * 0.75;
+  let d = '';
+  for (let k = from; k < from + n; k++) {
+    const x = x0 + (k % perRow) * cell;
+    const y = PAD_T + PLOT_H - (Math.floor(k / perRow) + 1) * cell + (cell - s);
+    d += `M${x.toFixed(1)} ${y.toFixed(1)}h${s.toFixed(1)}v${s.toFixed(1)}h-${s.toFixed(1)}z`;
+  }
+  return d;
+}
+
+function columnsSvg(bins, { binSize, mode, peak, colStep }) {
   // Barra ~70% del passo: sotto sembra un pettine, sopra spariscono i
   // vuoti fra una fascia e l'altra.
   const barW = Math.max(8, Math.min(colStep - 10, colStep * 0.72, MAX_BAR_W));
+  const PAD_L = padL();
   const W = PAD_L + bins.length * colStep + PAD_R;
   const H = PAD_T + PLOT_H + PAD_B;
-  const top = mode === 'pct' ? 100 : yMax;
+  const people = mode !== 'pct';
+  const fit = people ? cellFit(peak, barW) : null;
 
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => {
+  const ticks = (people ? [0] : [0, 0.25, 0.5, 0.75, 1]).map(f => {
     const y = PAD_T + PLOT_H - f * PLOT_H;
-    const val = mode === 'pct' ? `${Math.round(f * 100)}%` : String(Math.round(top * f));
     return `<line x1="${PAD_L}" y1="${y.toFixed(1)}" x2="${W - PAD_R}" y2="${y.toFixed(1)}" class="wp-nat-lv-gridline"></line>
-            <text x="${PAD_L - 6}" y="${(y + 3.5).toFixed(1)}" class="wp-nat-lv-ytick">${escapeHtml(val)}</text>`;
+            ${people ? '' : `<text x="${PAD_L - 6}" y="${(y + 3.5).toFixed(1)}" class="wp-nat-lv-ytick">${Math.round(f * 100)}%</text>`}`;
   }).join('');
 
   const cols = bins.map((b, i) => {
     const x = PAD_L + i * colStep + (colStep - barW) / 2;
     const shown = visibleTotal(b);
-    // Base: la fascia intera in percentuale (così spegnere un gruppo
-    // ACCORCIA la colonna invece di riempirla comunque), il tetto
-    // dell'asse in numeri assoluti.
-    const base = mode === 'pct' ? b.total : top;
-    const colHeight = base > 0 ? (shown / base) * PLOT_H : 0;
+    // In percentuale la base è la fascia intera: così spegnere un gruppo
+    // ACCORCIA la colonna invece di riempirla comunque.
+    const base = b.total;
+    const colHeight = people ? Math.ceil(shown / fit.perRow) * fit.cell : (base > 0 ? (shown / base) * PLOT_H : 0);
 
-    let y = PAD_T + PLOT_H;
+    let y = PAD_T + PLOT_H, person = 0;
     const segs = GROUPS.filter(g => !_hidden.has(g) && b[g] > 0).map(g => {
+      if (people) {
+        const d = cellsPath(person, b[g], x, fit);
+        person += b[g];
+        return `<path d="${d}" fill="${GROUP_COLORS[g]}" class="wp-nat-lv-seg"></path>`;
+      }
       const h = base > 0 ? (b[g] / base) * PLOT_H : 0;
       y -= h;
       return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${Math.max(h, 0).toFixed(1)}"
@@ -215,7 +239,9 @@ function tipHtml(b, binSize) {
    ══════════════════════════════════════════════════════════════ */
 
 function seriesCard(s) {
-  const head = `<div class="wp-nat-lv-head">
+  // Da sola, la nazione è già il titolo della pagina: l'intestazione serve
+  // solo a distinguere le carte del confronto (o a dire che è parziale).
+  const head = _series.length < 2 && !s.partial ? '' : `<div class="wp-nat-lv-head">
       ${flagImg(s.countryId)}<strong>${escapeHtml(s.name)}</strong>
       ${s.hist ? `<span class="wp-nat-lv-n">${s.hist.counted} ${escapeHtml(natT('lvCitizens'))}</span>` : ''}
       ${s.partial ? `<span class="wp-nat-lv-partial" title="${escapeHtml(natT('citizensPartial'))}">!</span>` : ''}
@@ -251,12 +277,12 @@ function paint() {
       ${escapeHtml(natT('lvTitle'))}
       <div class="wp-nat-tools">
         <div class="wp-nat-viewswitch" id="wp-nat-lv-bin" role="group">
-          <button type="button" data-bin="10" class="${_bin === 10 ? 'active' : ''}">${escapeHtml(natT('lvGroup10'))}</button>
-          <button type="button" data-bin="1" class="${_bin === 1 ? 'active' : ''}">${escapeHtml(natT('lvGroup1'))}</button>
+          <button type="button" data-bin="10" class="${_bin === 10 ? 'active' : ''}" aria-pressed="${_bin === 10}">${escapeHtml(natT('lvGroup10'))}</button>
+          <button type="button" data-bin="1" class="${_bin === 1 ? 'active' : ''}" aria-pressed="${_bin === 1}">${escapeHtml(natT('lvGroup1'))}</button>
         </div>
         <div class="wp-nat-viewswitch" id="wp-nat-lv-mode" role="group">
-          <button type="button" data-mode="abs" class="${_mode === 'abs' ? 'active' : ''}">${escapeHtml(natT('lvAbs'))}</button>
-          <button type="button" data-mode="pct" class="${_mode === 'pct' ? 'active' : ''}">${escapeHtml(natT('lvPct'))}</button>
+          <button type="button" data-mode="abs" class="${_mode === 'abs' ? 'active' : ''}" aria-pressed="${_mode === 'abs'}">${escapeHtml(natT('lvAbs'))}</button>
+          <button type="button" data-mode="pct" class="${_mode === 'pct' ? 'active' : ''}" aria-pressed="${_mode === 'pct'}">${escapeHtml(natT('lvPct'))}</button>
         </div>
         ${canAdd ? `<label class="wp-nat-sort">
           <span>${escapeHtml(natT('lvCompare'))}</span>
@@ -271,11 +297,12 @@ function paint() {
 
     <ul class="wp-nat-legend wp-nat-lv-legend" id="wp-nat-lv-legend">
       ${GROUPS.map(g => `
-        <li><button type="button" class="wp-nat-lv-key${_hidden.has(g) ? ' off' : ''}" data-group="${g}">
+        <li><button type="button" class="wp-nat-lv-key${_hidden.has(g) ? ' off' : ''}" aria-pressed="${!_hidden.has(g)}" data-group="${g}">
           <span class="wp-nat-dot" style="background:${GROUP_COLORS[g]}"></span>${escapeHtml(natT(g))}
         </button></li>`).join('')}
     </ul>
 
+    ${_mode === 'abs' ? `<p class="wp-nat-lv-unit">${escapeHtml(natT('lvUnit'))}</p>` : ''}
     <div class="wp-nat-lv-grid${_series.length > 1 ? ' compare' : ''}">${_series.map(seriesCard).join('')}</div>`;
 
   bind();
@@ -295,17 +322,19 @@ function fitCharts() {
   const peak = _series.reduce((m, s) => (s.hist
     ? Math.max(m, ...s.hist.bins.map(visibleTotal))
     : m), 0);
-  const yMax = niceMax(peak);
   const minStep = _bin === 1 ? MIN_STEP_LEVEL : MIN_STEP_BIN;
 
-  for (const s of _series) {
-    if (!s.hist?.counted) continue;
+  const slots = _series.filter(s => s.hist?.counted).map(s => {
     const slot = _host.querySelector(`.wp-nat-lv-scroll[data-chart="${CSS.escape(s.countryId)}"]`);
-    if (!slot) continue;
-    const avail = slot.clientWidth || 320;
-    const n = s.hist.bins.length;
-    const colStep = Math.max(minStep, Math.min(MAX_STEP, Math.floor((avail - PAD_L - PAD_R) / n)));
-    slot.innerHTML = columnsSvg(s.hist.bins, { binSize: _bin, mode: _mode, yMax, colStep });
+    const avail = slot?.clientWidth || 320;
+    return { s, slot, step: Math.max(minStep, Math.min(MAX_STEP, Math.floor((avail - padL() - PAD_R) / s.hist.bins.length))) };
+  }).filter(o => o.slot);
+  // Un passo solo per tutte: con colonne larghe diverse un quadratino
+  // sarebbe più grande in una nazione che nell'altra, e le altezze non si
+  // potrebbero più confrontare.
+  const colStep = Math.min(...slots.map(o => o.step));
+  for (const { s, slot } of slots) {
+    slot.innerHTML = columnsSvg(s.hist.bins, { binSize: _bin, mode: _mode, peak, colStep });
     bindTooltip(slot, s);
   }
 }

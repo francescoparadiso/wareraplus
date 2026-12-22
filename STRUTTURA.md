@@ -676,6 +676,18 @@ wareraPlus/
     │   │                          un'alleanza (Statistiche alleanze) somma le serie delle nazioni
     │   │                          membre. ⚠️ Una nazione senza riga a inizio finestra si riempie
     │   │                          all'indietro col primo valore noto, e la nota lo dichiara.
+    │   ├── nationHead.js        ← NUOVO (2026-12-22) — la parte alta della scheda: la
+    │   │                          nazione come riga ingrandita della classifica dei danni
+    │   │                          settimanali (3 sopra e 3 sotto, 2+2 su telefono) e il
+    │   │                          PROFILO: ogni metrica con la posizione fra tutte le
+    │   │                          nazioni sullo stesso asse. ⚠️ l'asse è la quota di nazioni
+    │   │                          con un valore più basso, non il valore: la linea è metà
+    │   │                          classifica. Zero richieste: legge le metriche già in memoria.
+    │   ├── playstyleOverview.js ← NUOVO (2026-12-22) — «Giocatori nel tempo»: barra
+    │   │                          proporzionale e quattro gruppi, ognuno col suo numero e la
+    │   │                          sua curva. ⚠️ le quattro curve hanno la stessa scala
+    │   │                          (persone per pixel) ma non lo stesso zero.
+    │   │                          Serie da playstyleTrend.js.
     │   ├── nationList.js, nationCompare.js, nationDetail.js, i18n.js (9 lingue)
     ├── players/                  ← NUOVO (2026-10-14) — Giocatori: voce di Approfondimenti
     │   │                            (2026-11-03: la scheda Ricchezza si divide nelle cinque

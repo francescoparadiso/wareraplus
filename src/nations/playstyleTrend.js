@@ -9,8 +9,8 @@
    solo istante non può dire.
 
    DUE INGRESSI, UN SOLO GRAFICO:
-     · renderPlaystyleTrend(host, nation)      — scheda nazione (Statistiche
-       nazioni, scheda "Stile di gioco");
+     · playstyleOverview.js — scheda nazione: una curva per gruppo, con le
+       funzioni di lettura esportate da qui;
      · renderGroupPlaystyleTrend(host, {key, ids}) — un GRUPPO di nazioni, per
        la pagina di un'alleanza (Statistiche alleanze): le serie delle
        nazioni membre sommate (vedi mergeSeries).
@@ -68,7 +68,7 @@
 
 import '../styles/nations.css';
 import { natT } from './i18n.js';
-import { fetchPlaystyleHistory, fetchPlaystyleHistoryAll } from '../mu/api.js';
+import { fetchPlaystyleHistoryAll } from '../mu/api.js';
 import { trackEvent } from '../shared/analytics.js';
 import { escapeHtml } from '../mu/ui.js';
 
@@ -84,12 +84,12 @@ const HOUR_MS = 3600 * 1000;
 // 90 giorni = PLAYSTYLE_HISTORY_RETENTION_MS del server (30 fino al
 // 2026-10-29): oltre non c'è altro. Un server non ancora rideployato ne tiene
 // ancora 30, e la fascia di copertura lo dichiara.
-const RANGES = [24, 72, 7 * 24, 14 * 24, 30 * 24, 90 * 24];
+export const RANGES = [24, 72, 7 * 24, 14 * 24, 30 * 24, 90 * 24];
 const MAX_HOURS = RANGES[RANGES.length - 1];
 const RANGE_KEY = 'we_nat_pstrend_hours';
 const HIDDEN_KEY = 'we_nat_pstrend_hidden';
 
-const rangeLabel = (h) => (h > 72 ? `${h / 24}${natT('curveDayShort')}` : `${h}${natT('curveHourShort')}`);
+export const rangeLabel = (h) => (h > 72 ? `${h / 24}${natT('curveDayShort')}` : `${h}${natT('curveHourShort')}`);
 
 const PAD = { top: 12, right: 16, bottom: 22, left: 42 };
 const H = 200;
@@ -105,14 +105,18 @@ const _hidden = new Set((() => {
   try { return (localStorage.getItem(HIDDEN_KEY) ?? DEFAULT_HIDDEN).split(','); } catch { return DEFAULT_HIDDEN.split(','); }
 })().filter(g => GROUPS.includes(g)));
 
+/** La finestra scelta: una preferenza sola per scheda nazione e alleanza. */
+export const trendHours = () => _hours;
+export function setTrendHours(h) { _hours = h; persist(RANGE_KEY, String(h)); }
+
 function persist(key, value) {
   try { localStorage.setItem(key, value); } catch { /* storage negato */ }
 }
 
-const since = () => Date.now() - MAX_HOURS * HOUR_MS - HOUR_MS;
+export const since = () => Date.now() - MAX_HOURS * HOUR_MS - HOUR_MS;
 
 /** Righe grezze [ts, war, eco, mixed, undecided, known] → oggetti, in ordine. */
-function toRows(raw) {
+export function toRows(raw) {
   return (raw || [])
     .filter(r => Array.isArray(r) && Number.isFinite(r[0]))
     .map(r => ({ t: r[0], war: r[1] || 0, eco: r[2] || 0, mixed: r[3] || 0, undecided: r[4] || 0, known: r[5] || 0 }))
@@ -144,19 +148,7 @@ function mergeSeries(byCountry) {
 
 /* ── Ingressi ──────────────────────────────────────────────────── */
 
-/**
- * Disegna la sezione di una NAZIONE dentro `host`. Se il server non ha lo
- * storico (o la nazione non ci compare) la sezione NON compare: svuota
- * l'host e basta — stesso degrado voluto delle curve del danno.
- */
-export function renderPlaystyleTrend(host, nation) {
-  return mountTrend(host, {
-    title: true,
-    load: async () => ({ rows: toRows(await fetchPlaystyleHistory(nation._id, since())), filled: false }),
-  });
-}
-
-/** Lo stesso per un GRUPPO di nazioni (`ids`): la pagina di un'alleanza.
+/** Un GRUPPO di nazioni (`ids`): la pagina di un'alleanza.
  *  Il titolo non c'è: lo mette la sezione che lo contiene. */
 export function renderGroupPlaystyleTrend(host, { ids }) {
   return mountTrend(host, {
@@ -247,7 +239,7 @@ function paint(inst) {
  *  «adesso» col valore ancora in vigore. `at` è l'ora della riga vera (il
  *  punto iniziale ha `t` = inizio finestra); `partial` = prima della prima
  *  riga non si sa niente. */
-function windowPoints(inst) {
+export function windowPoints(inst) {
   const rows = inst.rows;
   const now = Date.now();
   const t0 = now - _hours * HOUR_MS;
@@ -289,7 +281,7 @@ function statsHtml(pts) {
 /* ── Grafico a scalini ─────────────────────────────────────────── */
 
 const lang = () => document.documentElement.lang || undefined;
-const fmtDate = (ms) => new Date(ms).toLocaleDateString(lang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const fmtDate = (ms) => new Date(ms).toLocaleDateString(lang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Tacche "tonde" sull'asse y: passo 1·2·5×10^n, mai sotto 1 (sono conteggi
  *  di persone). L'asse si allarga alle tacche, non il contrario. */

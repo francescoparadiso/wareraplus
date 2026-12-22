@@ -3,9 +3,9 @@
    ------------------------------------------------------------------
    Tre strati, dal generale al singolo:
 
-     1. le METRICS della nazione, ognuna con la sua posizione in
-        classifica quando il gioco la fornisce (le `rankings` arrivano
-        già dentro country.getAllCountries, zero richieste);
+     1. la testata: la nazione dentro la classifica del danno e il suo
+        profilo, le METRICS confrontate con tutte le altre nazioni
+        (nationHead.js, zero richieste);
      2. i grafici: come si distribuiscono i cittadini fra guerra ed
         economia, e chi porta il danno settimanale;
      3. l'elenco cittadini con le loro statistiche, in LISTA o in CARD —
@@ -25,19 +25,20 @@
 
 import { natT } from './i18n.js';
 import { scrollHintHtml } from '../shared/scrollHint.js';
-import { METRICS, amount } from './metrics.js';
+import { amount, metricValue } from './metrics.js';
+import { headHtml, refreshCompanyRows } from './nationHead.js';
 import { fetchCountryCitizens } from './api.js';
-import { barsHtml, donutHtml } from './charts.js';
 import { classifyPlaystyle } from '../mu/playstyle.js';
 import { renderLevelPlaystyle } from './levelPlaystyle.js';
 import { renderDamageCurves } from './damageCurves.js';
-import { renderPlaystyleTrend } from './playstyleTrend.js';
+import { loadPlaystyleHistory, setPlaystyleCounts } from './playstyleOverview.js';
+import { tipAttr } from '../shared/chartTip.js';
 import { renderLabour } from './labourSection.js';
 import { renderMuSection } from './muSection.js';
 import { renderEco } from './ecoSection.js';
 import { ecoT } from './i18nEco.js';
 import { trpcCall } from '../shared/trpcClient.js';
-import { avatarImg, escapeHtml, flagImg, fmtCompact, fmtRelative } from '../mu/ui.js';
+import { avatarImg, escapeHtml, fmtCompact, fmtRelative } from '../mu/ui.js';
 import { countryDamageToday, dailyDamageLabel, ensureDailyDamage } from '../shared/dailyDamage.js';
 import { t as sharedT } from '../shared/i18n.js';
 import { populationSlotHtml, paintPopulation } from './populationChart.js';
@@ -114,42 +115,31 @@ export function renderNationDetail(host, nation, ctx) {
   _nation = nation;
 
   host.innerHTML = `
-    <button type="button" class="wp-nat-back" id="wp-nat-back">← ${escapeHtml(natT('back'))}</button>
-
-    <header class="wp-nat-head">
-      ${flagImg(nation._id, 'wp-nat-head-flag')}
-      <div>
-        <h2 class="wp-nat-head-name">${escapeHtml(nation.name || '—')}</h2>
-        <div class="wp-nat-head-meta" id="wp-nat-today"></div>
-      </div>
-      <!-- WarEra+: il ponte inverso di quello in Political ("Statistiche
-           nazione"): da qui alle sue elezioni, partiti e storia. -->
-      <button type="button" class="wp-nat-back wp-nat-political" id="wp-nat-political">🏛️ ${escapeHtml(natT('politicalView'))}</button>
-    </header>
-
-    ${statsHtml(nation)}
+    ${headHtml(nation)}
 
     <nav class="wp-nat-dtabs" id="wp-nat-dtabs" role="tablist">
-      ${NAT_TABS.map(t => `<button type="button" role="tab" class="wp-nat-dtab${_ntab === t.id ? ' active' : ''}"
+      ${NAT_TABS.map(t => `<button type="button" role="tab" id="wp-nat-tab-${t.id}" tabindex="${_ntab === t.id ? 0 : -1}" class="wp-nat-dtab${_ntab === t.id ? ' active' : ''}"
         aria-selected="${_ntab === t.id}" data-ntab="${t.id}">${escapeHtml(t.dict === 'eco' ? ecoT(t.label) : natT(t.label))}${
         t.id === 'citizens' ? '<span class="wp-nat-dtab-n" id="wp-nat-dtab-cit"></span>' : ''}</button>`).join('')}
     </nav>
 
-    <div data-npanel="style"${_ntab === 'style' ? '' : ' hidden'}>
-      <section class="wp-nat-charts" id="wp-nat-charts"></section>
-      <section class="wp-nat-trend" id="wp-nat-trend"></section>
-      <section class="wp-nat-lv" id="wp-nat-levels"></section>
+    <div data-npanel="style" role="tabpanel" aria-labelledby="wp-nat-tab-style"${_ntab === 'style' ? '' : ' hidden'}>
+      <section class="wp-nat-mix" id="wp-nat-mix"></section>
+      <div class="wp-nat-pair">
+        <section class="wp-nat-lv" id="wp-nat-levels"></section>
+        <section id="wp-nat-topdmg"></section>
+      </div>
     </div>
 
-    <section class="wp-nat-curves" id="wp-nat-curves" data-npanel="damage"${_ntab === 'damage' ? '' : ' hidden'}></section>
+    <section class="wp-nat-curves" id="wp-nat-curves" data-npanel="damage" role="tabpanel" aria-labelledby="wp-nat-tab-damage"${_ntab === 'damage' ? '' : ' hidden'}></section>
 
-    <section class="wp-nat-labour" id="wp-nat-labour" data-npanel="labour"${_ntab === 'labour' ? '' : ' hidden'}></section>
+    <section class="wp-nat-labour" id="wp-nat-labour" data-npanel="labour" role="tabpanel" aria-labelledby="wp-nat-tab-labour"${_ntab === 'labour' ? '' : ' hidden'}></section>
 
-    <section class="wp-nat-labour" id="wp-nat-eco" data-npanel="eco"${_ntab === 'eco' ? '' : ' hidden'}></section>
+    <section class="wp-nat-labour" id="wp-nat-eco" data-npanel="eco" role="tabpanel" aria-labelledby="wp-nat-tab-eco"${_ntab === 'eco' ? '' : ' hidden'}></section>
 
-    <section class="wp-nat-labour" id="wp-nat-mu" data-npanel="mu"${_ntab === 'mu' ? '' : ' hidden'}></section>
+    <section class="wp-nat-labour" id="wp-nat-mu" data-npanel="mu" role="tabpanel" aria-labelledby="wp-nat-tab-mu"${_ntab === 'mu' ? '' : ' hidden'}></section>
 
-    <section class="wp-nat-citizens" data-npanel="citizens"${_ntab === 'citizens' ? '' : ' hidden'}>
+    <section class="wp-nat-citizens" data-npanel="citizens" role="tabpanel" aria-labelledby="wp-nat-tab-citizens"${_ntab === 'citizens' ? '' : ' hidden'}>
       <!-- WarEra+ (2026-11-20): la popolazione attiva della nazione nel tempo
            (populationChart.js), sopra l'elenco di chi la compone. -->
       ${populationSlotHtml()}
@@ -176,6 +166,21 @@ export function renderNationDetail(host, nation, ctx) {
   host.querySelector('#wp-nat-dtabs').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-ntab]');
     if (btn) showTab(btn.dataset.ntab);
+  });
+  // Linguette da tastiera come si aspetta chi le usa: un Tab solo per
+  // entrarci, frecce per spostarsi, Home e Fine per gli estremi.
+  host.querySelector('#wp-nat-dtabs').addEventListener('keydown', (e) => {
+    const i = NAT_TABS.findIndex(t => t.id === _ntab), n = NAT_TABS.length;
+    const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to == null) return;
+    e.preventDefault();
+    showTab(NAT_TABS[to].id);
+    host.querySelector(`#wp-nat-tab-${_ntab}`).focus();
+  });
+  // Le nazioni vicine nella classifica della testata.
+  host.querySelector('.wp-nat-ladder').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-nation]');
+    if (btn) ctx.onOpen(btn.dataset.nation);
   });
   // Political è il PRIMO overlay nel DOM: aprirlo con Statistiche nazioni
   // ancora aperta lo lascerebbe sotto, invisibile. Si chiude questa prima.
@@ -213,9 +218,17 @@ function showTab(id) {
     const on = b.dataset.ntab === id;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
   });
   _host.querySelectorAll('[data-npanel]').forEach(p => { p.hidden = p.dataset.npanel !== id; });
   paintTab(id);
+  // La fila resta in cima scorrendo: chi cambia scheda a metà pagina deve
+  // trovarsi all'inizio di quella nuova, non al punto in cui era nell'altra.
+  const bar = _host.querySelector('.wp-nat-dtabs');
+  const panel = _host.querySelector(`[data-npanel="${id}"]`);
+  if (bar && panel && panel.getBoundingClientRect().top < bar.getBoundingClientRect().bottom) {
+    panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
 }
 
 /* Danno e Lavoro si disegnano alla PRIMA apertura della loro scheda, non
@@ -242,62 +255,9 @@ function markIfEmpty(el) {
   }
 }
 
-/* Le misure in cima alla scheda (2026-12-22). Erano 17 tessere identiche:
-   nessuna diceva di essere più importante delle altre. Ora cinque numeri
-   grandi e, sotto, le altre dodici in tre elenchi per argomento. Una metrica
-   nuova di metrics.js non elencata qui finisce nel gruppo «state», così non
-   sparisce in silenzio. */
-const STAT_HEADS = ['weekly', 'pop', 'wealth', 'dev', 'regions'];
-const STAT_GROUPS = [
-  { title: 'war',      keys: ['total', 'perCit', 'dmgCore', 'bounty'] },
-  { title: 'grpState', keys: ['wars', 'allies', 'coreDev', 'unrest'], rest: true },
-  { title: 'eco',      keys: ['prod', 'taxes', 'companies', 'compActive'] },
-];
-
-function statsHtml(nation) {
-  const byKey = new Map(METRICS.map(m => [m.key, m]));
-  const listed = new Set([...STAT_HEADS, ...STAT_GROUPS.flatMap(g => g.keys)]);
-  const others = METRICS.filter(m => !listed.has(m.key)).map(m => m.key);
-  const cards = keys => keys.map(k => byKey.get(k)).filter(Boolean).map(m => statCard(nation, m)).join('');
-  return `
-    <section class="wp-nat-heads">${cards(STAT_HEADS)}</section>
-    <section class="wp-nat-groups">
-      ${STAT_GROUPS.map(g => `
-        <div class="wp-nat-group">
-          <div class="wp-nat-group-title">${escapeHtml(natT(g.title))}</div>
-          ${cards(g.rest ? [...g.keys, ...others] : g.keys)}
-        </div>`).join('')}
-    </section>`;
-}
-
-/** Aziende: arrivano dal server dopo il disegno (main.js). Si riscrivono i soli
- *  valori, perché ridisegnare la scheda rifarebbe tutte le sue richieste. */
+/** Aziende: arrivano dal server dopo il disegno (main.js), vedi nationHead.js. */
 export function refreshCompanyStats() {
-  if (!_host || !_nation) return;
-  for (const m of METRICS.filter(x => x.key === 'companies' || x.key === 'compActive')) {
-    const el = _host.querySelector(`[data-metric="${m.key}"]`);
-    if (el) el.textContent = m.fmt(m.get(_nation));
-  }
-}
-
-function statCard(nation, m) {
-  // La posizione in classifica esiste solo per le metriche che il gioco
-  // classifica davvero: per le altre (guerre, alleati, tasse) la riga
-  // resta senza pastiglia invece di inventarne una.
-  const rankKey = {
-    pop: 'countryActivePopulation', weekly: 'weeklyCountryDamages', total: 'countryDamages',
-    wealth: 'countryWealth', dev: 'countryDevelopment', regions: 'countryRegionDiff',
-    perCit: 'weeklyCountryDamagesPerCitizen', bounty: 'countryBounty',
-    prod: 'countryProductionBonus',
-  }[m.key];
-  const rank = rankKey ? nation.rankings?.[rankKey]?.rank : null;
-
-  return `
-    <div class="wp-nat-statcard">
-      <div class="wp-nat-statcard-label">${escapeHtml(natT(m.label))}</div>
-      <div class="wp-nat-statcard-value ${m.cls || ''}" data-metric="${m.key}">${escapeHtml(m.fmt(m.get(nation)))}</div>
-      ${rank ? `<div class="wp-nat-statcard-rank" data-rk="${rankKey}" data-rank="${rank}">#${rank}</div>` : ''}
-    </div>`;
+  if (_host && _nation) refreshCompanyRows(_host, _nation);
 }
 
 /* v0.28.3: la posizione di IERI accanto a quella di oggi. Il gioco tiene da
@@ -313,7 +273,7 @@ async function paintRankTrend(nation) {
   catch { return; }
   if (_nation?._id !== nation._id || !d?.days || !d.ranks) return;
   const today = new Date().toISOString().slice(0, 10);
-  _host?.querySelectorAll('.wp-nat-statcard-rank[data-rk]').forEach(el => {
+  _host?.querySelectorAll('.wp-nat-pos[data-rk]').forEach(el => {
     const arr = d.ranks[el.dataset.rk];
     if (!Array.isArray(arr)) return;
     let prev = null, prevDay = null;
@@ -358,14 +318,13 @@ function paintCurves(nation) {
 
 /* Giocatori guerra / economia nel tempo: viene dallo storico che il server
    salva già per il "da ieri" del pannello mappa (/mu-playstyle-history),
-   quindi indipendente dall'elenco cittadini. Senza storico la sezione resta
-   vuota e la scheda è quella di prima. Vedi src/nations/playstyleTrend.js. */
+   quindi indipendente dall'elenco cittadini. Senza storico restano la barra e
+   i numeri di adesso. Vedi src/nations/playstyleOverview.js. */
 function paintTrend(nation) {
-  const el = _host?.querySelector('#wp-nat-trend');
+  const el = _host?.querySelector('#wp-nat-mix');
   if (!el) return;
-  renderPlaystyleTrend(el, nation).catch(err => {
+  loadPlaystyleHistory(el, nation).catch(err => {
     console.warn('WarEra+ nations: andamento guerra/eco non disegnato:', err.message);
-    el.innerHTML = '';
   });
 }
 
@@ -413,37 +372,45 @@ async function loadCitizens(nation) {
   renderCitizens();
 }
 
+const modeOf = c => c.ps || (c.skills ? classifyPlaystyle(c).mode : null);
+
 function paintCharts() {
-  const el = _host?.querySelector('#wp-nat-charts');
+  const el = _host?.querySelector('#wp-nat-mix');
   if (!el || !_citizens) return;
 
-  const rows = _citizens.rows;
   const styles = { war: 0, eco: 0, mixed: 0, undecided: 0 };
-  for (const c of rows) {
+  for (const c of _citizens.rows) {
     // Dal server arriva già classificato; dal fallback diretto abbiamo le
     // skill e si classifica qui, con lo stesso identico criterio.
-    const mode = c.ps || (c.skills ? classifyPlaystyle(c).mode : null);
+    const mode = modeOf(c);
     if (mode && styles[mode] != null) styles[mode]++;
   }
+  setPlaystyleCounts(el, _nation, styles);
+  paintTop();
+}
 
-  const styleDonut = donutHtml({
-    title: natT('playstyle'),
-    slices: [
-      { label: natT('war'), value: styles.war, color: '#e5484d' },
-      { label: natT('eco'), value: styles.eco, color: '#3fb950' },
-      { label: natT('mixed'), value: styles.mixed, color: '#e3b341' },
-      { label: natT('undecided'), value: styles.undecided, color: '#6e7681' },
-    ],
-    totalFmt: v => String(v),
-  });
-
-  const top = rows.slice().sort((a, b) => (b.wk || 0) - (a.wk || 0)).slice(0, 10);
-  const topBars = barsHtml({
-    title: natT('weekly'),
-    rows: top.map(c => ({ label: c.u || '—', value: c.wk || 0 })),
-  });
-
-  el.innerHTML = styleDonut + topBars;
+/* Chi porta il danno settimanale. La barra ha il colore dello stile di gioco
+   di quel cittadino (è il tema della scheda) e la quota è sul danno di tutta
+   la nazione: «20,6M» da solo non dice se pesa. */
+function paintTop() {
+  const el = _host?.querySelector('#wp-nat-topdmg');
+  if (!el) return;
+  const top = _citizens.rows.filter(c => c.wk > 0).sort((a, b) => b.wk - a.wk).slice(0, 10);
+  if (!top.length) { el.innerHTML = ''; return; }
+  const total = metricValue(_nation, 'weekly') || _citizens.rows.reduce((s, c) => s + (c.wk || 0), 0);
+  const pct = (v, d = 1) => `${((v / total) * 100).toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
+  el.innerHTML = `
+    <h3 class="wp-nat-section-title" data-sec="topdmg">${escapeHtml(natT('topTitle'))}</h3>
+    <p class="wp-nat-topd-sum">${escapeHtml(natT('topShare').replace('{n}', top.length).replace('{p}', pct(top.reduce((s, c) => s + c.wk, 0), 0)))}</p>
+    <ol class="wp-nat-topd">${top.map(c => {
+      const mode = modeOf(c) || 'undecided';
+      return `<li${tipAttr(c.u || '—', `${natT('weekly')}\t${fmtCompact(c.wk)}`, `${natT('playstyle')}\t${natT(mode)}`)}>
+        <span class="wp-nat-topd-name">${escapeHtml(c.u || '—')}</span>
+        <span class="wp-nat-topd-val">${escapeHtml(fmtCompact(c.wk))}</span>
+        <span class="wp-nat-topd-pct">${escapeHtml(pct(c.wk))}</span>
+        <span class="wp-nat-topd-track"><i style="width:${((c.wk / top[0].wk) * 100).toFixed(1)}%;background:var(--ps-${mode})"></i></span>
+      </li>`;
+    }).join('')}</ol>`;
 }
 
 /* Livelli × stile di gioco: stessa materia della ciambella qui sopra,
