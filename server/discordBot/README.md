@@ -82,7 +82,8 @@ anche con l'asta già segnata aperta. Due strade, stesso modulo:
 - sulla **carta** di una richiesta approvata, il bottone 🗑️ **Cancel** (al posto del
   vecchio *Withdraw*; le carte già scritte col vecchio bottone continuano a funzionare).
 
-Il modulo chiede un **motivo facoltativo** e fa da conferma. Il server
+Dal pannello, **scegliere un contratto dalla lista lo annulla subito** (senza motivo).
+Dalla carta si apre invece un modulo con un **motivo facoltativo**, che fa da conferma. Il server
 (`azioneRitira` in `plusApi/requests.js`) lascia annullare chi approva per la nazione
 che paga, o l'admin; scrive chi e perché (`request.cancelled_by` / `cancel_reason`,
 migrazione automatica), **smette di seguire l'asta** (altrimenti il watcher la

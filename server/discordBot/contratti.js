@@ -1258,8 +1258,8 @@ function attach(client, opz = {}) {
   // ── Cancel a request (il governo annulla) ─────────────────────────────
   // Dal 2026-12-22. Una richiesta IN CODA o GIA' APPROVATA (anche con l'asta
   // segnata aperta) si annulla dal pannello Government o dal bottone "Cancel"
-  // della carta. Sempre passando da un modulo: il motivo e' facoltativo, ma il
-  // modulo e' anche la conferma — un annullo per sbaglio non si disfa.
+  // della carta. Dal pannello si sceglie dalla lista e la scelta annulla; dalla
+  // carta passa da un modulo col motivo facoltativo, che fa da conferma.
   // Il server decide chi puo' (governo della nazione che paga, admin) e avvisa
   // l'unita' nel suo canale e i comandanti in privato.
   async function onAnnullaElenco(i, p) {
@@ -1273,7 +1273,7 @@ function attach(client, opz = {}) {
     if (!lista.length) return i.editReply('There is no request in the queue or approved to cancel.');
     const fase = (r) => (r.status === 'pending' ? '⏳ in queue' : r.openedAt ? '🔨 auction opened' : '✅ approved');
     return i.editReply({
-      content: 'Which request do you want to **cancel**? You can add a reason on the next step; the unit is told.',
+      content: 'Pick the request to **cancel** — it is cancelled as soon as you pick it, and the unit is told.',
       components: [new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder().setCustomId('wp:gcxpick').setPlaceholder('Pick one…').addOptions(lista.map((r) => ({
           label: `${r.muNome || '?'} — ${r.battleLabel || r.battleId}`.slice(0, 100),
@@ -1287,22 +1287,27 @@ function attach(client, opz = {}) {
     campo('motivo', 'Reason, shown to the unit (optional)', { lungo: true, max: 300, segnaposto: 'e.g. budget is over, front moved, wrong side' }),
   );
 
-  // Dal menu del pannello o dal bottone "Cancel" della carta: si apre il modulo.
-  const onAnnullaScelta = (i) => i.showModal(moduloAnnullo(Number(i.values[0])));
-  const onAnnullaBottone = (i) => i.showModal(moduloAnnullo(Number(i.customId.split(':')[2])));
-
-  async function onInvioAnnullo(i) {                      // modulo `wp:gcxm:<id>`
-    const id = Number(i.customId.split(':')[2]);
-    const motivo = i.fields.getTextInputValue('motivo').trim();
-    await i.deferReply({ flags: EPHEMERAL });
+  // Dal menu del pannello: scegliere È annullare (richiesta dell'utente, 2026-12-22:
+  // "il clic fa scegliere dalla lista quale eliminare"), nessun modulo in mezzo.
+  // Dal bottone "Cancel" della carta invece si apre il modulo col motivo: lì un
+  // clic solo, per sbaglio, annullerebbe senza che nessuno abbia scelto niente.
+  async function annulla(i, id, motivo, comeAggiornamento) {
+    if (comeAggiornamento) await i.deferUpdate(); else await i.deferReply({ flags: EPHEMERAL });
     const r = await api('POST', '/azione', { discordId: i.user.id, azione: 'cancel', requestId: id, motivo });
-    if (!r.ok) return i.editReply(messaggioErrore(r));
+    if (!r.ok) return i.editReply({ content: messaggioErrore(r), components: [] });
     // Carta e sportello si riscrivono da soli (evento carta_ritirata dal server).
     const q = r.json.richiesta || {};
-    return i.editReply(`Request **cancelled**: ${q.muNome || '?'} on ${q.battleLabel || q.battleId || '?'}.`
-      + `${q.openedAt ? '\nThe auction was already opened in game: **close it there too** if it is still running.' : ''}`
-      + `${q.annullataDaRichiedente ? '' : '\nThe unit has been told in its channel and by DM (if linked).'}`);
+    return i.editReply({
+      content: `🗑️ Request **cancelled**: ${q.muNome || '?'} on ${q.battleLabel || q.battleId || '?'}.`
+        + `${q.openedAt ? '\nThe auction was already opened in game: **close it there too** if it is still running.' : ''}`
+        + `${q.annullataDaRichiedente ? '' : '\nThe unit has been told in its channel and by DM (if linked).'}`,
+      components: [],
+    });
   }
+
+  const onAnnullaScelta = (i) => annulla(i, Number(i.values[0]), '', true);
+  const onAnnullaBottone = (i) => i.showModal(moduloAnnullo(Number(i.customId.split(':')[2])));
+  const onInvioAnnullo = (i) => annulla(i, Number(i.customId.split(':')[2]), i.fields.getTextInputValue('motivo').trim(), false);
 
   // ── Open / Close desk ─────────────────────────────────────────────────
   //
