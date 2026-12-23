@@ -59,7 +59,7 @@ import { trackEvent } from '../shared/analytics.js';
 // "niente più CDN" del resto del progetto e con il precache PWA.
 import antarcticaGeoJSON from './data/antarctica.geo.json';
 
-const { SRC_REGIONS, SRC_BORDERS, SRC_DIPLOMACY_DUAL_BORDER, SRC_BATTLE_REGION, SRC_BORDER_STYLED, LYR_FILL, LYR_OUTLINE, LYR_COAST, LYR_BORDER, LYR_MULTI_BLOC, LYR_DIPLOMACY_DUAL, LYR_BORDER_CASING, LYR_REGION_INNER, LYR_BORDER_RELATION, LYR_BATTLE_REGION, LYR_BATTLE_REGION_FILL, LYR_BLOC_FLASH, LYR_HEATMAP_FADE, LYR_ANTARCTICA, LYR_ANTARCTICA_COAST } = LAYER_IDS;
+const { SRC_REGIONS, SRC_DIPLOMACY_DUAL_BORDER, SRC_BATTLE_REGION, SRC_BORDER_STYLED, LYR_FILL, LYR_OUTLINE, LYR_BORDER, LYR_MULTI_BLOC, LYR_DIPLOMACY_DUAL, LYR_BORDER_CASING, LYR_REGION_INNER, LYR_BORDER_RELATION, LYR_BATTLE_REGION, LYR_BATTLE_REGION_FILL, LYR_BLOC_FLASH, LYR_HEATMAP_FADE, LYR_ANTARCTICA, LYR_ANTARCTICA_COAST } = LAYER_IDS;
 
 // ==================== INIT MAPPA ====================
 export function initMap() {
@@ -212,6 +212,17 @@ function _refreshVerticalPanLimit() {
 // pochi pixel. Meno copie = meno memoria.
 const TILE_BUFFER = 32;
 
+// Anche i confini di inizio partita sono già nella sorgente?
+let _originalBordersReady = false;
+
+function _ensureOriginalBorders() {
+  if (_originalBordersReady || state.mapSource !== 'original') return;
+  const src = state.map?.getSource(SRC_BORDER_STYLED);
+  if (!src) return;
+  _originalBordersReady = true;
+  src.setData(buildBorderFeatures(state.mapDataGlobal.map, { original: true }));
+}
+
 export async function setupMapLayers() {
   const topoData = state.mapDataGlobal.map;
   state.baseGeoJSON = topojson.feature(topoData, topoData.objects.regions);
@@ -220,29 +231,21 @@ export async function setupMapLayers() {
   computeCentroids();
   invalidateLabelCache();
 
-  _addOrUpdateSource(SRC_REGIONS, { type: 'geojson', data: state.baseGeoJSON, buffer: TILE_BUFFER });
+  // Alla mappa vanno solo le proprietà che le sue espressioni leggono: le
+  // altre (vicini, posizione, codici…) verrebbero ricopiate in ogni tile.
+  // Le geometrie sono le stesse di baseGeoJSON, non una copia.
+  const regions = state.baseGeoJSON.features.map(({ type, geometry, properties: { countryId, initialCountryId, regionId } }) =>
+    ({ type, geometry, properties: { countryId, initialCountryId, regionId } }));
+  _addOrUpdateSource(SRC_REGIONS, { type: 'geojson', data: { type: 'FeatureCollection', features: regions }, buffer: TILE_BUFFER });
 
-  const bordersMesh = topojson.mesh(topoData, topoData.objects.regions, (a, b) => a !== b && a.properties.countryId !== b.properties.countryId);
-  const coastMesh = topojson.mesh(topoData, topoData.objects.regions, (a, b) => a === b);
-  const regionsMesh = topojson.mesh(topoData, topoData.objects.regions, (a, b) => a !== b && a.properties.countryId === b.properties.countryId);
-
-  _addOrUpdateSource(SRC_BORDERS, {
-    type: 'geojson',
-    buffer: TILE_BUFFER,
-    data: {
-      type: 'FeatureCollection',
-      features: [
-        { type: 'Feature', properties: { kind: 'border' }, geometry: bordersMesh },
-        { type: 'Feature', properties: { kind: 'coast' }, geometry: coastMesh },
-        { type: 'Feature', properties: { kind: 'region' }, geometry: regionsMesh },
-      ],
-    },
-  });
-
-  // WarEra+ — confini "come nel gioco": stessa geometria delle mesh qui
-  // sopra, ma spezzata in feature con addosso countryId / pairKey, così
-  // ogni tratto può avere il suo colore (vedi borderStyle.js).
-  _addOrUpdateSource(SRC_BORDER_STYLED, { type: 'geojson', data: buildBorderFeatures(topoData), buffer: TILE_BUFFER });
+  // WarEra+ — i confini, spezzati in feature con addosso countryId / pairKey
+  // così ogni tratto può avere il suo colore (vedi borderStyle.js).
+  // Memoria (2026-12-23): UNA sorgente per tutte le viste. Prima c'erano
+  // anche tre mesh a parte per i bordi neutri delle heatmap (gli stessi
+  // archi, più 55 mila punti di coste di un layer sempre spento) e una
+  // quarta per la mappa Originale: ~115 MB fra pagina e worker. I confini
+  // di inizio partita entrano solo quando si passa a Originale.
+  _addOrUpdateSource(SRC_BORDER_STYLED, { type: 'geojson', data: buildBorderFeatures(topoData, { original: _originalBordersReady }), buffer: TILE_BUFFER });
 
   if (!state.map.getLayer(LYR_FILL)) {
     state.map.addLayer({ id: LYR_FILL, type: 'fill', source: SRC_REGIONS, paint: { 'fill-color': COLORS.NEUTRAL_UNSELECTED, 'fill-opacity': 0.9 } });
@@ -324,10 +327,8 @@ export async function setupMapLayers() {
     console.error('[map] layer Antartide non caricato:', err);
   }
 
-  if (!state.map.getSource('original-borders-src')) {
-    const origMesh = _getOriginalBordersMesh(topoData);
-    state.map.addSource('original-borders-src', { type: 'geojson', data: origMesh });
-    state.map.addLayer({ id: 'original-borders-line', type: 'line', source: 'original-borders-src', paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-opacity': 0.9 }, layout: { visibility: 'none' } });
+  if (!state.map.getLayer('original-borders-line')) {
+    state.map.addLayer({ id: 'original-borders-line', type: 'line', source: SRC_BORDER_STYLED, filter: ['==', ['get', 'kind'], 'pair-orig'], paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-opacity': 0.9 }, layout: { visibility: 'none' } });
   }
 
   if (!state.map.getLayer(LYR_MULTI_BLOC)) {
@@ -398,7 +399,7 @@ export async function setupMapLayers() {
     // comprese le divisioni interne tra regioni dello stesso paese. Ora usa
     // una sorgente dedicata contenente solo la mesh dei confini ESTERNI
     // (calcolata dinamicamente in _updateDualBorderMesh, stesso principio
-    // di topojson.mesh già usato per bordersMesh/_getOriginalBordersMesh).
+    // di topojson.mesh).
     state.map.addSource(SRC_DIPLOMACY_DUAL_BORDER, {
       type: 'geojson', data: { type: 'FeatureCollection', features: [] },
     });
@@ -417,13 +418,12 @@ export async function setupMapLayers() {
     });
   }
 
-  if (!state.map.getLayer(LYR_COAST)) state.map.addLayer({ id: LYR_COAST, type: 'line', source: SRC_BORDERS, filter: ['==', ['get', 'kind'], 'coast'], paint: { 'line-color': '#ffffff', 'line-width': 1.0, 'line-opacity': 0.9 } });
   // WarEra+: width alzata da 1.2 a 2.2 ("confini più marcati", richiesto
   // esplicitamente dopo che nasconderli del tutto — vedi renderMap qui
   // sotto — li aveva resi troppo poco visibili). Un 1.2 qui per tornare
   // alla larghezza originale se troppo marcato.
-  if (!state.map.getLayer(LYR_BORDER)) state.map.addLayer({ id: LYR_BORDER, type: 'line', source: SRC_BORDERS, filter: ['==', ['get', 'kind'], 'border'], paint: { 'line-color': '#ffffff', 'line-width': 1.2, 'line-opacity': 1 } });
-  if (!state.map.getLayer(LYR_OUTLINE)) state.map.addLayer({ id: LYR_OUTLINE, type: 'line', source: SRC_BORDERS, filter: ['==', ['get', 'kind'], 'region'], paint: { 'line-color': '#000000', 'line-width': 0.4, 'line-opacity': 1 } });
+  if (!state.map.getLayer(LYR_BORDER)) state.map.addLayer({ id: LYR_BORDER, type: 'line', source: SRC_BORDER_STYLED, filter: ['==', ['get', 'kind'], 'pair'], paint: { 'line-color': '#ffffff', 'line-width': 1.2, 'line-opacity': 1 } });
+  if (!state.map.getLayer(LYR_OUTLINE)) state.map.addLayer({ id: LYR_OUTLINE, type: 'line', source: SRC_BORDER_STYLED, filter: ['==', ['get', 'kind'], 'inner'], paint: { 'line-color': '#000000', 'line-width': 0.4, 'line-opacity': 1 } });
   if (state.map.getLayer(LYR_OUTLINE) && state.map.getLayer(LYR_BORDER)) state.map.moveLayer(LYR_OUTLINE, LYR_BORDER);
 
   // WarEra+ — i due layer "stile gioco". Sostituiscono LYR_OUTLINE e
@@ -559,10 +559,7 @@ export function renderMap() {
   // WarEra+: round 2 — nasconderlo del tutto (vedi commit precedente) lo
   // aveva reso troppo poco visibile; ripristinato SEMPRE visibile come
   // prima (con width alzata, vedi setupMapLayers) invece di dipendere solo
-  // dal hover. La coastline (LYR_COAST, terra/oceano) è invece nascosta per
-  // la prima volta ora, in prova — se non convince: `_setLayerVisibility(
-  // LYR_COAST, true)` più `line-width: 1.0` in setupMapLayers per tornare
-  // esattamente a come era (coastline bianca + confini sottili 1.2px).
+  // dal hover. La coastline (terra/oceano), a lungo nascosta, non esiste più.
   // WarEra+: stile bordi "come nel gioco". Attivo solo sulla mappa ATTUALE e
   // solo nelle modalità in cui il colore del riempimento è già "identità
   // della nazione" (diplomazia, alleanze, sfere): nelle viste a scala di
@@ -574,11 +571,11 @@ export function renderMap() {
   // stili diversi a seconda dell'interruttore Attuale/Originale, che non
   // ha senso. I confini di inizio partita sono già stati classificati
   // insieme agli altri (borderStyle.js), cambia solo il filtro dei layer.
+  _ensureOriginalBorders();
   const gameBorders = ['diplomacy', 'blocs', 'sphereOfInfluence'].includes(state.coloringMode);
 
   _setLayerVisibility(LYR_BORDER, state.mapSource === 'actual' && !gameBorders);
   _setLayerVisibility('original-borders-line', state.mapSource === 'original' && !gameBorders);
-  _setLayerVisibility(LYR_COAST, false);
 
   const multiIds = [...state.multiBlocMap.keys()];
   // WarEra+: in anteprima Alliance Builder le nazioni multi-alleanza non
@@ -833,20 +830,8 @@ function _applyHeatBorderStyle() {
   }
 }
 
-// Prima questa funzione faceva JSON.parse(JSON.stringify(topoData)) su tutto
-// il TopoJSON (potenzialmente svariati MB, in modo sincrono: era la causa piu'
-// probabile dello scatto al primo caricamento) solo per riscrivere countryId
-// con initialCountryId e poi confrontarlo.
-// Il filtro di topojson.mesh riceve gia' le geometrie: basta confrontare
-// direttamente initialCountryId. Nessuna copia, stesso risultato.
-function _getOriginalBordersMesh(topoData) {
-  const origId = (g) => g.properties?.initialCountryId ?? g.properties?.countryId;
-  return topojson.mesh(topoData, topoData.objects.regions, (a, b) => a !== b && origId(a) !== origId(b));
-}
-
 // WarEra+: mesh dinamica dei confini ESTERNI per le nazioni "dual" (alleato +
-// patto difensivo). Stesso principio di bordersMesh/_getOriginalBordersMesh
-// (topojson.mesh unisce solo i segmenti condivisi tra countryId diversi,
+// patto difensivo). (topojson.mesh unisce solo i segmenti condivisi tra countryId diversi,
 // escludendo di per sé le divisioni interne tra regioni della stessa
 // nazione), ma filtrata a includere solo i confini che toccano almeno una
 // nazione in dualIds — così il bordo appare solo intorno alla sagoma
@@ -1418,9 +1403,6 @@ export function applyTheme() {
   if (!state.map) return;
   if (state.map.getLayer('background')) {
     state.map.setPaintProperty('background', 'background-color', theme.OCEAN);
-  }
-  if (state.map.getLayer(LYR_COAST)) {
-    state.map.setPaintProperty(LYR_COAST, 'line-color', theme.COAST_COLOR);
   }
   if (state.map.getLayer(LYR_BORDER)) {
     state.map.setPaintProperty(LYR_BORDER, 'line-color', theme.BORDER_COLOR);

@@ -34,6 +34,7 @@ import { divergingScale, noDataColor, rampOf } from './viewScale.js';
 import { countryAnchor, arc, alongArc } from './flowGeometry.js';
 import { trackEvent } from '../shared/analytics.js';
 import { animationsOn } from '../shared/motion.js';
+import { setFx, coinImage, COIN_PX } from './fxCanvas.js';
 import { syncBack, updateBackParams } from '../app/backNav.js';
 
 export const FUNDING_DAYS = [7, 30, 90, 0];   // 0 = tutto l'archivio
@@ -45,13 +46,11 @@ const DAY_MS = 86400000;
 const TTL_MS = 10 * 60 * 1000;
 
 const SRC = 'wp-funding-src';
-const SRC_FX = 'wp-funding-fx-src';
+const FX = 'funding';
 const LYR_GROUND = 'wp-funding-ground';
 const LYR_LINE = 'wp-funding-line';
 const LYR_ORIGIN = 'wp-funding-origin';
 const LYR_ENDS = 'wp-funding-ends';
-const LYR_COINS = 'wp-funding-coins';
-const COIN = 'wp-funding-coin';
 
 export function fund() {
   if (!state.funding) {
@@ -267,33 +266,9 @@ function overlayFeatures() {
   return feats;
 }
 
-/** La moneta: un disco d'oro con bordo e riflesso, disegnato una volta.
- *  NON è SDF — i colori sono suoi, è una moneta per tutte e due le
- *  direzioni; a distinguere i versi ci pensano le linee. */
-function ensureCoin(map) {
-  if (map.hasImage(COIN)) return;
-  const size = 40;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  const ctx = cv.getContext('2d');
-  const g = ctx.createRadialGradient(size * 0.38, size * 0.35, 2, size / 2, size / 2, size / 2);
-  g.addColorStop(0, '#fff3c4');
-  g.addColorStop(0.45, '#f2c94c');
-  g.addColorStop(1, '#a8740f');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = '#7a5208';
-  ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(122,82,8,.6)';
-  ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 8, 0, Math.PI * 2); ctx.stroke();
-  map.addImage(COIN, ctx.getImageData(0, 0, size, size), { pixelRatio: 2 });
-}
-
 function ensureLayers(map) {
-  ensureCoin(map);
   if (map.getSource(SRC)) return;
   map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addSource(SRC_FX, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const kindColor = ['match', ['get', 'kind'], 'in', IN_COLOR, OUT_COLOR];
   const width = (lo, hi) => ['interpolate', ['linear'], ['zoom'],
     1, ['+', lo, ['*', hi, ['get', 'w']]],
@@ -317,16 +292,6 @@ function ensureLayers(map) {
     id: LYR_ORIGIN, type: 'circle', source: SRC, filter: ['==', ['get', 'role'], 'origin'],
     paint: { 'circle-radius': 7, 'circle-color': '#ffffff', 'circle-stroke-color': '#0b1c33', 'circle-stroke-width': 2.5 },
   });
-  map.addLayer({
-    id: LYR_COINS, type: 'symbol', source: SRC_FX,
-    layout: {
-      'icon-image': COIN,
-      'icon-size': ['get', 's'],
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
-    paint: { 'icon-opacity': ['get', 'o'] },
-  });
 }
 
 /* ── Monete che scorrono ──
@@ -338,13 +303,11 @@ const COIN_TRIP_MS = 3000;
 let _raf = null;
 let _last = 0;
 let _paused = false;
-let _fxOn = false;
 
 function tick(now) {
   _raf = null;
-  const map = state.map;
-  if (_paused || !animationsOn() || state.timeMachineActive || state.coloringMode !== 'funding' || !_arcs.length || !map?.getSource(SRC_FX)) {
-    if (_fxOn) { map?.getSource(SRC_FX)?.setData({ type: 'FeatureCollection', features: [] }); _fxOn = false; }
+  if (_paused || !animationsOn() || state.timeMachineActive || state.coloringMode !== 'funding' || !_arcs.length) {
+    setFx(FX, []);
     return;
   }
   if (now - _last >= FX_FRAME_MS) {
@@ -356,15 +319,10 @@ function tick(now) {
         const t = (now / COIN_TRIP_MS + a.phase + j / coins) % 1;
         const o = Math.min(1, t * 8, (1 - t) * 8);
         const spin = 0.85 + 0.15 * Math.cos((now / 260) + j * 1.7 + a.phase * 10);
-        feats.push({
-          type: 'Feature',
-          properties: { s: (0.42 + 0.35 * a.w) * spin, o },
-          geometry: { type: 'Point', coordinates: alongArc(a.coords, t) },
-        });
+        feats.push({ at: alongArc(a.coords, t), img: coinImage(), size: COIN_PX * (0.42 + 0.35 * a.w) * spin, o });
       }
     }
-    map.getSource(SRC_FX).setData({ type: 'FeatureCollection', features: feats });
-    _fxOn = true;
+    setFx(FX, feats);
   }
   _raf = requestAnimationFrame(tick);
 }
@@ -395,7 +353,7 @@ export function syncFundingOverlay() {
   map.getSource(SRC)?.setData({ type: 'FeatureCollection', features: on ? overlayFeatures() : [] });
   if (!on) _arcs = [];
   if (on && _arcs.length) start();
-  else if (_fxOn) { map.getSource(SRC_FX)?.setData({ type: 'FeatureCollection', features: [] }); _fxOn = false; }
+  else setFx(FX, []);
 }
 
 /* ══════════════════ CLICK E COMANDI ══════════════════ */

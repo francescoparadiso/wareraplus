@@ -478,6 +478,10 @@ wareraPlus/
     │   │                          tinta della nazione, nazionali colorati per relazione
     │   ├── oceanRoutes.js       ← NUOVO — geometria condivisa delle rotte marittime
     │   │                          (stretti e tappe IN MARE: `npm run check:routes`)
+    │   ├── fxCanvas.js          ← NUOVO (2026-12-23) — le animazioni della mappa (ping, cuori,
+    │   │                          respiri, monete, comete, impulsi, onde) su un canvas loro:
+    │   │                          setFx(nome, forme). Mai più setData a ogni fotogramma —
+    │   │                          rifà tutti i tile e ridisegna l'intera mappa.
     │   ├── shipOverlay.js       ← NUOVO — le navi delle rotte su un canvas sopra la
     │   │                          mappa: moto fluido a velocità costante, zero repaint
     │   │                          di MapLibre, condiviso dai due temi

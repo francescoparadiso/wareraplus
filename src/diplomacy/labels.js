@@ -18,7 +18,7 @@ function _nationLabelFont(fontSizePx) {
 
 // ==================== FLAG CACHE ====================
 // WarEra+ perf (mobile): quello che finisce in flagImageCache NON è
-// l'<img> SVG scaricato ma un piccolo canvas in cui l'SVG è stato
+// l'<img> SVG scaricato ma il ritaglio di un canvas in cui l'SVG è stato
 // rasterizzato UNA volta sola. Motivo: drawLabels gira ad ogni frame
 // della mappa (60/s durante pan e zoom) e `ctx.drawImage(<img> SVG, ...)`
 // costringe il browser a ri-rasterizzare il vettoriale ad ogni chiamata,
@@ -39,16 +39,33 @@ const FLAG_ASPECT = 11 / 16;
 const FLAG_RASTER_W = Math.ceil(24 * Math.min(window.devicePixelRatio || 1, 3));
 const FLAG_RASTER_H = Math.ceil(FLAG_RASTER_W * FLAG_ASPECT);
 
+// Un canvas SOLO per tutte (memoria, 2026-12-23): era uno a testa, e i 180
+// canvas — ognuno col suo contesto e, dietro, l'SVG da cui era stato
+// disegnato — costavano ~60 MB per immagini da 24×17 pixel.
+const ATLAS_COLS = 16, ATLAS_ROWS = 20;   // 320 posti, le nazioni sono ~180
+const CELL_W = FLAG_RASTER_W + 2, CELL_H = FLAG_RASTER_H + 2;   // 1 px d'aria per lato
+let _atlas = null, _atlasCtx = null, _atlasUsed = 0;
+
+/** Il posto della bandiera nell'atlante: gli argomenti sorgente di drawImage. */
 function _rasterizeFlag(img) {
   // Un SVG senza dimensioni intrinseche arriva qui con naturalWidth 0: il
   // canvas resterebbe vuoto senza errori. In quel caso meglio l'<img>.
-  if (!img.naturalWidth || !img.naturalHeight) return null;
-  const c = document.createElement('canvas');
-  c.width = FLAG_RASTER_W;
-  c.height = FLAG_RASTER_H;
-  const cx = c.getContext('2d');
-  cx.drawImage(img, 0, 0, FLAG_RASTER_W, FLAG_RASTER_H);
-  return c;
+  if (!img.naturalWidth || !img.naturalHeight || _atlasUsed >= ATLAS_COLS * ATLAS_ROWS) return null;
+  if (!_atlas) {
+    _atlas = document.createElement('canvas');
+    _atlas.width = CELL_W * ATLAS_COLS;
+    _atlas.height = CELL_H * ATLAS_ROWS;
+    _atlasCtx = _atlas.getContext('2d');
+  }
+  const x = (_atlasUsed % ATLAS_COLS) * CELL_W + 1, y = Math.floor(_atlasUsed / ATLAS_COLS) * CELL_H + 1;
+  _atlasCtx.drawImage(img, x, y, FLAG_RASTER_W, FLAG_RASTER_H);
+  _atlasUsed++;
+  return { x, y };
+}
+
+function _drawFlag(ctx, flag, x, y, w, h) {
+  if (flag instanceof Image) ctx.drawImage(flag, x, y, w, h);
+  else ctx.drawImage(_atlas, flag.x, flag.y, FLAG_RASTER_W, FLAG_RASTER_H, x, y, w, h);
 }
 
 export function loadFlagImage(code) {
@@ -72,7 +89,10 @@ export function loadFlagImage(code) {
   // aggiunga.
   img.onload = () => {
     try {
-      state.flagImageCache.set(code, _rasterizeFlag(img) || img);
+      const flag = _rasterizeFlag(img);
+      state.flagImageCache.set(code, flag || img);
+      // Il disegno è nell'atlante: l'SVG si può lasciare andare.
+      if (flag) { img.onload = img.onerror = null; img.removeAttribute('src'); }
     } catch (err) {
       // Se la rasterizzazione fallisce (SVG senza dimensioni intrinseche in
       // qualche browser) si torna all'immagine originale: bandiera più cara
@@ -283,7 +303,7 @@ export function drawLabels() {
     ctx.globalAlpha = a;
     const startY = pt.y + m.top;
     const cachedFlag = state.flagImageCache.get((props.countryCode || '').toLowerCase());
-    if (cachedFlag) ctx.drawImage(cachedFlag, pt.x - m.flagW / 2, startY, m.flagW, m.flagH);
+    if (cachedFlag) _drawFlag(ctx, cachedFlag, pt.x - m.flagW / 2, startY, m.flagW, m.flagH);
 
     const cId = props.countryId;
     let textColor;

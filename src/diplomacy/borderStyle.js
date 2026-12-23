@@ -19,7 +19,7 @@
 // archi. In TopoJSON ogni confine condiviso è un arco unico, riferito da
 // entrambe le regioni che lo toccano (con indice negativo su un lato, ~i).
 // Quindi basta contare, per ogni indice di arco, chi lo usa:
-//   · usato una volta sola          → costa (già disegnata da LYR_COAST)
+//   · usato una volta sola          → costa (non si disegna)
 //   · due regioni, stessa nazione   → confine interno
 //   · due regioni, nazioni diverse  → confine nazionale tra quelle due
 // e poi ricostruire la geometria con topojson.feature() su una
@@ -64,16 +64,16 @@ export function pairKeyOf(a, b) {
  * coppie di nazioni CONFINANTI (~qualche centinaio), che è l'unico insieme
  * per cui serve poi calcolare una relazione — non tutte le n² coppie.
  */
-export function buildBorderFeatures(topoData) {
+export function buildBorderFeatures(topoData, { original = false } = {}) {
   const geometries = topoData?.objects?.regions?.geometries;
   if (!geometries) return { type: 'FeatureCollection', features: [] };
 
   // Due classificazioni nella stessa struttura: la mappa ATTUALE raggruppa
   // per `countryId`, quella ORIGINALE per `initialCountryId` (confini di
   // inizio partita). Sono gli stessi archi letti con due criteri diversi,
-  // quindi si producono entrambi i gruppi di feature e si cambia solo il
-  // filtro dei layer quando si passa da una vista all'altra — nessuna
-  // ricostruzione della sorgente al cambio.
+  // quindi si cambia solo il filtro dei layer quando si passa da una vista
+  // all'altra. I secondi raddoppiano la sorgente e servono solo a chi passa
+  // a Originale: li si aggiunge la prima volta (`original`, vedi map.js).
   const synth = [];
 
   const classify = (field, kindInner, kindPair, store) => {
@@ -134,7 +134,7 @@ export function buildBorderFeatures(topoData) {
   };
 
   classify('countryId', 'inner', 'pair', 'borderPairs');
-  classify('initialCountryId', 'inner-orig', 'pair-orig', 'borderPairsOriginal');
+  if (original) classify('initialCountryId', 'inner-orig', 'pair-orig', 'borderPairsOriginal');
 
   return topojson.feature(topoData, { type: 'GeometryCollection', geometries: synth });
 }

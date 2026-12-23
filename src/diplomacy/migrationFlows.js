@@ -39,6 +39,7 @@ import { divergingScale, noDataColor, rampOf } from './viewScale.js';
 import { trackEvent } from '../shared/analytics.js';
 import { countryAnchor, arc, groundAt, alongArc } from './flowGeometry.js';
 import { animationsOn } from '../shared/motion.js';
+import { setFx } from './fxCanvas.js';
 import { syncBack, updateBackParams } from '../app/backNav.js';
 
 export const MIGRATION_DAYS = [1, 7, 30];
@@ -61,10 +62,7 @@ const LYR_BADGE = 'wp-migration-badge';
 const LYR_BADGE_TXT = 'wp-migration-badge-txt';
 const LYR_ORIGIN = 'wp-migration-origin';
 const ICON = 'wp-migration-chevron';
-const SRC_FX = 'wp-migration-fx-src';
-const LYR_FX_SHADOW = 'wp-migration-fx-shadow';
-const LYR_FX_GLOW = 'wp-migration-fx-glow';
-const LYR_FX_CORE = 'wp-migration-fx-core';
+const FX = 'migration';
 
 /** Lo stato della vista, creato al primo uso. */
 export function mig() {
@@ -462,34 +460,6 @@ function ensureLayers(map) {
     },
     paint: { 'text-color': '#0b1c33' },
   });
-
-  // L'animazione ha una sorgente sua: riscrivere ogni fotogramma quella
-  // delle frecce rifarebbe anche numeri e punte, che stanno fermi.
-  // Ombre sotto, poi l'alone, poi il nucleo; badge e numeri restano sopra
-  // a tutto perché questi layer si infilano prima di LYR_ENDS.
-  map.addSource(SRC_FX, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({
-    id: LYR_FX_SHADOW, type: 'circle', source: SRC_FX,
-    filter: ['==', ['get', 'role'], 'shadow'],
-    paint: { 'circle-radius': ['get', 'r'], 'circle-color': '#000000', 'circle-blur': 0.8, 'circle-opacity': ['get', 'o'] },
-  }, LYR_ENDS);
-  map.addLayer({
-    id: LYR_FX_GLOW, type: 'circle', source: SRC_FX,
-    filter: ['==', ['get', 'role'], 'comet'],
-    paint: { 'circle-radius': ['*', ['get', 'r'], 2.4], 'circle-color': kindColor, 'circle-blur': 1, 'circle-opacity': ['*', ['get', 'o'], 0.45] },
-  }, LYR_ENDS);
-  map.addLayer({
-    id: LYR_FX_CORE, type: 'circle', source: SRC_FX,
-    filter: ['==', ['get', 'role'], 'comet'],
-    paint: {
-      'circle-radius': ['get', 'r'],
-      'circle-color': ['match', ['get', 'kind'], 'out', '#ffd9b0', '#d6f3ff'],
-      'circle-stroke-color': kindColor,
-      'circle-stroke-width': ['*', ['get', 'r'], 0.35],
-      'circle-opacity': ['get', 'o'],
-      'circle-stroke-opacity': ['get', 'o'],
-    },
-  }, LYR_ENDS);
 }
 
 /* ══════════════════ ANIMAZIONE ══════════════════
@@ -504,8 +474,8 @@ function ensureLayers(map) {
        al colmo è piccola e sbiadita, come un oggetto che si alza.
    Le comete dicono anche il VERSO senza bisogno di leggere le punte.
 
-   Costo: ogni fotogramma è una setData su qualche centinaio di punti, e
-   ogni setData ridisegna la mappa (e le etichette, labels.js). Quindi:
+   Costo: qualche centinaio di punti a fotogramma, sul canvas delle
+   animazioni (fxCanvas.js) — la mappa sotto non si ridisegna. Comunque:
    ~30 fotogrammi al secondo e non 60, solo con una nazione a fuoco e in
    questa vista, fermo con la scheda nascosta (requestAnimationFrame lo
    fa da sé), con la time machine aperta e sotto gli overlay a tutto
@@ -523,7 +493,6 @@ const FX_TRAIL = 4;             // punti della scia, cometa compresa
 let _fxRaf = null;
 let _fxLast = 0;
 let _fxPaused = false;
-let _fxOn = false;               // la sorgente FX ha qualcosa disegnato
 
 function fxFeatures(now) {
   const feats = [];
@@ -537,39 +506,27 @@ function fxFeatures(now) {
         if (t <= 0) break;
         const h = Math.sin(Math.PI * t);                    // "altezza": 0 agli estremi, 1 al colmo
         const edge = Math.min(1, t * 10, (1 - t) * 10);    // nasce e muore dolce agli estremi
-        feats.push({
-          type: 'Feature',
-          properties: { role: 'comet', kind: a.kind, r: size * (0.65 + 0.85 * h) * (1 - k * 0.2), o: edge * (1 - k * 0.24) },
-          geometry: { type: 'Point', coordinates: alongArc(a.coords, t) },
-        });
-        if (k === 0) {
-          feats.push({
-            type: 'Feature',
-            properties: { role: 'shadow', r: size * (1.1 - 0.5 * h), o: edge * 0.5 * (1 - 0.65 * h) },
-            geometry: { type: 'Point', coordinates: groundAt(a.from, a.to, t) },
-          });
-        }
+        const at = alongArc(a.coords, t);
+        const r = size * (0.65 + 0.85 * h) * (1 - k * 0.2), o = edge * (1 - k * 0.24);
+        const c = a.kind === 'out' ? OUT_COLOR : IN_COLOR;
+        if (k === 0) feats.unshift({ at: groundAt(a.from, a.to, t), r: size * (1.1 - 0.5 * h), glow: '#000000', o: edge * 0.5 * (1 - 0.65 * h) });
+        feats.push({ at, r: r * 2.4, glow: c, o: o * 0.45 },
+          { at, r, fill: a.kind === 'out' ? '#ffd9b0' : '#d6f3ff', fo: o, stroke: c, sw: r * 0.35, so: o });
       }
     }
   }
   return feats;
 }
 
-function setFx(features) {
-  const src = state.map?.getSource(SRC_FX);
-  if (src) src.setData({ type: 'FeatureCollection', features });
-  _fxOn = features.length > 0;
-}
-
 function fxTick(now) {
   _fxRaf = null;
   if (_fxPaused || !animationsOn() || state.timeMachineActive || state.coloringMode !== 'migration' || !_fxArcs.length) {
-    if (_fxOn) setFx([]);
+    setFx(FX, []);
     return;
   }
   if (now - _fxLast >= FX_FRAME_MS) {
     _fxLast = now;
-    setFx(fxFeatures(now));
+    setFx(FX, fxFeatures(now));
   }
   _fxRaf = requestAnimationFrame(fxTick);
 }
@@ -582,7 +539,7 @@ function startFx() {
 function stopFx() {
   if (_fxRaf) cancelAnimationFrame(_fxRaf);
   _fxRaf = null;
-  if (_fxOn) setFx([]);
+  setFx(FX, []);
 }
 
 /** Overlay a tutto schermo aperto sopra la mappa (src/app/mapIdle.js). */

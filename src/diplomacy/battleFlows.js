@@ -39,6 +39,7 @@
 import { state } from './state.js';
 import { countryAnchor, arc } from './flowGeometry.js';
 import { animationsOn } from '../shared/motion.js';
+import { setFx } from './fxCanvas.js';
 
 // Le stesse due famiglie della heatmap e della sua legenda (ui.js):
 // attaccanti blu, difensori rossi.
@@ -51,12 +52,11 @@ const MIN_SIDE_SHARE = 0.05;
 const MIN_ARC_DEG = 1.2;
 
 const SRC = 'wp-bflow-src';
-const SRC_FX = 'wp-bflow-fx-src';
+const FX = 'battle';
 const LYR_GROUND = 'wp-bflow-ground';
 const LYR_BASE = 'wp-bflow-base';
 const LYR_DASH = 'wp-bflow-dash';
 const LYR_ORIGIN = 'wp-bflow-origin';
-const LYR_RING = 'wp-bflow-ring';
 const LYR_TARGET = 'wp-bflow-target';
 
 function regionPosition(d) {
@@ -112,7 +112,6 @@ function overlayFeatures() {
 function ensureLayers(map) {
   if (map.getSource(SRC)) return;
   map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addSource(SRC_FX, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const sideColor = ['match', ['get', 'side'], 'attacker', ATTACKER_COLOR, DEFENDER_COLOR];
   const role = r => ['==', ['get', 'role'], r];
   const width = (lo, hi) => ['interpolate', ['linear'], ['zoom'],
@@ -140,17 +139,6 @@ function ensureLayers(map) {
     paint: { 'circle-radius': 3, 'circle-color': sideColor, 'circle-stroke-color': '#0b1c33', 'circle-stroke-width': 1 },
   });
   map.addLayer({
-    id: LYR_RING, type: 'circle', source: SRC_FX,
-    paint: {
-      'circle-radius': ['get', 'r'],
-      'circle-color': ['get', 'c'],
-      'circle-opacity': ['*', ['get', 'o'], 0.12],
-      'circle-stroke-color': ['get', 'c'],
-      'circle-stroke-width': 2.5,
-      'circle-stroke-opacity': ['get', 'o'],
-    },
-  });
-  map.addLayer({
     id: LYR_TARGET, type: 'circle', source: SRC, filter: role('target'),
     paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': '#0b1c33', 'circle-stroke-width': 2.5 },
   });
@@ -175,19 +163,12 @@ let _last = 0;
 let _dashStep = -1;
 let _paused = false;
 let _target = null;
-let _fxOn = false;
-
-function setFx(features) {
-  const src = state.map?.getSource(SRC_FX);
-  if (src) src.setData({ type: 'FeatureCollection', features });
-  _fxOn = features.length > 0;
-}
 
 function tick(now) {
   _raf = null;
   const map = state.map;
   if (_paused || !animationsOn() || state.timeMachineActive || state.coloringMode !== 'battleHeatmap' || !_target || !map?.getLayer(LYR_DASH)) {
-    if (_fxOn) setFx([]);
+    setFx(FX, []);
     return;
   }
   if (now - _last >= FX_FRAME_MS) {
@@ -201,13 +182,10 @@ function tick(now) {
     const rings = [];
     for (let i = 0; i < RINGS; i++) {
       const t = (now / RING_PERIOD_MS + i / RINGS) % 1;
-      rings.push({
-        type: 'Feature',
-        properties: { r: 7 + 38 * t, o: 0.85 * (1 - t) * (1 - t), c: color },
-        geometry: { type: 'Point', coordinates: _target },
-      });
+      const o = 0.85 * (1 - t) * (1 - t);
+      rings.push({ at: _target, r: 7 + 38 * t, fill: color, fo: o * 0.12, stroke: color, sw: 2.5, so: o });
     }
-    setFx(rings);
+    setFx(FX, rings);
   }
   _raf = requestAnimationFrame(tick);
 }
@@ -220,7 +198,7 @@ function start() {
 function stop() {
   if (_raf) cancelAnimationFrame(_raf);
   _raf = null;
-  if (_fxOn) setFx([]);
+  setFx(FX, []);
 }
 
 /** Overlay a tutto schermo aperto sopra la mappa (src/app/mapIdle.js). */

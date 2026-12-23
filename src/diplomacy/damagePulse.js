@@ -28,10 +28,9 @@ import { state } from './state.js';
 import { WARERA_CACHE_BASE } from './config.js';
 import { countryAnchor } from './flowGeometry.js';
 import { animationsOn } from '../shared/motion.js';
+import { setFx } from './fxCanvas.js';
 
-const SRC = 'wp-dmg-pulse-src';
-const LYR_GLOW = 'wp-dmg-pulse-glow';
-const LYR_CORE = 'wp-dmg-pulse-core';
+const FX = 'damage';
 const TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 10000;
 const FRAME_MS = 40;
@@ -44,7 +43,6 @@ let _beats = [];         // { pos, w, rate, phase, period }
 let _raf = null;
 let _last = 0;
 let _paused = false;
-let _on = false;
 
 export function damagePulseInfo() {
   return { data: _data, error: _error, loading: _loading };
@@ -103,82 +101,48 @@ const lerp = (a, b, k) => Math.round(a + (b - a) * k);
 const AMBER = [255, 179, 71], HOT = [255, 92, 225];
 const glowColor = r => `rgb(${lerp(AMBER[0], HOT[0], r)},${lerp(AMBER[1], HOT[1], r)},${lerp(AMBER[2], HOT[2], r)})`;
 
-function ensureLayers(map) {
-  if (map.getSource(SRC)) return;
-  map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({
-    id: LYR_GLOW, type: 'circle', source: SRC,
-    paint: { 'circle-radius': ['get', 'gr'], 'circle-color': ['get', 'c'], 'circle-blur': 1, 'circle-opacity': ['get', 'go'] },
-  });
-  map.addLayer({
-    id: LYR_CORE, type: 'circle', source: SRC,
-    paint: {
-      'circle-radius': ['get', 'r'],
-      'circle-color': '#ffffff',
-      'circle-opacity': 0.95,
-      'circle-stroke-color': ['get', 'c'],
-      'circle-stroke-width': 1.5,
-    },
-  });
-}
+/** L'alone e il nucleo di un cuore. */
+const heart = (at, r, gr, go, c) => [
+  { at, r: gr, glow: c, o: go },
+  { at, r, fill: '#ffffff', fo: 0.95, stroke: c, sw: 1.5 },
+];
 
 function tick(now) {
   _raf = null;
-  const map = state.map;
+  if (_paused || state.timeMachineActive || state.coloringMode !== 'weeklyDamage' || !_beats.length) {
+    setFx(FX, []);
+    return;
+  }
   // Animazioni spente (Impostazioni): i cuori restano, fermi.
-  if (!animationsOn() && !_paused && state.coloringMode === 'weeklyDamage' && _beats.length && map?.getSource(SRC)) {
-    paintStill(map);
-    return;
-  }
-  if (_paused || state.timeMachineActive || state.coloringMode !== 'weeklyDamage' || !_beats.length || !map?.getSource(SRC)) {
-    if (_on) { map?.getSource(SRC)?.setData({ type: 'FeatureCollection', features: [] }); _on = false; }
-    return;
-  }
+  if (!animationsOn()) { paintStill(); return; }
   // A vista accesa il dato si rinnova da sé: l'ora completa cambia ogni ora.
   if (_data && Date.now() - _data.at > TTL_MS && !document.hidden) load();
   if (now - _last >= FRAME_MS) {
     _last = now;
-    const feats = _beats.map(b => {
+    setFx(FX, _beats.flatMap(b => {
       const x = ((now / b.period) + b.phase) % 1;
       const h = heartbeat(x);
       const base = 2.5 + 7 * b.w;
-      return {
-        type: 'Feature',
-        properties: {
-          r: base * (1 + 0.45 * h),
-          gr: base * (2 + 1.6 * b.rate) * (1 + 0.6 * h),
-          go: (0.25 + 0.45 * b.rate) * (0.55 + 0.45 * h),
-          c: glowColor(b.rate),
-        },
-        geometry: { type: 'Point', coordinates: b.pos },
-      };
-    });
-    map.getSource(SRC).setData({ type: 'FeatureCollection', features: feats });
-    _on = true;
+      return heart(b.pos, base * (1 + 0.45 * h), base * (2 + 1.6 * b.rate) * (1 + 0.6 * h),
+        (0.25 + 0.45 * b.rate) * (0.55 + 0.45 * h), glowColor(b.rate));
+    }));
   }
   _raf = requestAnimationFrame(tick);
 }
 
 function start() {
   if (_raf || _paused) return;
-  if (!animationsOn()) { paintStill(state.map); return; }
+  if (!animationsOn()) { paintStill(); return; }
   _raf = requestAnimationFrame(tick);
 }
 
 /** Un fotogramma fermo, a battito nullo: la dimensione e l'alone dicono
  *  ancora danno e pillati, manca solo il movimento. */
-function paintStill(map) {
-  const src = map?.getSource(SRC);
-  if (!src) return;
-  src.setData({ type: 'FeatureCollection', features: _beats.map(b => {
+function paintStill() {
+  setFx(FX, _beats.flatMap(b => {
     const base = 2.5 + 7 * b.w;
-    return {
-      type: 'Feature',
-      properties: { r: base, gr: base * (2 + 1.6 * b.rate), go: (0.25 + 0.45 * b.rate) * 0.7, c: glowColor(b.rate) },
-      geometry: { type: 'Point', coordinates: b.pos },
-    };
-  }) });
-  _on = true;
+    return heart(b.pos, base, base * (2 + 1.6 * b.rate), (0.25 + 0.45 * b.rate) * 0.7, glowColor(b.rate));
+  }));
 }
 
 export function pauseDamagePulse() {
@@ -202,10 +166,9 @@ export function syncDamagePulse() {
     if (_raf) cancelAnimationFrame(_raf);
     _raf = null;
     _beats = [];
-    if (_on) { map.getSource(SRC)?.setData({ type: 'FeatureCollection', features: [] }); _on = false; }
+    setFx(FX, []);
     return;
   }
-  ensureLayers(map);
   if (!_data || Date.now() - _data.at > TTL_MS) load();
   buildBeats();
   if (_beats.length) start();

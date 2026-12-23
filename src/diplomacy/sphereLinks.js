@@ -40,13 +40,12 @@ import { mergedSphereGroups } from '../proxy/radar.js';
 import { getLang } from '../shared/i18n.js';
 import { escapeHtml } from './utils.js';
 import { animationsOn } from '../shared/motion.js';
+import { setFx } from './fxCanvas.js';
 
 const SRC = 'wp-sphere-links-src';
-const SRC_FX = 'wp-sphere-links-fx-src';
+const FX = 'spheres';
 const LYR_RADAR = 'wp-sphere-links-radar';
 const LYR_HUB = 'wp-sphere-links-hub';
-const LYR_PULSE_GLOW = 'wp-sphere-links-pulse-glow';
-const LYR_PULSE = 'wp-sphere-links-pulse';
 
 const MIN_ARC_DEG = 1.2;
 const PULSE_MS = 3600;      // il viaggio di un impulso dalla potenza al proxy
@@ -120,7 +119,6 @@ let _arcs = [];             // { coords, color, phase } per l'animazione
 let _raf = null;
 let _last = 0;
 let _paused = false;
-let _fxOn = false;
 
 function features() {
   _arcs = [];
@@ -152,7 +150,6 @@ function features() {
 function ensureLayers(map) {
   if (map.getSource(SRC)) return;
   map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addSource(SRC_FX, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   const isLine = ['==', ['geometry-type'], 'LineString'];
   map.addLayer({
     id: LYR_RADAR, type: 'line', source: SRC, filter: ['all', isLine, ['==', ['get', 'src'], 'radar']],
@@ -163,21 +160,12 @@ function ensureLayers(map) {
     id: LYR_HUB, type: 'circle', source: SRC, filter: ['==', ['get', 'role'], 'hub'],
     paint: { 'circle-radius': 5, 'circle-color': ['get', 'c'], 'circle-stroke-color': '#0b1c33', 'circle-stroke-width': 2 },
   });
-  map.addLayer({
-    id: LYR_PULSE_GLOW, type: 'circle', source: SRC_FX,
-    paint: { 'circle-radius': 9, 'circle-color': ['get', 'c'], 'circle-blur': 1, 'circle-opacity': ['*', ['get', 'o'], 0.6] },
-  });
-  map.addLayer({
-    id: LYR_PULSE, type: 'circle', source: SRC_FX,
-    paint: { 'circle-radius': 3, 'circle-color': '#ffffff', 'circle-opacity': ['get', 'o'] },
-  });
 }
 
 function tick(now) {
   _raf = null;
-  const map = state.map;
-  if (_paused || !animationsOn() || state.timeMachineActive || state.coloringMode !== 'sphereOfInfluence' || !_arcs.length || !map?.getSource(SRC_FX)) {
-    if (_fxOn) { map?.getSource(SRC_FX)?.setData({ type: 'FeatureCollection', features: [] }); _fxOn = false; }
+  if (_paused || !animationsOn() || state.timeMachineActive || state.coloringMode !== 'sphereOfInfluence' || !_arcs.length) {
+    setFx(FX, []);
     return;
   }
   if (now - _last >= FRAME_MS) {
@@ -187,10 +175,10 @@ function tick(now) {
       const t = (now / PULSE_MS + a.phase) % 1;
       // Nasce e muore dolce: niente punto che compare di colpo sulla capitale.
       const o = Math.min(1, t * 6, (1 - t) * 6);
-      feats.push({ type: 'Feature', properties: { c: a.color, o }, geometry: { type: 'Point', coordinates: alongArc(a.coords, t) } });
+      const at = alongArc(a.coords, t);
+      feats.push({ at, r: 9, glow: a.color, o: o * 0.6 }, { at, r: 3, fill: '#ffffff', fo: o });
     }
-    map.getSource(SRC_FX).setData({ type: 'FeatureCollection', features: feats });
-    _fxOn = true;
+    setFx(FX, feats);
   }
   _raf = requestAnimationFrame(tick);
 }
@@ -226,7 +214,7 @@ export function syncSphereLinks() {
     _arcs = [];
     if (_raf) cancelAnimationFrame(_raf);
     _raf = null;
-    if (_fxOn) { map.getSource(SRC_FX)?.setData({ type: 'FeatureCollection', features: [] }); _fxOn = false; }
+    setFx(FX, []);
     return;
   }
   if (_arcs.length) start();

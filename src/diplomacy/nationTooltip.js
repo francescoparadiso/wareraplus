@@ -12,7 +12,7 @@ let hoverSuppressed = false;
 // ==================== EVIDENZIAZIONE CONFINE AL HOVER ====================
 // WarEra+: nella vista diplomatica di default, passare il mouse su una
 // nazione "aumenta la traccia bianca sui confini" — un layer linea in più
-// sopra ai confini normali (LYR_BORDER/LYR_COAST, bianchi ma sottili),
+// sopra ai confini normali (LYR_BORDER, bianchi ma sottili),
 // ricalcolato al volo sul solo paese sotto al cursore. Nessuna modifica ai
 // layer esistenti: si somma sopra, si toglie svuotando i dati.
 //

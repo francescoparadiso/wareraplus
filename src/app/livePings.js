@@ -41,11 +41,9 @@ import { fetchRegionHistoryEventsViaCache } from '../diplomacy/cacheClient.js';
 import { t } from '../shared/i18n.js';
 import { escapeHtml } from '../diplomacy/utils.js';
 import { animationsOn } from '../shared/motion.js';
+import { setFx } from '../diplomacy/fxCanvas.js';
 
-const SRC = 'wp-ping-src';
-const LYR_RING = 'wp-ping-ring';
-const LYR_ARC = 'wp-ping-arc';
-const LYR_DOT = 'wp-ping-dot';
+const FX = 'ping';
 
 // Mezz'ora: con ~1 guerra ogni ora e mezza e ~2 battaglie nuove all'ora,
 // dieci minuti lasciavano quasi sempre la mappa muta all'apertura.
@@ -209,31 +207,6 @@ function overlapWait(inner) {
   return wait;
 }
 
-function ensureLayers(map) {
-  if (map.getSource(SRC)) return;
-  map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({
-    id: LYR_ARC, type: 'line', source: SRC, filter: ['==', ['geometry-type'], 'LineString'],
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'c'], 'line-width': 2.5, 'line-opacity': ['get', 'o'] },
-  });
-  map.addLayer({
-    id: LYR_RING, type: 'circle', source: SRC, filter: ['==', ['get', 'role'], 'ring'],
-    paint: {
-      'circle-radius': ['get', 'r'],
-      'circle-color': ['get', 'c'],
-      'circle-opacity': ['*', ['get', 'o'], 0.15],
-      'circle-stroke-color': ['get', 'c'],
-      'circle-stroke-width': 2.5,
-      'circle-stroke-opacity': ['get', 'o'],
-    },
-  });
-  map.addLayer({
-    id: LYR_DOT, type: 'circle', source: SRC, filter: ['==', ['get', 'role'], 'dot'],
-    paint: { 'circle-radius': 5, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 3, 'circle-opacity': ['get', 'o'] },
-  });
-}
-
 function placeLabel(map, at, text, color) {
   if (!at || !text) return null;
   // Due elementi: MapLibre posiziona il marcatore con `transform` sul
@@ -258,8 +231,6 @@ function placeLabel(map, at, text, color) {
  *  senza, la si posa qui (ping di una notizia cliccata: va mostrato
  *  subito, ma da lì in poi la coda ne tiene conto). */
 function play(ev, label = placeLabel(state.map, labelAnchor(ev), ev.label, ev.color)) {
-  const map = state.map;
-  ensureLayers(map);
   if (label) {
     _labels.push({ inner: label.inner, until: performance.now() + LABEL_MS });
     setTimeout(() => label.marker.remove(), LABEL_MS);
@@ -282,8 +253,8 @@ function frame(now) {
       const n = Math.max(1, Math.floor(run * (p.coords.length - 1)));
       const head = alongArc(p.coords, run);
       const o = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65;
-      feats.push({ type: 'Feature', properties: { c: p.color, o: o * 0.9 }, geometry: { type: 'LineString', coordinates: [...p.coords.slice(0, n), head] } });
-      if (k < 0.35) feats.push({ type: 'Feature', properties: { c: p.color, o: 1, role: 'dot' }, geometry: { type: 'Point', coordinates: head } });
+      feats.push({ line: [...p.coords.slice(0, n), head], stroke: p.color, sw: 2.5, so: o * 0.9 });
+      if (k < 0.35) feats.push({ at: head, r: 5, fill: '#ffffff', stroke: p.color, sw: 3 });
       else ringsAt(feats, p.coords[p.coords.length - 1], p.color, (k - 0.35) / 0.65, 1);
     } else if (p.pos) {
       ringsAt(feats, p.pos, p.color, k, 3);
@@ -297,16 +268,14 @@ function ringsAt(feats, pos, color, k, waves) {
   for (let i = 0; i < waves; i++) {
     const t0 = k * (1 + (waves - 1) * 0.35) - i * 0.35;
     if (t0 < 0 || t0 > 1) continue;
-    feats.push({ type: 'Feature', properties: { c: color, role: 'ring', r: 6 + 40 * t0, o: (1 - t0) * (1 - t0) }, geometry: { type: 'Point', coordinates: pos } });
+    const o = (1 - t0) * (1 - t0);
+    feats.push({ at: pos, r: 6 + 40 * t0, fill: color, fo: o * 0.15, stroke: color, sw: 2.5, so: o });
   }
 }
 
 function tick(now) {
   _raf = null;
-  const src = state.map?.getSource(SRC);
-  if (!src) return;
-  const feats = frame(now);
-  src.setData({ type: 'FeatureCollection', features: feats });
+  setFx(FX, frame(now));
   if (_live.length) _raf = requestAnimationFrame(tick);
 }
 
