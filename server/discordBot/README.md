@@ -301,7 +301,7 @@ BOT_TOKEN: '<il segreto>',
 
 Poi codice nuovo e rilettura dell'ambiente (vedi `plusApi/README.md`, "Aggiornare":
 con un `ecosystem.config.js` cambiato serve
-`pm2 restart ecosystem.config.js --update-env && pm2 save`).
+`/etc/warera/warera-plus-api.env` e `sudo systemctl restart warera-plus-api`, dal 2026-12-23).
 `/health` deve dire `bot.token: "caricato"`; `bot.vivo` diventa `true` appena il
 bot parte.
 

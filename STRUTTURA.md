@@ -26,7 +26,7 @@ wareraPlus/
 │   │                              Lato server: server/plusApi/bot.js (+ notify.js,
 │   │                              requests.js: azioni riusabili). Senza BOT_TOKEN è
 │   │                              spento e restano i webhook.
-│   ├── warera-cache-server.js  ← server di cache su VPS (Node, pm2) — poll periodico
+│   ├── warera-cache-server.js  ← server di cache su VPS (Node, systemd) — poll periodico
 │   │                              delle API WarEra al posto dei browser utente
 │   ├── battleArchive.js        ← NUOVO — archivio battaglie concluse (90 gg) coi loro
 │   │                              costi + serie giornaliera delle spese per nazione.
@@ -160,7 +160,16 @@ wareraPlus/
 │   │                              da countryActivePopulation a ogni giro della
 │   │                              diplomazia (ore per nazione: ultimi 90 giorni).
 │   │                              I primi 14 giorni ricostruiti a ritroso
-│   │                              dal ticker-history. Endpoint: /population-history.
+│   │                              dal ticker. Endpoint: /population-history.
+│   ├── archivio.js             ← NUOVO (2026-12-23) — cache/archivio.sqlite: gli
+│   │                              archivi che erano JSON riscritti interi (dayHistory,
+│   │                              ticker, damage-history, muBattleDamage, citizenMoves).
+│   │                              Migrazione dal JSON con verifica; `node archivio.js
+│   │                              esporta <cartella>` rifà i JSON. ⚠️ Dati che non si
+│   │                              rifanno: è nel backup.
+│   ├── trpc.js                 ← NUOVO (2026-12-23) — trpcBatch, privilegedFetch e
+│   │                              readCache/writeCache, usati dal server e dal processo
+│   │                              del censimento.
 │   ├── dayHistory.js           ← NUOVO — la giornata storica: diplomazia (patti,
 │   │                              guerre, nemico giurato, tesoro) e battaglie aperte,
 │   │                              giorno per giorno. Toglie alla time machine il suo
@@ -224,6 +233,9 @@ wareraPlus/
 │   │                              salvadanaio della taglia dei due lati (gratis: è
 │   │                              già in getBattles) → la taglia pagata nel tempo.
 │   │                              Endpoint: /battle-timeline?battleId=.
+│   ├── companyCensusProcess.js ← il giro del censimento in un processo suo (lo lancia
+│   │                              avviaCensimento() di companyCensus.js): finito il
+│   │                              giro la memoria torna al sistema.
 │   ├── companyCensus.js        ← NUOVO — per risorsa: aziende di proprietari
 │   │                              ATTIVI, quante con dipendenti, dipendenti,
 │   │                              salari e TASSE SUI SALARI (salari × taxes.income

@@ -1,7 +1,7 @@
 # warera-cache-server
 
 Non fa parte del build di `wareraPlus` (Vite/Vercel) — gira su un VPS separato
-(vedi CLAUDE.md/memoria di progetto per l'infrastruttura: nginx + pm2 +
+(vedi CLAUDE.md/memoria di progetto per l'infrastruttura: nginx + systemd +
 `warera-oracle.duckdns.org/warera-cache/`). Tenuto qui solo per versionarlo
 insieme al client che lo consuma (`src/diplomacy/cacheClient.js`), non per
 deployarlo da qui — il deploy resta manuale sul VPS.
@@ -30,37 +30,19 @@ cartella `server/` non esiste. La chiave sta una cartella più in su, in
 `warera/Server/`, da cui il `../` nel percorso.
 
 ```bash
-scp -i ../Server/ssh-key-2026-08-18.key server/warera-cache-server.js server/proxyIndex.js server/languages.js server/battleArchive.js server/moneyTransfers.js server/damageTimeline.js server/priceHistory.js server/orderMoney.js server/playerParts.js server/dayHistory.js server/labourHistory.js server/citizenMoves.js server/allianceHistory.js server/politicalHistory.js server/battleTimeline.js server/battleOrders.js server/gearMarket.js server/companyCensus.js server/muBattleDamage.js server/tournament.js server/package.json ubuntu@79.72.45.17:/home/ubuntu/warera-cache-server/
+scp -i ../Server/ssh-key-2026-08-18.key server/*.js server/package.json ubuntu@79.72.45.17:/home/ubuntu/warera-cache-server/
+ssh -i ../Server/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "cd warera-cache-server && for f in *.js; do node --check \$f || exit 1; done && echo PREFLIGHT-OK"
 ```
 
-Manda **tutti** i moduli, non il solo `warera-cache-server.js`: i loro
-`require` stanno in cima al file, quindi basta che ne manchi uno perche' il
-processo muoia al caricamento e pm2 lo riavvii in loop. Per questo l'elenco
-qui sopra e' esplicito: va allungato ogni volta che nasce un modulo nuovo.
-
-Prima di riavviare, il controllo che li verifica tutti — solo `node --check`,
-che si ferma alla sintassi: eseguire il server per provarlo aprirebbe la
-porta 3001 e i cron accanto al processo pm2 gia' vivo.
-
-```bash
-ssh -i ../Server/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "cd warera-cache-server && for f in warera-cache-server.js proxyIndex.js languages.js battleArchive.js moneyTransfers.js damageTimeline.js priceHistory.js orderMoney.js playerParts.js dayHistory.js labourHistory.js citizenMoves.js allianceHistory.js politicalHistory.js battleTimeline.js battleOrders.js gearMarket.js companyCensus.js muBattleDamage.js tournament.js; do node --check \$f || exit 1; done && echo PREFLIGHT-OK"
-```
+Sempre **tutti** i moduli: i loro `require` stanno in cima al file, quindi basta
+che ne manchi uno perché il processo muoia al caricamento. Il controllo è solo
+`node --check`, che si ferma alla sintassi: eseguire il server per provarlo
+aprirebbe la porta 3001 e i cron accanto a quello vivo.
 
 Solo se stampa `PREFLIGHT-OK`:
 
 ```bash
-ssh -i ../Server/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "pm2 restart warera-cache && sleep 20 && pm2 logs warera-cache --lines 40 --nostream"
-```
-
-⚠️ **I file da copiare sono sedici, non uno.** `warera-cache-server.js`
-richiede quattordici moduli (con `tournament`, che qui mancava) (`proxyIndex`, `battleArchive`, `moneyTransfers`,
-`damageTimeline`, `priceHistory`, `orderMoney`, `playerParts`, `dayHistory`, `labourHistory`,
-`citizenMoves`, `allianceHistory`, `politicalHistory`, `battleTimeline`) e `proxyIndex` a sua volta richiede `languages`: se ne manca
-uno il processo non parte proprio, e pm2 lo riavvia in loop. L'elenco qui
-sopra si ricava sempre cosi', invece di fidarsi della memoria:
-
-```bash
-grep -o "require('\./[a-zA-Z]*')" server/*.js | sort -u
+ssh -i ../Server/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "sudo systemctl restart warera-cache && sleep 20 && journalctl -u warera-cache -n 40 --no-pager"
 ```
 
 Prima di copiare, un `md5sum` dei due lati dice quali file sono davvero
@@ -74,9 +56,55 @@ caso in cui qualcosa ne crei uno.
 1. Copia i file sul VPS, nella cartella dove già gira
    (sovrascrive il file esistente — la cartella `cache/` con i dati salvati
    NON va toccata, resta dov'è).
-2. `pm2 restart warera-cache-server` (o il nome che hai dato al processo —
-   `pm2 list` per controllare).
+2. `sudo systemctl restart warera-cache` (vedi "I servizi" qui sotto).
 3. Verifica: `curl https://warera-oracle.duckdns.org/warera-cache/health`.
+
+## I servizi (systemd, dal 2026-12-23)
+
+Fino al 23 dicembre 2026 i processi li teneva **pm2**. Costava ~45 MB di RAM,
+su un VPS che ne ha 954, per fare quello che systemd fa già.
+
+| servizio | cartella | porta | ambiente |
+|---|---|---|---|
+| `warera-cache` | `~/warera-cache-server` | 3001 | `/etc/warera/warera-cache.env` |
+| `warera-plus-api` | `~/warera-plus-api` | 3002 | `/etc/warera/warera-plus-api.env` |
+| `warera-plus-api-dev` | `~/warera-plus-api` | 3003 | `/etc/warera/warera-plus-api-dev.env` |
+
+```bash
+systemctl status warera-cache                  # vivo? da quando? quanta memoria?
+sudo systemctl restart warera-cache
+journalctl -u warera-cache -f                  # il log in diretta (prima: pm2 logs)
+journalctl -u warera-cache --since "1 hour ago" -p err
+sudo nano /etc/warera/warera-plus-api.env      # chiavi e variabili (solo root), poi restart
+```
+
+Dove questo file e i commenti nel codice dicono ancora `pm2 restart X`, vale
+`sudo systemctl restart X`. Le variabili d'ambiente stanno SOLO in `/etc/warera/`:
+`ecosystem.config.js` non lo legge più nessuno.
+
+## Memoria e disco: cosa è stato fatto (2026-12-23)
+
+Il VPS non ha un problema di spazio, ha un problema di **memoria**: quando la
+RAM finisce il kernel sposta pagine su disco, e ogni richiesta che le tocca
+aspetta. Per questo:
+
+- **zswap** (`/etc/systemd/system/zswap.service`): le pagine destinate alla
+  swap si comprimono in RAM (lz4, fino al 25%) e vanno su disco solo se non ci
+  stanno. Stato: `sudo grep -r "" /sys/kernel/debug/zswap/`;
+- **`cache/archivio.sqlite`** (`archivio.js`): diplomazia e battaglie giorno per
+  giorno, ticker, danni, spostamenti. Erano JSON riletti e riscritti interi per
+  ogni riga nuova. ⚠️ Sono dati che non si rifanno: è nel backup, non toglierlo.
+  Gli originali migrati stanno in `cache-migrati/`. Per tornare indietro:
+  `node archivio.js esporta <cartella>` riscrive i JSON com'erano;
+- il **censimento aziende** gira in un processo suo (`companyCensusProcess.js`),
+  che finito il giro restituisce tutta la memoria. Di notte in `ps` se ne vedono due;
+- in memoria restano solo le versioni **compresse** di file serviti e classifiche;
+- `writeCache` scrive con tmp + rename: un arresto a metà non tronca più un file;
+- spenti i servizi di sistema che qui non servono: `multipathd`, `ModemManager`,
+  `fwupd`.
+
+`server/misura.sh <nome> <minuti>` (sul VPS in `~/misura.sh`) misura swap, disco e tempi di risposta: va lanciato
+prima e dopo una modifica che tocca la memoria (i risultati in `~/misure/`).
 
 ## Radar dei proxy (`/proxy-index`)
 
@@ -519,7 +547,7 @@ non basta aggiornare `warera-cache-server.js`.
 
 ```bash
 scp server/warera-cache-server.js server/battleArchive.js <utente>@<vps>:<percorso>/
-ssh <utente>@<vps> "pm2 restart warera-cache"
+ssh <utente>@<vps> "sudo systemctl restart warera-cache"
 ```
 
 Risponde a due domande che il gioco non risponde da nessuna parte: quanto è
@@ -658,7 +686,7 @@ chmod +x ~/warera-cache-server/backup.sh
 Salva `cache/` (senza `bootstrap-raw-battles.json`: 244 MB che il bootstrap
 notturno rifà da solo, e senza `gear-market.sqlite`, che l'API rifà in un
 giorno) in `cache.tar.zst`, `cache/battle-timeline/` a parte in
-`battle-timeline.tar`, e con `VACUUM INTO` i quattro sqlite: i due
+`battle-timeline.tar`, e con `VACUUM INTO` i cinque sqlite: `archivio` (cache-server), i due
 `plus.sqlite` (live e dev), `player-parts` e `donations`. `VACUUM INTO` è
 l'unico modo di copiarli **mentre qualcuno scrive** senza prendersi un
 database a metà. Dentro ogni copia c'è un `CONTENUTO.txt` che dice quante
@@ -859,7 +887,7 @@ tutte le aziende (160.000+, ordinato per un campo che non è l'attività)
 sta in testa al file.
 
 ⚠️ Le statistiche di lavoro sono **token-gated**: senza `WARERA_API_TOKEN`
-in pm2 i salari restano a zero. Si vede in `/health`:
+in `/etc/warera/warera-cache.env` i salari restano a zero. Si vede in `/health`:
 
 ```bash
 curl -s https://warera-oracle.duckdns.org/warera-cache/health | python3 -m json.tool | grep -A14 companyCensus

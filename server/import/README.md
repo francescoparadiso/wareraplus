@@ -1,5 +1,10 @@
 # Import una tantum da un archivio esterno
 
+> ⚠️ Dal 2026-12-23 diplomazia e battaglie giorno per giorno stanno in
+> `cache/archivio.sqlite` (server/archivio.js): `diplomazia.js` e `battaglie.js` scrivono
+> ancora i JSON di prima, che il server non legge più. Sono import già fatti: per
+> rilanciarli vanno prima adattati.
+
 Sei cose che WarEra+ **non può ricostruire da sola**, e che un archivio
 di terzi aveva già registrate:
 
@@ -50,7 +55,7 @@ scp -i ../serverOracle/ssh-key-2026-08-18.key server/plusApi/wealth.js server/pl
 percorsi di default (`cache/` e `data/plus.sqlite`) sono già giusti.
 
 ```bash
-ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "pm2 restart warera-cache warera-plus-api warera-plus-api-dev"
+ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "sudo systemctl restart warera-cache warera-plus-api warera-plus-api-dev"
 ```
 
 Cosa è cambiato nel codice, e perché:
@@ -113,7 +118,7 @@ Prezzi, diplomazia e battaglie, da `~/warera-cache-server/`:
 node prezzi.js /tmp/price_daily.csv.gz
 node diplomazia.js /tmp/country_diplomacy.csv.gz
 node battaglie.js /tmp/battle_snapshot.csv.gz
-pm2 restart warera-cache
+sudo systemctl restart warera-cache
 ```
 
 ⚠️ **Il restart dopo `diplomazia.js` e `battaglie.js` serve davvero.**
@@ -137,7 +142,7 @@ dove il dump c'è, e sul VPS arrivano già i due JSON compatti.
 
 ```bash
 node lavoro.js /tmp/labour-history-import.json /tmp/labour-tax-import.json
-pm2 restart warera-cache
+sudo systemctl restart warera-cache
 ```
 
 ⚠️ Questo archivio è **chiuso e resta chiuso**: 29 luglio → 17 settembre

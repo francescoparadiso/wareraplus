@@ -335,10 +335,15 @@ function readMuDamageHistory(ids) {
   };
 }
 
+// I conti scorrono 300.000 righe: per /health bastano quelli di qualche minuto fa.
+let _stato = null;
+let _statoAlle = 0;
 function muBattleDamageStatus() {
+  if (_stato && Date.now() - _statoAlle < 10 * 60 * 1000) return _stato;
   const st = _read();
   if (!st.updatedAt) return { available: false };
-  return {
+  _statoAlle = Date.now();
+  return _stato = {
     available: true,
     coverageFrom: _coverageFrom(st),
     battles: q('SELECT COUNT(*) AS n FROM mbd_fatte').get().n,

@@ -275,7 +275,9 @@ perché — non riscritture del comportamento esistente.
 
 ## Il server di cache (`server/warera-cache-server.js`)
 
-Node su VPS esterno (`WARERA_CACHE_BASE`), gestito con pm2. Polla le API
+Node su VPS esterno (`WARERA_CACHE_BASE`), servizio systemd `warera-cache`
+(dal 2026-12-23: pm2 non c'è più, dove si legge `pm2 restart X` vale
+`sudo systemctl restart X`; le variabili stanno in `/etc/warera/X.env`). Polla le API
 WarEra una volta per tutti invece di lasciare che lo faccia ogni browser —
 serve a ridurre i 429. Espone fra gli altri: `/money-transfers`, `/mu-directory`,
 `/mu-playstyle-by-country`, `/mu-playstyle-history`, `/country-citizens`,
@@ -293,7 +295,7 @@ serve a ridurre i 429. Espone fra gli altri: `/money-transfers`, `/mu-directory`
 Espone inoltre **`/trpc/*`**: un proxy passthrough verso `api2.warera.io`
 che aggiunge `X-API-Key` server-side, cioè esattamente quello che fa il
 Worker Cloudflare, ma senza il tetto di 100k richieste/giorno. La key si
-legge da `WARERA_API_TOKEN` nell'ambiente di pm2, **non** dal codice:
+legge da `WARERA_API_TOKEN` in `/etc/warera/warera-cache.env`, **non** dal codice:
 `/health` riporta `trpcProxy.apiKey` = `caricata` / `MANCANTE` (mai il
 valore). Senza key la route funziona lo stesso ma WarEra limita a 100/min e
 risponde 401 sui tre endpoint token-gated dell'Ottimizzatore — quindi dopo
@@ -477,7 +479,7 @@ Resta aperta la Fase 4 (dashboard unificata mappa+pannello permanenti,
 non più overlay a tutto schermo). Dettagli in `README.md`.
 
 ⚠️ **Il cache-server va rideployato a mano ad ogni modifica di
-`server/warera-cache-server.js`** (scp + `pm2 restart`, vedi
+`server/warera-cache-server.js`** (scp + `systemctl restart`, vedi
 `server/README.md`) — il push su main deploya solo il client su Vercel.
 Le funzionalità che dipendono dal server degradano da sole finché non lo
 fai: la directory MU ricade sulla paginazione diretta dal browser (~4,5 s
@@ -757,9 +759,7 @@ plusApi e inoltra i bottoni dello sportello (`/contract-desk post` pubblica il
 pannello: richiesta, modifica, ritiro, governo che decide e apre/chiude lo
 sportello), e plusApi applica gli stessi permessi
 della pagina (`azioneCrea/Decidi/Aperta/Ritira` in `requests.js`). Dipende dal
-redeploy di **warera-plus-api** con `BOT_TOKEN` in `ecosystem.config.js` (serve
-`pm2 restart ecosystem.config.js --update-env`, un restart semplice non lo
-legge): senza, `/bot/*` risponde 503 e restano i webhook. Tre cose da sapere:
+redeploy di **warera-plus-api** con `BOT_TOKEN` in `/etc/warera/warera-plus-api.env`: senza, `/bot/*` risponde 503 e restano i webhook. Tre cose da sapere:
 
 - **una board per battaglia** (`bot_board`, dal 2026-11-18): ogni battaglia ha il suo canale, la sua
   coda, i suoi tetti e il suo aperto/chiuso; la coda è PER BATTAGLIA ovunque (sito compreso).
@@ -1097,10 +1097,20 @@ Nella stessa direzione, due cose sullo stesso giorno:
   fallirebbe, ed è voluto. Restano le copie a mano sul PC (`rsync`, vedi
   `server/README.md`): il bucket sta sullo stesso account Oracle del VPS.
 
-L'unico archivio rimasto con una scadenza è `dayHistory.js` (400 giorni,
-cioè maggio 2027), e lì il vincolo è la **RAM** e non il disco: tiene
-l'archivio intero in memoria e il VPS ha 954 MB totali. La strada, quando
-servirà, è tenere caldi solo gli ultimi mesi.
+Dal 2026-12-23 non scade più nemmeno `dayHistory.js` (si fermava a 400 giorni
+perché stava tutto in RAM). ⚠️ **`cache/archivio.sqlite`** (`server/archivio.js`)
+contiene ora diplomazia e battaglie giorno per giorno, ticker, danni di unità e
+nazioni, danni per battaglia e spostamenti: prima erano JSON riscritti interi per
+ogni riga nuova. Tre regole:
+
+- un archivio che cresce va lì (o in un sqlite suo), non in un JSON con
+  `readCache` + `writeCache`: su 954 MB di RAM quel giro ferma il server;
+- una migrazione si conferma solo se la riesportazione è identica all'originale;
+  se non torna il database resta CHIUSO (rotte 500, niente archivio vuoto al
+  posto di uno pieno) e il JSON resta dov'è;
+- il **censimento aziende** gira in un processo figlio
+  (`companyCensusProcess.js`): non rimetterlo nel server, la memoria che prende
+  non la restituisce.
 
 ⚠️ **L'input tRPC NON va incapsulato in `{"json": ...}`.** Le procedure
 vogliono l'oggetto nudo (`?input={"transactionType":"...","limit":50}`).
