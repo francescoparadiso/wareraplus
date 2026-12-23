@@ -685,6 +685,14 @@ disabilitata = `disabledAt`) ha due date sue: attive e inattive solo dalle notti
 con la rosa a TUTTE le aziende (`rosterScope: 'all'`, dal 20 novembre: dal 4 al
 19 il conto era zero per tutti), le disabilitate dal giro del 27 novembre.
 
+Le **Risorse economiche** (`src/shared/economyReport.js`, dal 2026-12-23: pagina di
+un'alleanza, Fazione 1 vs 2, scheda Economia di una nazione, 1 vs 2 nazioni) prendono
+le entrate da `income` e le unità dalla directory, senza deploy. Mediane, soldati e
+riserve private dipendono dal rideploy del **cache-server** (`/citizen-wealth`,
+`server/citizenWealth.js`): senza, quella parte dice che il dato non c'è ancora. Le
+riserve compaiono un minuto dopo l'avvio e si rifanno dopo il giro di `playerParts`.
+⚠️ Entrate, riserve e ricchezza delle unità non si sommano: sono grandezze diverse.
+
 La vista **Potere d'acquisto** della scheda Ricchezza di Giocatori
 (`src/players/purchasingPower.js`) è solo client: divide per un indice dei
 prezzi di pillole, cibo e proiettili (`/price-history`) la ricchezza SENZA

@@ -116,7 +116,16 @@ function paintShell() {
       </div>
     </h3>
     <p class="wp-nat-curve-note">${escapeHtml(ecoT('ecoSub'))}</p>
-    <div id="wp-nat-eco-body"><div class="wp-nat-empty">…</div></div>`;
+    <div id="wp-nat-eco-body"><div class="wp-nat-empty">…</div></div>
+    <div id="wp-nat-eco-report"></div>`;
+  // WarEra+ (2026-12-23) — entrate, ricchezza dei cittadini, riserve e unità
+  // (shared/economyReport.js), col posto di questa nazione fra tutte. Fuori da
+  // #wp-nat-eco-body: non dipende dal periodo scelto qui sopra.
+  const report = _host.querySelector('#wp-nat-eco-report');
+  import('../shared/economyReport.js')
+    .then(m => m.renderEconomyReport(report, [{ label: _nation.name || '—', color: 'var(--wp-ov-accent)', ids: [_nation._id] }],
+      { titleClass: 'wp-nat-section-title', peers: [...state.nationMap.keys()].map(id => [id]) }))
+    .catch(err => { console.warn('WarEra+ nazioni: risorse economiche non disegnate:', err.message); report.innerHTML = ''; });
   _host.querySelector('#wp-nat-eco-range').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-r]');
     if (!b || Number(b.dataset.r) === _range) return;

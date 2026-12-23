@@ -9,6 +9,7 @@ import { withAlpha } from './utils.js';
 // WarEra+ — la vista era solo in inglese: testi tradotti in 9 lingue da un
 // dizionario locale, con il testo inglese come chiave (vedi blocStatsI18n.js).
 import { bT } from './blocStatsI18n.js';
+import { erT } from '../shared/economyReportI18n.js';
 // WarEra+ — il Faction 1 vs 2 nello stile del versus, comune a tutti i
 // confronti (vedi cmpStats più sotto).
 import { vsRow, vsGroup, vsTally, vsFighter, vsHero, countUpScore, vsAfterIntro } from '../shared/versus.js';
@@ -735,6 +736,7 @@ function renderBlocDetail() {
     ${(() => { try { return secHtml('bonuses', bT('Alliance bonuses'), bonusSectionHtml(bloc), closed); } catch (err) { console.warn('WarEra+ bonus d\u2019alleanza:', err); return ''; } })()}
     ${secHtml('trend', bT('Players over time'), '', closed, 'bloc-detail-trend')}
     ${secHtml('wealth', bT('Wealth over time'), '', closed, 'bloc-detail-wealth')}
+    ${secHtml('econ', erT('title'), '', closed, 'bloc-detail-econ')}
     ${secHtml('curves', bT('Hourly damage & pilled players'), '', closed, 'bloc-popup-curves')}
     ${secHtml('nations', bT('Nations'), nationsTable(sortKey, sortDir), closed, 'bloc-popup-rows')}
   </div>`;
@@ -799,6 +801,18 @@ function renderBlocDetail() {
         console.warn('WarEra+ blocStats: storico ricchezza non disegnato:', err.message);
         wealthHost.innerHTML = '';
       });
+  }
+
+  // WarEra+ (2026-12-23) — entrate, ricchezza dei cittadini, riserve e unità
+  // (src/shared/economyReport.js), col posto di questa fra le alleanze.
+  const econHost = page.querySelector('#bloc-detail-econ');
+  if (econHost && bloc.members.length) {
+    import('../shared/economyReport.js')
+      .then(m => m.renderEconomyReport(econHost, [{ label: bloc.name, color: bloc.color, ids: bloc.members.map(x => x.id) }], {
+        title: false,
+        peers: bloc.isUnaligned ? [] : allStats.filter(b => !b.isUnaligned && b.members.length).map(b => b.members.map(x => x.id)),
+      }))
+      .catch(err => { console.warn('WarEra+ blocStats: risorse economiche non disegnate:', err.message); econHost.innerHTML = ''; });
   }
 
   // I conteggi di adesso: subito se i dati ci sono, altrimenti
@@ -1632,6 +1646,7 @@ function render1vs1() {
     ${factionSel(2, f2)}
   </div>
   ${cmpStats(f1, f2)}
+  <div id="bs-fcmp-econ"></div>
   <div id="bs-fcmp-wealth"></div>
   <div id="bs-fcmp-curves"></div>`;
 }
@@ -1660,6 +1675,11 @@ function mountFactionCurves() {
   if (wealthHost) {
     if (!groups.length) wealthHost.innerHTML = '';
     else import('./blocWealthHistory.js').then(m => m.renderGroupWealth(wealthHost, groups, { title: true })).catch(() => { wealthHost.innerHTML = ''; });
+  }
+  // WarEra+ (2026-12-23) — il confronto economico delle due fazioni.
+  const econHost = document.getElementById('bs-fcmp-econ');
+  if (econHost && groups.length) {
+    import('../shared/economyReport.js').then(m => m.renderEconomyReport(econHost, groups)).catch(() => { econHost.innerHTML = ''; });
   }
   if (!groups.length) { host.innerHTML = ''; return; }
   import('./blocDamageCurves.js')

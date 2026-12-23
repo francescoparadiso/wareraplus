@@ -97,6 +97,9 @@ wareraPlus/
 │   │                              livello e nazione di adesso da mu-user-countries,
 │   │                              zero chiamate; conta SPOSTAMENTI, non persone, se
 │   │                              no il saldo di chi fa andata e ritorno sbaglia).
+│   ├── citizenWealth.js       ← NUOVO (2026-12-23) — /citizen-wealth: per ogni nazione le
+│   │                             ricchezze ORDINATE di cittadini 20+ e soldati (35+, 50M di
+│   │                             danni), più monete e oggetti dall'archivio di playerParts.js
 │   ├── fullRanking.js          ← NUOVO (2026-11-17) — classifiche INTERE dei giocatori
 │   │                             a pagine (ranking.getRankingPage, 50 a pagina, con la
 │   │                             chiave), in memoria, e la rotta /ranking-full. ⚠️ dalla
@@ -1343,6 +1346,12 @@ wareraPlus/
     │   │                          chi riceve metà di bunker/base (qui alleanza o
     │   │                          patto) e il totale come somma.
     │   ├── allianceBonus.js    ← ricalcola il bonus danno d'alleanza (l'API non lo espone)
+    │   ├── economyReport.js    ← NUOVO (2026-12-23) — le «Risorse economiche» di uno o due
+    │   │                          gruppi di nazioni: entrate per fonte, quartili della ricchezza,
+    │   │                          riserve private, unità, tabella per Stato. Montato in quattro
+    │   │                          posti (alleanza, Fazione 1 vs 2, nazione, 1 vs 2 nazioni).
+    │   │                          ⚠️ Mediane sugli elenchi di /citizen-wealth, mai sulle mediane
+    │   ├── economyReportI18n.js   il suo dizionario, 9 lingue
     │   ├── govIncome.js        ← NUOVO (2026-10-27) — entrate per tipo di governo
     │   │                          (Repubblica / Plutocrazia / Autocrazia) e soglia di
     │   │                          tasse perché la Plutocrazia batta la Repubblica. Zero

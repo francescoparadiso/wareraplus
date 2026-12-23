@@ -156,6 +156,26 @@ function montaRicchezza(host, a, b, nomeLato) {
     .catch(() => { slot.innerHTML = ''; });
 }
 
+/* WarEra+ (2026-12-23) — il confronto economico dei due schieramenti
+   (shared/economyReport.js): entrate, ricchezza dei cittadini, riserve e
+   unità. Stesso riuso dei due riquadri qui sopra. */
+let _econ = { key: '', el: null, at: 0 };
+
+function montaEconomia(host, a, b, nomeLato) {
+  const slot = host.querySelector('.wp-nat-vs-econ');
+  if (!slot) { _econ = { key: '', el: null, at: 0 }; return; }
+  const key = [document.documentElement.lang, a.map(n => n._id).join(','), b.map(n => n._id).join(',')].join('|');
+  if (_econ.key === key && _econ.el && Date.now() - _econ.at < REUSE_MS) {
+    slot.replaceWith(_econ.el);
+    return;
+  }
+  _econ = { key, el: slot, at: Date.now() };
+  const groups = [['a', a], ['b', b]].map(([side, list]) => ({ label: nomeLato(list), color: `var(--vs-${side})`, ids: list.map(n => n._id) }));
+  import('../shared/economyReport.js')
+    .then(m => m.renderEconomyReport(slot, groups))
+    .catch(() => { slot.innerHTML = ''; });
+}
+
 /* Le metriche in due riquadri, come i gruppi del versus dei giocatori.
    Una metrica che metrics.js aggiunge un giorno e che qui non è elencata
    finisce nel primo: meglio una riga in più che una misura sparita. */
@@ -256,6 +276,7 @@ export function renderNationCompare(host, ctx) {
         ${groups.map((g, gi) => vsGroup({ ...g, g: gi })).join('')}
       </section>
       <p class="wp-vs-note">${escapeHtml(sost(natT('vsNote'), { t: t.tot }))}</p>
+      <div class="wp-nat-vs-econ"></div>
       <div class="wp-nat-vs-wealth"></div>
       <div class="wp-nat-vs-curves"></div>`;
   } else {
@@ -321,6 +342,7 @@ export function renderNationCompare(host, ctx) {
     </div>`;
 
   if (intro) countUpScore(host);
+  montaEconomia(host, a, b, nomeLato);
   montaRicchezza(host, a, b, nomeLato);
   montaCurve(host, a, b, nomeLato);
 
