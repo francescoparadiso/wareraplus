@@ -92,7 +92,7 @@ function ensureLayers(map) {
 function showLabel(map, at, text, color = '#e05252') {
   const el = document.createElement('div');
   el.style.pointerEvents = 'none';
-  el.style.zIndex = '2300';
+  el.style.zIndex = '2150';
   const inner = document.createElement('div');
   inner.className = 'wp-ping-label';
   inner.style.setProperty('--ping-c', color);

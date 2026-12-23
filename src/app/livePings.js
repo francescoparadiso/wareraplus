@@ -250,7 +250,7 @@ function placeLabel(map, at, text, color) {
   // Sopra il canvas dei nomi delle nazioni (labels.js) e accanto ai
   // marcatori delle battaglie (z-index 2000-2100, battleMarkers.js): senza,
   // il nome della nazione le passava sopra a metà.
-  el.style.zIndex = '2300';
+  el.style.zIndex = '2150';
   return { marker, inner };
 }
 

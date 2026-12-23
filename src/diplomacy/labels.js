@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { getProductionColor, productionInfo } from './productionHeatmap.js';
+import { productionInfo } from './productionHeatmap.js';
 import { COLORS, THEMES } from './config.js';
 import { flattenCoords } from './utils.js';
 import { getBlocMemberIds } from './diplomacy.js';
@@ -226,23 +226,12 @@ export function drawLabels() {
   // visibile lo è anche il numero, e viceversa, senza mai sovrapporsi.
   const metricMode = state.coloringMode === 'population' || state.coloringMode === 'weeklyDamage'
     || state.coloringMode === 'production';
-  let _minDmg = Infinity, _maxDmg = -Infinity;
-  if (state.coloringMode === 'weeklyDamage') {
-    for (const nation of state.nationMap.values()) {
-      const dmg = nation?.rankings?.weeklyCountryDamages?.value;
-      if (typeof dmg === 'number' && dmg >= 0) {
-        if (dmg < _minDmg) _minDmg = dmg;
-        if (dmg > _maxDmg) _maxDmg = dmg;
-      }
-    }
-  }
   // Testo + colore della metrica per una nazione, o null se non ha un valore.
   function _metricLabel(cId) {
     const nation = state.nationMap.get(cId);
     if (!nation) return null;
-    // WarEra+ — Bonus produzione: la percentuale scritta sulla nazione, nel
-    // colore della sua casella nella scala (vedi productionHeatmap.js), così
-    // mappa ed etichetta dicono la stessa cosa.
+    // WarEra+: il numero è sempre bianco col contorno nero. Nel colore della
+    // sua fascia spariva sul territorio, che ha quello stesso colore.
     if (state.coloringMode === 'production') {
       // Il TOTALE, non le sole risorse: productionInfo somma il bonus etico
       // quando le etiche sono in memoria (vedi productionHeatmap.js). Con la
@@ -255,11 +244,11 @@ export function drawLabels() {
       // una percentuale (vedi productionHeatmap.js).
       if (info.revenue) {
         const text = bonus >= 1e3 ? (bonus / 1e3).toFixed(1) + 'K' : bonus >= 10 ? String(Math.round(bonus)) : bonus.toFixed(1);
-        return { text, color: getProductionColor(bonus) };
+        return { text, color: '#ffffff' };
       }
       // Mezzo punto in su vale la virgola (+25,5%), il tondo no (+25%).
       const text = `+${bonus % 1 ? bonus.toFixed(1) : bonus}%`;
-      return { text, color: getProductionColor(bonus) };
+      return { text, color: '#ffffff' };
     }
     if (state.coloringMode === 'population') {
       const pop = nation?.rankings?.countryActivePopulation?.value;
@@ -269,11 +258,7 @@ export function drawLabels() {
     const dmg = nation?.rankings?.weeklyCountryDamages?.value;
     if (typeof dmg !== 'number' || dmg < 0) return null;
     const text = dmg >= 1e6 ? (dmg / 1e6).toFixed(1) + 'M' : dmg >= 1e3 ? (dmg / 1e3).toFixed(1) + 'K' : String(dmg);
-    const tt = (_maxDmg > _minDmg) ? (dmg - _minDmg) / (_maxDmg - _minDmg) : 0;
-    const r = Math.round(69 + (215 - 69) * tt);
-    const g = Math.round(117 + (48 - 117) * tt);
-    const b = Math.round(180 + (39 - 180) * tt);
-    return { text, color: `rgb(${r},${g},${b})` };
+    return { text, color: '#ffffff' };
   }
 
   function intersects(b1, b2) {

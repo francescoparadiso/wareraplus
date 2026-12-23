@@ -316,6 +316,17 @@ wareraPlus/
     │   │                          ECO_PROXY_BASE, COLORS, THEMES, LAYER_IDS
     │   ├── map.js                ← MapLibre: layer, sorgenti, rendering
     │   ├── ui.js, diplomacy.js, labels.js, patterns.js
+    │   ├── viewScale.js         ← NUOVO (2026-12-23) — la SCALA delle viste tematiche: sei fasce
+    │   │                          con circa lo stesso numero di nazioni, un colore per
+    │   │                          argomento (RAMPS, scuro e chiaro), due colori opposti solo
+    │   │                          dove c'è un saldo. Mappa, legenda e barre del pannello
+    │   │                          leggono la stessa scala: un colore nuovo si mette lì, non
+    │   │                          nella vista. Le tinte sono provate anche per i daltonici.
+    │   ├── viewLegend.js, legendI18n.js ← NUOVI — la legenda di tutte le viste tematiche
+    │   │                          (renderViewLegend, chiamata da ui.js): passando su una
+    │   │                          fascia si accendono le sue nazioni, col clic restano accese.
+    │   │                          Testi nelle 9 lingue in legendI18n.js, CSS in mapLegend.css.
+    │   │                          In Alleanze e Sfere parte chiusa: l'elenco è nel pannello.
     │   ├── alliances.js, naps.js (solo NAP manuali), sphereOfInfluence.js (solo il colore: il CSV delle sfere è stato tolto il 2026-11-12, restano i rilevamenti del radar), blocs.js (dead, vedi sotto)
     │   ├── accordiNaps.js       ← NUOVO — gli Accordi in vigore come NAP sulla mappa: si
     │   │                          aggiungono a externalNapsSet/List (source 'accordi'),
@@ -324,7 +335,9 @@ wareraPlus/
     │   ├── battleMarkers.js, battleHeatmap.js, battleFront.js, battleFront/
     │   │                        (battleMarkers: WarEra+ il marcatore LAMPEGGIA nel
     │   │                        colore del lato che passa avanti nel round in corso —
-    │   │                        stesso round, mai al cambio round; CSS in shell.css)
+    │   │                        stesso round, mai al cambio round; CSS in shell.css.
+    │   │                        Fuori da Diplomazia e Bonus battaglia è un PUNTO, che al
+    │   │                        clic apre la scheda: syncMarkerStyle)
     │   ├── battleFlows.js     ← NUOVO — al clic su una battaglia: frecce dalla
     │   │                        CAPITALE delle prime 5 nazioni per lato (sopra il
     │   │                        5% del lato: con tutte le ≥1% era illeggibile) alla
@@ -1433,6 +1446,7 @@ wareraPlus/
         │                          da players.css. Colori dei lati in --vs-a/--vs-b sulla
         │                          radice: le fazioni li ridefiniscono (blu/verde) sul
         │                          loro contenitore. .wp-vs-scope ricolora i selettori.
+        ├── mapLegend.css       ← legenda delle viste mappa e punti delle battaglie (2026-12-23)
         ├── insights.css        ← stile COMUNE degli Approfondimenti (dal 2026-12-22): regole in testata,
         │                         token `--ins-*` (sei misure di testo, fili, comandi) e cornice `.wp-ins`.
         │                         Una sezione si converte con la classe `wp-ins` sul suo overlay in

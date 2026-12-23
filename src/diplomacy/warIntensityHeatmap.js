@@ -20,37 +20,13 @@
    istantanea iniziale — è una foto del passato, non un contatore vivo.
    ══════════════════════════════════════════════════════════════ */
 
-import { COLORS } from './config.js';
+import { sequentialScale } from './viewScale.js';
 
-/** Verde (poco danno) → arancio → rosso scuro (molto danno). Stessa logica
- *  di "regioni contese" — tre capi separano più regioni di due — ma con
- *  arrivo più cupo e passaggio dall'arancio invece che dal giallo, così le
- *  due viste restano distinguibili l'una dall'altra a colpo d'occhio. */
-function colorAt(t) {
-  const u = Math.max(0, Math.min(1, t));
-  const lerp = (a, b, k) => Math.round(a + (b - a) * k);
-  // verde 42,140,72 → arancio 224,138,30 → rosso scuro 150,20,20
-  if (u < 0.5) {
-    const k = u / 0.5;
-    return `rgb(${lerp(42, 224, k)},${lerp(140, 138, k)},${lerp(72, 30, k)})`;
-  }
-  const k = (u - 0.5) / 0.5;
-  return `rgb(${lerp(224, 150, k)},${lerp(138, 20, k)},${lerp(30, 20, k)})`;
-}
-
-/** Percentile, come in contestedHeatmap.js: fra la regione più martoriata e
- *  la mediana ci sono ordini di grandezza, e qualunque scala proporzionale
- *  (lineare o logaritmica) schiaccia tutto il resto del mondo in una tinta
- *  sola. Col percentile ogni quinto di mappa occupa un quinto della scala. */
-function makePercentileScale(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const n = sorted.length;
-  return (v) => {
-    if (n <= 1) return 1;
-    let lo = 0, hi = n;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < v) lo = mid + 1; else hi = mid; }
-    return lo / (n - 1);
-  };
+/** Sei fasce con circa lo stesso numero di regioni (viewScale.js): fra la
+ *  prima e la mediana ci sono ordini di grandezza, e una scala proporzionale
+ *  schiaccerebbe quasi tutto il mondo in una tinta sola. */
+export function warIntensityScale(intensity) {
+  return sequentialScale('warIntensity', Object.entries(intensity || {}).filter(([, v]) => v > 0));
 }
 
 export function getWarIntensityStats(intensity) {
@@ -66,33 +42,21 @@ export function getWarIntensityStats(intensity) {
 }
 
 /**
- * @param {Record<string, number>} intensity {regionId: danno totale storico}
+ * Espressione fill-color per regione. Chi non compare in `intensity` resta
+ * nel colore di "nessun dato".
+ * @param {Record<string, number>} intensity {regionId: valore}
  */
 export function buildWarIntensityColorExpression(intensity) {
-  const entries = Object.entries(intensity || {}).filter(([, v]) => v > 0);
-  if (!entries.length) return COLORS.DEFAULT_LAND;
-  const scale = makePercentileScale(entries.map(([, v]) => v));
-
-  const expr = ['match', ['get', 'regionId']];
-  for (const [regionId, dmg] of entries) expr.push(regionId, colorAt(scale(dmg)));
-  expr.push(COLORS.DEFAULT_LAND);   // mai stata teatro di battaglie risolte
-  return expr;
+  return warIntensityScale(intensity).expression('regionId');
 }
 
-/** Gemella di contestedRankedList: le regioni con più danno storico
- *  accumulato, con il colore che hanno sulla mappa.
+/** Le prime regioni, ognuna col colore che ha sulla mappa.
  *  @returns {{regionId:string, value:number, color:string}[]} */
 export function warIntensityRankedList(intensity, limit = 8) {
-  const entries = Object.entries(intensity || {}).filter(([, v]) => v > 0);
-  if (!entries.length) return [];
-  const scale = makePercentileScale(entries.map(([, v]) => v));
-  return entries
+  const { colorOf } = warIntensityScale(intensity);
+  return Object.entries(intensity || {})
+    .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
-    .map(([regionId, value]) => ({ regionId, value, color: colorAt(scale(value)) }));
-}
-
-export function warIntensityLegendGradient() {
-  const stops = [0, 0.25, 0.5, 0.75, 1].map(colorAt);
-  return `linear-gradient(to right, ${stops.join(', ')})`;
+    .map(([regionId, value]) => ({ regionId, value, color: colorOf(value) }));
 }

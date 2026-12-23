@@ -44,17 +44,22 @@
 
 import { COLORS } from './config.js';
 import { state } from './state.js';
+import { noDataColor, rampOf, sequentialScale } from './viewScale.js';
 
 export const POLITICS_COLORS = {
-  voting: '#e05252',     // voto in corso ma affluenza non calcolabile (popolazione ignota)
+  // voto in corso ma affluenza non calcolabile (popolazione ignota)
+  get voting() { return rampOf('politics')[3]; },
   candidacy: '#c5964a',
 };
 
-/** Fondo scala dell'affluenza (100%) e il punto che cade a metà barra. */
-export const TURNOUT_MAX = 1;
-export const TURNOUT_MID = 0.25;   // √0,25 = 0,5
-const TURNOUT_LO = [255, 205, 196];
-const TURNOUT_HI = [140, 18, 30];
+/** WarEra+: affluenza a fasce FISSE (0–10–20–30–45–60%), non a gruppi
+ *  uguali: vota una manciata di nazioni per volta, e il 40% deve avere lo
+ *  stesso colore oggi e domani. Viola, perché il rosso è la guerra. */
+const TURNOUT_BREAKS = [0.1, 0.2, 0.3, 0.45, 0.6];
+export function turnoutScale() {
+  return sequentialScale('politics',
+    [...turnoutByCountry()].filter(([, t]) => t != null), TURNOUT_BREAKS);
+}
 
 /** Affluenza di un'elezione adesso (0–1), o null se la popolazione manca. */
 export function turnoutOf(e, countryId) {
@@ -66,16 +71,9 @@ export function turnoutOf(e, countryId) {
 
 export function turnoutColor(t) {
   if (t == null) return POLITICS_COLORS.voting;
-  const k = Math.sqrt(Math.min(1, Math.max(0, t / TURNOUT_MAX)));
-  const ch = i => Math.round(TURNOUT_LO[i] + (TURNOUT_HI[i] - TURNOUT_LO[i]) * k);
-  return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
-}
-
-export function turnoutLegendGradient() {
-  // Fermate lungo la barra in posizione u → affluenza u², così il colore
-  // di ogni punto è quello che avrebbe sulla mappa.
-  const stops = [0, 0.25, 0.5, 0.75, 1].map(u => `${turnoutColor(u * u * TURNOUT_MAX)} ${u * 100}%`);
-  return `linear-gradient(to right, ${stops.join(', ')})`;
+  let i = 0;
+  while (i < TURNOUT_BREAKS.length && t >= TURNOUT_BREAKS[i]) i++;
+  return rampOf('politics')[i];
 }
 
 /** Fase di un'elezione aperta ADESSO: 'voting' | 'candidacy' | null (chiusa). */
@@ -147,7 +145,7 @@ export function buildPoliticsColorExpression(isOriginal = false, turnouts = null
   for (const [id, phase] of phases) {
     expr.push(id, phase === 'voting' ? turnoutColor(turnouts.get(id)) : POLITICS_COLORS[phase]);
   }
-  expr.push(COLORS.DEFAULT_LAND);
+  expr.push(noDataColor());
   return expr;
 }
 

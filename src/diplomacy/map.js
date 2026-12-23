@@ -15,6 +15,7 @@ import {
   buildBlocFocusColorExpression, getBlocMemberIds,
 } from './diplomacy.js';
 import { initLabelCanvas, preloadAllFlags, buildOriginalLabels, loadFlagImage, invalidateLabelCache } from './labels.js';
+import { reapplyLegendHighlight } from './viewLegend.js';
 import { updateDynamicLegend, updateStats, updateSelectedDisplay } from './ui.js';
 import { buildPopulationColorExpression, buildPopulationTextExpression } from './population.js';
 import { buildContestedColorExpression } from './contestedHeatmap.js';
@@ -717,6 +718,8 @@ export function renderMap() {
     state.map.setPaintProperty(LYR_FILL, 'fill-color', fillExpr);
     state.map.setPaintProperty(LYR_FILL, 'fill-opacity', 0.9);
   }
+
+  reapplyLegendHighlight();   // WarEra+: la fascia di legenda tenuta accesa
 
   // WarEra+: i confini "stile gioco" si agganciano al riempimento appena
   // deciso — quindi va chiamata QUI, dopo fillExpr, non prima.
@@ -1592,6 +1595,8 @@ export function setColoringMode(mode) {
     }
   }
 
+  // WarEra+: nelle viste tematiche le battaglie sono punti, vedi battleMarkers.js
+  import('./battleMarkers.js').then(m => m.syncMarkerStyle());
   renderMap();
   // 600ms invece dei 750 della heatmap: qui si cambia vista spesso, una
   // dissolvenza più corta resta morbida senza far aspettare.

@@ -38,19 +38,19 @@ import { state } from '../diplomacy/state.js';
 import { escapeHtml, fmtNumber } from '../diplomacy/utils.js';
 import { t } from '../shared/i18n.js';
 import { flagImgHtml } from './nationFlag.js';
-import { getPopulationColor } from '../diplomacy/population.js';
-import { getDamageColor } from '../diplomacy/weeklyDamage.js';
+import { populationScale } from '../diplomacy/population.js';
+import { weeklyDamageScale } from '../diplomacy/weeklyDamage.js';
 import { contestedRankedList, getContestedStats } from '../diplomacy/contestedHeatmap.js';
 import { warIntensityRankedList, getWarIntensityStats } from '../diplomacy/warIntensityHeatmap.js';
 import { buildPlaystyleScale, getBalanceColor, getPlaystyleStats } from '../diplomacy/playstyleHeatmap.js';
 import { getTrendColor, getTrendStats } from '../diplomacy/playstyleTrendHeatmap.js';
-import { activeDeposits, depositsByCountry, getProductionColor, getProductionStats, isRevenueEra, productionRankedList, RESOURCE_TYPES, topRevenueRegions } from '../diplomacy/productionHeatmap.js';
+import { activeDeposits, depositsByCountry, getProductionStats, isRevenueEra, productionRankedList, productionScale, RESOURCE_TYPES, topRevenueRegions } from '../diplomacy/productionHeatmap.js';
 import { openElectionRows, getPoliticsStats, POLITICS_COLORS, turnoutColor } from '../diplomacy/politicsHeatmap.js';
 import { recentResults } from '../diplomacy/electionsLive.js';
-import { mig, migrationRanking, getMigrationStats, focusFlows, migrationValue, migrationColor, migrationCanHover, migrationDays,
+import { mig, migrationRanking, getMigrationStats, focusFlows, migrationValue, migrationScale, migrationCanHover, migrationDays,
   MIGRATION_DAYS, MIN_RATE_CITIZENS, OUT_COLOR, IN_COLOR } from '../diplomacy/migrationFlows.js';
 import { mT } from '../diplomacy/migrationI18n.js';
-import { fund, fundingAgg, fundingWindowShort, getFundingStats, fundingRanking, fundingFocus, fundingColor, fundingCanHover,
+import { fund, fundingAgg, fundingWindowShort, getFundingStats, fundingRanking, fundingFocus, fundingScale, fundingCanHover,
   FUNDING_DAYS, IN_COLOR as FUND_IN, OUT_COLOR as FUND_OUT } from '../diplomacy/fundingFlows.js';
 import { fT } from '../diplomacy/fundingI18n.js';
 import { bonusState, bonusRanking, bvT, partsText, nationParts } from '../diplomacy/bonusView.js';
@@ -258,7 +258,7 @@ function nationRankingHtml({ title, hint, field, colorFn, valuePrefix, statLabel
       value: `${valuePrefix} ${fmt(e.v)}`,
       sub: `${((e.v / total) * 100).toFixed(1)}%`,
       share: e.v / entries[0].v,
-      color: colorFn(e.v, min, max),
+      color: colorFn(e.v),
       dataset: ` data-nation-id="${e.id}"`,
     })).join('')
     + (entries.length > TOP_NATIONS
@@ -468,6 +468,7 @@ function revenueHtml() {
   const tasse = s.parts.employeeTax + s.parts.managerTax;
   const quota = (v) => (s.total > 0 ? `${Math.round(v / s.total * 100)}%` : '—');
   const regioni = topRevenueRegions(TOP_REGIONS);
+  const { colorOf } = productionScale();
 
   return headerHtml(title, s.withBonus)
     + aboutHtml(about)
@@ -491,7 +492,7 @@ function revenueHtml() {
         r.revenue.govType ? `🏛 ${k(r.revenue.govType)}` : '',
       ].filter(Boolean).join('  '),
       share: r.bonus / top,
-      color: getProductionColor(r.bonus),
+      color: colorOf(r.bonus),
       dataset: ` data-nation-id="${r.id}"`,
     })).join('')
     + (regioni.length
@@ -505,7 +506,7 @@ function revenueHtml() {
             value: k(r.total),
             sub: owner?.name || '',
             share: r.total / (regioni[0].total || 1),
-            color: getProductionColor(r.total * (s.best / (regioni[0].total || 1))),
+            color: colorOf(r.total * (s.best / (regioni[0].total || 1))),
             dataset: owner ? ` data-nation-id="${owner._id}"` : '',
           });
         }).join('')
@@ -524,6 +525,7 @@ function productionHtml() {
   const top = rows[0].bonus || 1;
   const deposits = activeDeposits();
   const depByCountry = depositsByCountry();
+  const { colorOf } = productionScale();
   const worldSpread = RESOURCE_TYPES
     .map(r => `${r.icon} ${s.byResource[r.key] || 0}`)
     .join('  ');
@@ -554,7 +556,7 @@ function productionHtml() {
         depByCountry.get(r.id) ? `⛏${depByCountry.get(r.id)}` : '',
       ].filter(Boolean).join('  '),
       share: r.bonus / top,
-      color: getProductionColor(r.bonus),
+      color: colorOf(r.bonus),
       dataset: ` data-nation-id="${r.id}"`,
     })).join('')
     + `<div class="wp-vo-more">${escapeHtml(t('vo_production_world', { n: s.regions }))} ${worldSpread}`
@@ -680,7 +682,7 @@ function migNotesHtml(d) {
 
 /* Il cursore giorno per giorno (migrationFlows.js: IL TEMPO). Trenta
    barre, una per giorno: senza nazione a fuoco gli spostamenti del mondo,
-   con una nazione il SUO saldo (verde sopra, rosso sotto) — è così che
+   con una nazione il SUO saldo (azzurro sopra, arancio sotto) — è così che
    si vede il giorno in cui parte un esodo. Una barra cliccata è quel
    giorno sulla mappa; ▶ li scorre uno al secondo. Prima che l'archivio
    guardasse: niente barra, un trattino in basso. */
@@ -709,7 +711,7 @@ function migTimelineHtml(s) {
     const v = val(d);
     const h = Math.max(1, Math.abs(v) / max * half);
     const y = focus ? (v >= 0 ? base - h : base) : base - h;
-    const color = focus ? (v > 0 ? '#3fb950' : v < 0 ? '#f85149' : '#6e7681') : '#8b949e';
+    const color = focus ? (v > 0 ? IN_COLOR : v < 0 ? OUT_COLOR : '#6e7681') : '#8b949e';
     const sel = s.day === d.day ? ' wp-mig-tl-sel' : '';
     const title = `${migDayLabel(d.day)} · ${focus ? migSigned(v, 'net') : fmt(v)}`;
     // Una colonna trasparente alta tutto il grafico: il dito prende il
@@ -757,6 +759,7 @@ function migrationHtml() {
     ? mT('Click a nation to see where its players are going.')
     : mT('Tap a nation to see where its players are going.'))}</div>`;
 
+  const { colorOf } = migrationScale();
   const maxAbs = Math.max(1e-9, ...[...gaining, ...losing].map(r => Math.abs(r.value)));
   const nationRow = (r, i) => {
     const nation = state.nationMap.get(r.id);
@@ -769,7 +772,7 @@ function migrationHtml() {
       value: migSigned(r.value, metric),
       sub,
       share: Math.abs(r.value) / maxAbs,
-      color: migrationColor(r.value),
+      color: colorOf(r.value),
       dataset: ` data-mig-country="${escapeHtml(r.id)}"`,
     });
   };
@@ -898,6 +901,7 @@ function fundingHtml() {
 
   const st = getFundingStats();
   const { receivers, givers, flows } = fundingRanking(10);
+  const { colorOf } = fundingScale();
   const maxAbs = Math.max(1, ...[...receivers, ...givers].map(r => Math.abs(r.net)));
   const nationRow = (r, i) => {
     const nation = state.nationMap.get(r.id);
@@ -908,7 +912,7 @@ function fundingHtml() {
       value: fundSigned(r.net),
       sub: fT('received {i} · sent {o}', { i: fmt(r.in), o: fmt(r.out) }),
       share: Math.abs(r.net) / maxAbs,
-      color: fundingColor(r.net),
+      color: colorOf(r.net),
       dataset: ` data-fund-country="${escapeHtml(r.id)}"`,
     });
   };
@@ -1105,7 +1109,7 @@ export function buildViewOverviewHtml(mode) {
       title: t('vo_population_title'),
       hint: t('vo_population_hint'),
       field: 'countryActivePopulation',
-      colorFn: getPopulationColor,
+      colorFn: populationScale().colorOf,
       valuePrefix: '👥',
       statLabel: t('vo_stat_world_active'),
     });
@@ -1116,7 +1120,7 @@ export function buildViewOverviewHtml(mode) {
       title: t('vo_damage_title'),
       hint: t('vo_damage_hint'),
       field: 'weeklyCountryDamages',
-      colorFn: getDamageColor,
+      colorFn: weeklyDamageScale().colorOf,
       valuePrefix: '💥',
       statLabel: t('vo_stat_world_week_damage'),
     });

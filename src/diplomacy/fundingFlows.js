@@ -30,6 +30,7 @@
 
 import { state } from './state.js';
 import { COLORS } from './config.js';
+import { divergingScale, noDataColor, rampOf } from './viewScale.js';
 import { countryAnchor, arc, alongArc } from './flowGeometry.js';
 import { trackEvent } from '../shared/analytics.js';
 import { animationsOn } from '../shared/motion.js';
@@ -38,7 +39,6 @@ import { syncBack, updateBackParams } from '../app/backNav.js';
 export const FUNDING_DAYS = [7, 30, 90, 0];   // 0 = tutto l'archivio
 export const IN_COLOR = '#e3b341';            // denaro che arriva alla nazione cliccata
 export const OUT_COLOR = '#a371f7';           // denaro che parte dalla nazione cliccata
-const NEUTRAL = '#8b949e';
 const MAX_ARROWS = 15;
 const MIN_ARC_DEG = 1.2;
 const DAY_MS = 86400000;
@@ -169,26 +169,10 @@ export function fundingWindowShort() {
 
 /* ══════════════════ COLORE ══════════════════ */
 
-const lerp = (a, b, k) => Math.round(a + (b - a) * k);
-const mix = (c1, c2, k) => `rgb(${lerp(c1[0], c2[0], k)},${lerp(c1[1], c2[1], k)},${lerp(c1[2], c2[2], k)})`;
-const GOLD_LO = [245, 222, 160], GOLD_HI = [176, 124, 18];
-const VIOLET_LO = [214, 196, 248], VIOLET_HI = [110, 64, 201];
-
-function scaleMax() {
-  const vals = Object.values(fundingAgg()?.countries || {}).map(c => Math.abs(c.net)).filter(v => v > 0).sort((a, b) => a - b);
-  if (!vals.length) return 1;
-  return vals[Math.floor((vals.length - 1) * 0.9)] || 1;
-}
-
-export function fundingColor(v, max = scaleMax()) {
-  if (v == null) return null;
-  if (v === 0) return NEUTRAL;
-  const k = Math.min(1, Math.sqrt(Math.abs(v) / max));
-  return v > 0 ? mix(GOLD_LO, GOLD_HI, k) : mix(VIOLET_LO, VIOLET_HI, k);
-}
-
-export function fundingLegendGradient() {
-  return `linear-gradient(to right, rgb(${VIOLET_HI}), rgb(${VIOLET_LO}) 45%, ${NEUTRAL} 50%, rgb(${GOLD_LO}) 55%, rgb(${GOLD_HI}))`;
+/** WarEra+: scala comune a due versi (viewScale.js): viola chi manda più di
+ *  quanto riceve, oro il contrario — come le frecce. */
+export function fundingScale() {
+  return divergingScale('funding', Object.entries(fundingAgg()?.countries || {}).map(([id, c]) => [id, c.net]));
 }
 
 export function buildFundingColorExpression(isOriginal = false) {
@@ -208,25 +192,13 @@ export function buildFundingColorExpression(isOriginal = false) {
     ins.forEach(id => seen.add(id));
     const outs = f.out.map(r => r.id).filter(id => !seen.has(id) && !both.has(id));
     outs.forEach(id => seen.add(id));
-    if (ins.length) expr.push(ins, mix(GOLD_LO, GOLD_HI, 0.55));
-    if (outs.length) expr.push(outs, mix(VIOLET_LO, VIOLET_HI, 0.55));
+    if (ins.length) expr.push(ins, rampOf('funding').pos[1]);
+    if (outs.length) expr.push(outs, rampOf('funding').neg[1]);
     if (both.size) expr.push([...both], '#c89be0');
-    expr.push(COLORS.NEUTRAL_UNSELECTED || COLORS.DEFAULT_LAND);
+    expr.push(noDataColor());
     return expr;
   }
-  const max = scaleMax();
-  const byColor = new Map();
-  for (const [id, c] of Object.entries(a.countries)) {
-    const col = fundingColor(c.net, max);
-    if (!col) continue;
-    if (!byColor.has(col)) byColor.set(col, []);
-    byColor.get(col).push(id);
-  }
-  if (!byColor.size) return COLORS.DEFAULT_LAND;
-  const expr = ['match', ['get', prop]];
-  for (const [col, ids] of byColor) expr.push(ids, col);
-  expr.push(COLORS.DEFAULT_LAND);
-  return expr;
+  return fundingScale().expression(prop);
 }
 
 /* ══════════════════ NUMERI ══════════════════ */

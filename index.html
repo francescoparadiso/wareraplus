@@ -83,6 +83,7 @@
   <link rel="stylesheet" href="/src/styles/mobile-menubar.css" />
   <!-- WarEra+: modalità sfondo Wallpaper Engine (?wallpaper=1). Tutto sotto
        body.wp-wallpaper, sul sito normale non tocca niente. -->
+  <link rel="stylesheet" href="/src/styles/mapLegend.css" />
   <link rel="stylesheet" href="/src/styles/wallpaper.css" />
 
   <!-- WarEra+: analytics Umami — sito NUOVO creato apposta per questo tool
@@ -306,7 +307,7 @@
   <!-- LEGENDA -->
   <div id="legend-container" class="overlay">
     <div id="dynamic-legend" class="panel legend-content hidden"></div>
-    <div class="legend-toggle-btn" id="legendToggleBtn">ℹ</div>
+    <button type="button" class="legend-toggle-btn" id="legendToggleBtn" aria-controls="dynamic-legend">ℹ</button>
   </div>
 
   <div id="map"></div>

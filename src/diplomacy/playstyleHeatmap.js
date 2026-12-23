@@ -23,7 +23,7 @@
    qui lo zero non è "poco", è "in equilibrio".
    ══════════════════════════════════════════════════════════════ */
 
-import { COLORS } from './config.js';
+import { divergingScale } from './viewScale.js';
 
 /** Sotto questa soglia non si colora affatto: con uno o due classificati non
  *  c'è niente da dire. Sopra, ci pensa lo shrinkage (vedi buildPlaystyleScale)
@@ -135,15 +135,16 @@ export function buildPlaystyleScale(byCountry) {
   return { world, k, spread, all: rows, get: (id) => index.get(id) || null };
 }
 
+/** Le fasce sulla posizione relativa (−1 … +1): sotto un quarto di scala si
+ *  conta come in equilibrio, la stessa soglia di getPlaystyleStats. Verde
+ *  acqua l'economia, rosso la guerra — vedi viewScale.js. La usa anche la
+ *  lettura "nel tempo" (playstyleTrendHeatmap.js). */
+export function balanceScale(entries = []) {
+  return divergingScale('playstyle', entries, [0.5, 0.75], 0.25);
+}
+
 export function getBalanceColor(balance) {
-  const t = Math.max(-1, Math.min(1, balance));
-  if (t >= 0) {
-    // equilibrio (grigio caldo) → rosso guerra
-    return `rgb(${Math.round(150 + 90 * t)},${Math.round(145 - 100 * t)},${Math.round(140 - 105 * t)})`;
-  }
-  // equilibrio → verde economia
-  const u = -t;
-  return `rgb(${Math.round(150 - 105 * u)},${Math.round(145 + 50 * u)},${Math.round(140 - 60 * u)})`;
+  return balanceScale().colorOf(Math.max(-1, Math.min(1, balance)));
 }
 
 /**
@@ -152,13 +153,7 @@ export function getBalanceColor(balance) {
  */
 export function buildPlaystyleColorExpression(byCountry, isOriginal = false) {
   const prop = isOriginal ? 'initialCountryId' : 'countryId';
-  const scale = buildPlaystyleScale(byCountry);
-  if (!scale.all.length) return COLORS.DEFAULT_LAND;
-
-  const expr = ['match', ['get', prop]];
-  for (const r of scale.all) expr.push(r.countryId, getBalanceColor(r.z));
-  expr.push(COLORS.DEFAULT_LAND);   // campione troppo piccolo o nessun dato
-  return expr;
+  return balanceScale(buildPlaystyleScale(byCountry).all.map(r => [r.countryId, r.z])).expression(prop);
 }
 
 /** Quante nazioni sono state effettivamente colorate e come si dividono —
@@ -181,9 +176,4 @@ export function getPlaystyleStats(byCountry) {
     world: scale.world,
     spread: scale.spread,
   };
-}
-
-export function playstyleLegendGradient() {
-  const stops = [-1, -0.5, 0, 0.5, 1].map(getBalanceColor);
-  return `linear-gradient(to right, ${stops.join(', ')})`;
 }

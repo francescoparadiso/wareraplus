@@ -11,6 +11,7 @@ import { trackEvent } from '../shared/analytics.js';
 // WarEra+: quando finisce il round e la battaglia, stesso calcolo della
 // sezione Battaglie e delle Operazioni (src/shared/battleTiming.js).
 import { righeStima } from '../shared/battleTiming.js';
+import { lT } from './legendI18n.js';
 
 /** WarEra+: le righe "fine round / fine battaglia" del tooltip. Additivo:
  *  se il calcolo fallisce, il tooltip resta com'era. */
@@ -39,6 +40,45 @@ let lastSuccessfulBattles = [];
 let battleCache = new Map(); // battleId -> { battle, regionName, liveData, totalAttackerDmg, totalDefenderDmg, trend, centroid }
 let _viewportSyncBound = false;
 let _allHidden = false; // true fra hideAllMarkers() e showAllMarkers() — vedi _syncMarkersToViewport
+
+// ==================== WarEra+: nelle viste tematiche le battaglie sono punti ====
+// Le schede coprivano mezza Europa anche dove la domanda era un'altra
+// (popolazione, produzione, migrazioni…). Lì ogni battaglia è un punto; il
+// clic apre la sua scheda dov'è, il clic sulla scheda apre la battaglia. In
+// Diplomazia e in Bonus battaglia, dove le battaglie SONO la domanda, e
+// dentro una battaglia aperta, resta tutto com'era.
+const CARD_MODES = new Set(['diplomacy', 'battleBonus', 'battleHeatmap']);
+const _dotsMode = () => !CARD_MODES.has(state.coloringMode);
+let _openCard = null;        // battaglia di cui è aperta la scheda, in modalità punti
+let _styledAsDots = null;
+const DOT_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l13 13M20 4L7 17M14.5 19.5l5-5M4.5 14.5l5 5"/></svg>';
+
+function dotMarkup(battle, regionName) {
+  const title = lT('dot', {
+    a: getNation(battle.attacker?.country)?.name || '—',
+    d: getNation(battle.defender?.country)?.name || '—', r: regionName || '—',
+  });
+  return `<span class="wp-bm-dot" role="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${DOT_SVG}</span>`;
+}
+
+function setOpenCard(id) {
+  if (_openCard === id) return;
+  _openCard = id;
+  _syncMarkersToViewport();
+}
+
+/** Da setColoringMode: passa da schede a punti (o torna indietro). */
+export function syncMarkerStyle() {
+  const dots = _dotsMode();
+  if (dots === _styledAsDots) return;
+  _styledAsDots = dots;
+  _openCard = null;
+  _syncMarkersToViewport();
+}
+
+document.addEventListener('click', (e) => {
+  if (_openCard && !e.target.closest?.('.battle-marker')) setOpenCard(null);
+});
 
 // WarEra+: bolle "+N" per i cluster di battaglie ravvicinate (richiesta
 // esplicita: zone come i Balcani, dove a zoom lontano tante battaglie si
@@ -129,6 +169,7 @@ function _syncMarkersToViewport() {
 // dentro al markup, non esposta. Non serve precisione al pixel: è solo la
 // distanza minima sotto la quale due marker si considerano "sovrapposti".
 function _footprintForZoom(zoom) {
+  if (_dotsMode()) return { w: 14, h: 14 };   // WarEra+: punti
   const isMobile = window.innerWidth <= 768 || ('ontouchstart' in window);
   const effectiveZoom = isMobile ? Math.max(zoom, 3.5) : zoom;
   if (effectiveZoom < 3.5) return { w: 78, h: 48 };
@@ -156,8 +197,14 @@ function _declutterMarkers(zoom) {
   clusterMarkers.forEach(({ marker }) => { try { marker.remove(); } catch (e) {} });
   clusterMarkers.clear();
 
+  // WarEra+: la scheda aperta in modalità punti non si raggruppa mai.
+  const dots = _dotsMode();
+  const open = dots ? markers.get(_openCard) : null;
+  if (open) _setMarkerVisible(open, true);
+
   const entries = [...markers.entries()]
     .map(([battleId, m]) => {
+      if (dots && battleId === _openCard) return null;
       const d = battleCache.get(battleId);
       if (!d) return null;
       const total = (d.totalAttackerDmg || 0) + (d.totalDefenderDmg || 0);
@@ -192,7 +239,8 @@ function _declutterMarkers(zoom) {
   groups.forEach(group => {
     group.sort((a, b) => b.total - a.total);
     const [winner, ...rest] = group;
-    _setMarkerVisible(winner.m, true);
+    // WarEra+: fra i punti il gruppo è un punto solo col numero dentro.
+    _setMarkerVisible(winner.m, !(dots && group.length > 1));
     rest.forEach(e => _setMarkerVisible(e.m, false));
     if (group.length > 1) _createClusterBubble(zoom, group, winner);
   });
@@ -209,6 +257,16 @@ function _createClusterBubble(zoom, group, winner) {
   const isLight = state.theme === 'light';
 
   const el = document.createElement('div');
+  if (_dotsMode()) {
+    const title = lT('dots', { n: group.length });
+    el.className = 'battle-cluster-bubble wp-bm-dotwrap';
+    el.innerHTML = `<span class="wp-bm-dot is-many" role="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${group.length}</span>`;
+    el.style.zIndex = '1950';
+    el.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); _zoomToCluster(group); });
+    const marker = new maplibregl.Marker({ element: el }).setLngLat(winner.d.centroid).addTo(state.map);
+    clusterMarkers.set(winner.battleId, { marker, el });
+    return;
+  }
   el.className = 'battle-cluster-bubble';
   el.title = `${group.length} battaglie in quest'area — clicca per vederle tutte`;
   el.style.cssText = `
@@ -1558,7 +1616,11 @@ function buildMarkerMarkup(battle, regionName, liveData, totalAttackerDmg, total
 // sembrava "trasparente" e restava il tooltip della nazione sotto.
 function updateMarkerEl(el, battle, regionName, liveData, totalAttackerDmg, totalDefenderDmg, zoom, trend) {
   el._battleData = { battle, regionName, liveData, totalAttackerDmg, totalDefenderDmg, trend };
-  const markup = buildMarkerMarkup(battle, regionName, liveData, totalAttackerDmg, totalDefenderDmg, zoom, trend);
+  const dot = _dotsMode() && battle._id !== _openCard;   // WarEra+: punti nelle viste tematiche
+  el.classList.toggle('wp-bm-dotwrap', dot);
+  el.style.zIndex = dot ? 1900 : 2000;
+  const markup = dot ? dotMarkup(battle, regionName)
+    : buildMarkerMarkup(battle, regionName, liveData, totalAttackerDmg, totalDefenderDmg, zoom, trend);
   if (el._markup === markup) return;
   el._markup = markup;
   el.innerHTML = markup;
@@ -1597,7 +1659,7 @@ function buildMarkerEl(battle, regionName, liveData, totalAttackerDmg, totalDefe
     // Già aperta dalla rete di sicurezza qui sotto: un secondo giro la
     // richiuderebbe (stessa battaglia = esci dalla heatmap).
     if (el._fallbackAt && Date.now() - el._fallbackAt < 800) return;
-    _activateMarker(el);
+    _tapMarker(el);
   });
 
   // WarEra+ rete di sicurezza per lo stesso bug di updateMarkerEl: il
@@ -1620,7 +1682,7 @@ function buildMarkerEl(battle, regionName, liveData, totalAttackerDmg, totalDefe
     setTimeout(() => {
       if (el._clickSeen) return;
       el._fallbackAt = Date.now();
-      _activateMarker(el);
+      _tapMarker(el);
     }, e.pointerType === 'mouse' ? 0 : 400);
   });
 
@@ -1630,8 +1692,15 @@ function buildMarkerEl(battle, regionName, liveData, totalAttackerDmg, totalDefe
   // disallineare il marker dal punto geografico reale. L'area di tocco resta
   // comunque piu' grande su mobile grazie alla fascia di zoom minima
   // "medium" forzata sopra (minWidth/padding piu' generosi).
-  Object.assign(el.style, { pointerEvents: 'auto', zIndex: 2000 });
+  el.style.pointerEvents = 'auto';   // lo zIndex lo decide updateMarkerEl (scheda o punto)
   return el;
+}
+
+/** WarEra+: un punto prima apre la sua scheda, la scheda apre la battaglia. */
+function _tapMarker(el) {
+  const id = el._battleData?.battle?._id;
+  if (_dotsMode() && id && id !== _openCard) { setOpenCard(id); return; }
+  _activateMarker(el);
 }
 
 // Click handler: legge i dati correnti da el._battleData, non dalla closure
@@ -1639,6 +1708,7 @@ function buildMarkerEl(battle, regionName, liveData, totalAttackerDmg, totalDefe
 function _activateMarker(el) {
     const d = el._battleData;
     if (!d) return;
+    _openCard = null;   // WarEra+: uscendo dalla battaglia si torna ai punti
     const battleId = d.battle._id;
 
     // Se la heatmap è già aperta su questa battaglia, esci
@@ -1876,7 +1946,7 @@ export async function openBattleById(battleId) {
   _syncMarkersToViewport();
   const entry = markers.get(battleId);
   if (!entry) return false;
-  entry.el.click();
+  _activateMarker(entry.el);   // WarEra+: non click(), che su un punto aprirebbe solo la scheda
   return true;
 }
 

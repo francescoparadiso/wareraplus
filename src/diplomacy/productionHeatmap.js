@@ -48,7 +48,7 @@
    e dopo il rilascio. Vedi isRevenueEra().
    ══════════════════════════════════════════════════════════════ */
 
-import { COLORS } from './config.js';
+import { sequentialScale } from './viewScale.js';
 import { state } from './state.js';
 import { ethicBonusOf, ethicStats } from './countryEthics.js';
 
@@ -62,22 +62,6 @@ export const RESOURCE_TYPES = [
   { key: 'lithium', icon: '🔋' },
   { key: 'rareEarths', icon: '🧪' },
 ];
-
-/** Tetto della scala. Due tetti, perché la vista mostra due cose diverse a
- *  seconda di cosa è arrivato:
- *   · 30% = massimo teorico delle sole risorse strategiche (sei tipi);
- *   · 60% = quel massimo più il +30% dell'etica industrialista.
- *  Fissi, non ricalcolati sul leader del momento: così la mappa di oggi e
- *  quella di domani si confrontano. Vedi scaleMax(). */
-export const SCALE_MAX = 30;
-export const SCALE_MAX_WITH_ETHICS = 60;
-
-/** Il tetto in vigore adesso: sale a 60 appena le etiche sono in memoria.
- *  Nella v0.27 è la rendita più alta del mondo (vedi revenueMax). */
-export function scaleMax() {
-  if (isRevenueEra()) return revenueMax();
-  return ethicStats().loaded ? SCALE_MAX_WITH_ETHICS : SCALE_MAX;
-}
 
 /** v0.27: le nazioni portano `income`. Basta guardarne una — arrivano
  *  tutte dalla stessa risposta. Costa niente: la chiamano le etichette a
@@ -102,21 +86,6 @@ export function revenueOf(obj) {
     managerTax: perGiorno(inc.managerIncomeTax),
     govType: perGiorno(inc.govType),
   };
-}
-
-/* Il tetto della scala nella v0.27. Non fisso come i 30/60 del bonus: la
-   rendita dipende dallo sviluppo e dalle aziende, e prima del rilascio non
-   c'è modo di sapere dove si fermi. Quindi la nazione più ricca di adesso,
-   memoizzata sul primo oggetto nazione (refreshData li sostituisce tutti:
-   cambia l'oggetto, si ricalcola). */
-let _maxCache = { key: null, max: 1 };
-function revenueMax() {
-  const first = state.nationMap.values().next().value;
-  if (_maxCache.key === first) return _maxCache.max;
-  let max = 0;
-  for (const n of state.nationMap.values()) max = Math.max(max, revenueOf(n)?.total || 0);
-  _maxCache = { key: first, max: max || 1 };
-  return _maxCache.max;
 }
 
 /* ⚠️ productionInfo è MEMOIZZATA, e non per gusto dell'ottimizzazione: la
@@ -223,40 +192,22 @@ export function topRevenueRegions(limit = 10) {
   return rows.slice(0, limit);
 }
 
-/** Verde spento (poco) → menta acceso (molto). Tavolozza tenuta distinta
- *  dalle altre viste sequenziali: popolazione è rosa→giallo, danno
- *  settimanale blu→rosso. */
-export function getProductionColor(bonus, max = scaleMax()) {
-  // Lineare, non compressa: i livelli veri sono pochi e distanti (5, 10,
-  // 15, 20, 25, 30, e col bonus etico 35, 50, 60) e si distinguono già; con
-  // la radice quadrata il 5% — che sono due terzi delle nazioni dotate —
-  // saliva a mezza rampa e l'Europa diventava tutta verde acceso.
-  // La rendita della v0.27 invece è continua e larghissima (dalle
-  // nazioni vuote alle grandi c'è un fattore cento): lì la radice serve,
-  // o resterebbe acceso solo il primo.
-  const r = Math.max(0, Math.min(1, bonus / max));
-  const u = isRevenueEra() ? Math.sqrt(r) : r;
-  return `rgb(${Math.round(46 + (79 - 46) * u)},${Math.round(74 + (240 - 74) * u)},${Math.round(64 + (168 - 64) * u)})`;
+/** WarEra+: scala comune a sei fasce (viewScale.js), solo sulle nazioni che
+ *  incassano qualcosa. */
+export function productionScale() {
+  const entries = [];
+  for (const [id, nation] of state.nationMap) {
+    const info = productionInfo(nation);
+    if (info) entries.push([id, info.bonus]);
+  }
+  return sequentialScale('production', entries);
 }
 
 /**
  * @param {boolean} isOriginal usa initialCountryId invece di countryId
  */
 export function buildProductionColorExpression(isOriginal = false) {
-  const prop = isOriginal ? 'initialCountryId' : 'countryId';
-  const expr = ['match', ['get', prop]];
-  let any = false;
-
-  for (const [id, nation] of state.nationMap) {
-    const info = productionInfo(nation);
-    if (!info) continue;   // nessuna risorsa strategica: resta terra neutra
-    expr.push(id, getProductionColor(info.bonus));
-    any = true;
-  }
-  if (!any) return COLORS.DEFAULT_LAND;
-
-  expr.push(COLORS.DEFAULT_LAND);
-  return expr;
+  return productionScale().expression(isOriginal ? 'initialCountryId' : 'countryId');
 }
 
 /** Classifica per il riepilogo del pannello. */
@@ -303,15 +254,6 @@ export function getProductionStats() {
     byResource,
     regions: Object.values(byResource).reduce((s, v) => s + v, 0),
   };
-}
-
-export function productionLegendGradient() {
-  const max = scaleMax();
-  // Con la radice della v0.27 i punti della legenda vanno presi al
-  // quadrato, o la barra non sarebbe la stessa rampa della mappa.
-  const quadra = isRevenueEra();
-  const stops = [0, 0.25, 0.5, 0.75, 1].map(f => getProductionColor((quadra ? f * f : f) * max, max));
-  return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
 /* ══════════════════════════════════════════════════════════════

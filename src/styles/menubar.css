@@ -61,7 +61,6 @@
      stanno FUORI dalla barra). Ridimensiona tutta la catena in un colpo. */
   body { --wp-bar-h: 42px; }
   .wp-news-ticker-wrapper { top: var(--wp-bar-h); }
-  #legend-container { top: calc(var(--wp-bar-h) + 30px); } /* +altezza ticker */
 
   /* I bottoni flottanti spariscono (funzioni ora nella barra) */
   #hamburger-btn,

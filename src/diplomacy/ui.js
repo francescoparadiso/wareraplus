@@ -1,20 +1,13 @@
 // ui.js
 import { state } from './state.js';
-import { COLORS, THEMES } from './config.js';
+import { COLORS } from './config.js';
 import { getAllianceAllies, getDualAllyDefensiveIds, getEnemyAllies, getRelationKey } from './diplomacy.js';
 import { fmtNumber } from './utils.js'; // Aggiunto per formattare i numeri nella legenda
 import { escapeHtml } from './utils.js';
 import { t } from '../shared/i18n.js';
 import { trackEvent } from '../shared/analytics.js';
-import { getContestedStats, contestedLegendGradient } from './contestedHeatmap.js';
-import { getWarIntensityStats, warIntensityLegendGradient } from './warIntensityHeatmap.js';
-import { getPlaystyleStats, playstyleLegendGradient } from './playstyleHeatmap.js';
-import { activeDeposits, getProductionStats, productionLegendGradient, RESOURCE_TYPES, scaleMax } from './productionHeatmap.js';
-import { getPoliticsStats, POLITICS_COLORS, TURNOUT_MAX, TURNOUT_MID, turnoutLegendGradient } from './politicsHeatmap.js';
-import { getTrendStats, trendLegendGradient } from './playstyleTrendHeatmap.js';
-import { getMigrationStats, migrationLegendGradient, focusFlows, OUT_COLOR, IN_COLOR } from './migrationFlows.js';
-import { damagePulseInfo } from './damagePulse.js';
-import { fund, getFundingStats, fundingLegendGradient, fundingFocus, IN_COLOR as FUND_IN, OUT_COLOR as FUND_OUT } from './fundingFlows.js';
+import { renderViewLegend } from './viewLegend.js';
+import { lT } from './legendI18n.js';
 import { mergedSphereGroups } from '../proxy/radar.js';
 import { flagImgHtml } from '../panel/nationFlag.js';
 
@@ -90,9 +83,15 @@ function _autoToggleLegend() {
   // relazioni resta chiusa e si apre con la ℹ; su un monitor alto (dove
   // l'apertura automatica era stata chiesta) resta com'era.
   const shortScreen = window.innerHeight <= 900;
-  const isDefaultView = state.coloringMode === 'diplomacy'
-    && (!state.selectedCountryId || shortScreen);
-  const viewKey = `${state.coloringMode}|${!!state.battleHeatmapData}|${!!state.selectedCountryId}`;
+  // WarEra+: in Alleanze e Sfere il pannello a fianco si apre con lo stesso
+  // elenco e gli stessi colori: la legenda resta chiusa, a un tocco di ℹ,
+  // invece di coprire l'America con un doppione. Con un'alleanza a fuoco
+  // invece dice i colori delle relazioni, che nel pannello non ci sono.
+  const listInPanel = state.coloringMode === 'sphereOfInfluence'
+    || (state.coloringMode === 'blocs' && !state.selectedBlocId);
+  const isDefaultView = listInPanel || (state.coloringMode === 'diplomacy'
+    && (!state.selectedCountryId || shortScreen));
+  const viewKey = `${state.coloringMode}|${!!state.battleHeatmapData}|${!!state.selectedCountryId}|${!!state.selectedBlocId}`;
 
   if (viewKey === _lastLegendViewKey) return; // stessa vista di prima, non toccare lo stato utente
   _lastLegendViewKey = viewKey;
@@ -100,386 +99,38 @@ function _autoToggleLegend() {
   legendEl.classList.toggle('hidden', isDefaultView);
 }
 
+/** WarEra+: una voce d'elenco della legenda — tinta, nome, riga sotto
+ *  (facoltativa) e numero a destra. `color` può essere un gradiente. */
+function legendRow({ color, name, desc = '', count = null, cls = '', attrs = '', caret = false }) {
+  return `
+    <div class="legend-item${cls}"${attrs}>
+      <div class="legend-bar" style="background:${color};"></div>
+      <div class="legend-info">
+        <div class="legend-name">${escapeHtml(name)}</div>
+        ${desc ? `<div class="legend-desc">${escapeHtml(desc)}</div>` : ''}
+      </div>
+      ${count != null ? `<div class="legend-count">${escapeHtml(String(count))}</div>` : ''}
+      ${caret ? '<div class="legend-caret">&#9662;</div>' : ''}
+    </div>`;
+}
+const legendHead = (title, unit = '') => `<div class="lg-title">${escapeHtml(title)}</div>${unit ? `<div class="lg-unit">${escapeHtml(unit)}</div>` : ''}`;
+
 export function updateDynamicLegend() {
   _autoToggleLegend();
   const box = document.getElementById('dynamic-legend');
 
-  // WarEra+ (feedback utente: "la legenda per le heatmap è troppo grande"):
-  // il layout "largo" a più colonne (#dynamic-legend.legend-wide in
-  // shell.css, width fino a 1300px) serve solo alle legende con tante voci
-  // affiancate (blocchi/alleanze, sfere d'influenza). Le legende "a
-  // gradiente" (popolazione, danni settimanali, battle heatmap) hanno 2-3
-  // righe di contenuto: senza questa classe restano compatte (vedi
-  // .legend-content in diplomacy.css, min-width 150/max-width 200).
-  // WarEra+ (feedback utente: la legenda di una nazione selezionata, che ha
-  // fino a 9 voci — SELECTED/NAP/DEFENSIVE PACT/SWORN ENEMY/DIRECT WAR/
-  // INDIRECT ENEMY/DIRECT ALLY/ALLY+DEFENSIVE PACT/NEUTRAL — si apriva in
-  // colonna singola invece che a più colonne come prima di questo giro di
-  // fix). Senza selezione la vista diplomacy ha solo 2 voci: resta compatta.
-  const wideModes = state.coloringMode === 'blocs'
-    || state.coloringMode === 'sphereOfInfluence'
-    || (state.coloringMode === 'diplomacy' && !!state.selectedCountryId);
-  box.classList.toggle('legend-wide', wideModes);
-
-  if (state.coloringMode === 'population') {
-    let min = Infinity, max = -Infinity;
-    for (const nation of state.nationMap.values()) {
-      const pop = nation?.rankings?.countryActivePopulation?.value;
-      if (typeof pop === 'number' && pop > 0) {
-        if (pop < min) min = pop;
-        if (pop > max) max = pop;
-      }
-    }
-    if (!isFinite(min) || !isFinite(max)) {
-      box.innerHTML = `
-        <div class="legend-section-title">Active Population</div>
-        <div class="legend-note">No population data available</div>`;
-      return;
-    }
-    const subPop = THEMES[state.theme].TEXT_SECONDARY;
-    box.innerHTML = `
-      <div class="legend-section-title">Active Population</div>
-      <div class="legend-scale" style="margin: 4px 0;">
-        <div style="width:100%;height:14px;background:linear-gradient(to right, rgb(255,255,204), rgb(255,153,0));border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding: 0 4px;">
-        <span style="font-size:10px; color:${subPop};">${fmtNumber(min)}</span>
-        <span style="font-size:10px; color:${subPop};">${fmtNumber(max)}</span>
-      </div>
-      <div class="legend-note">Higher = more orange</div>
-      <div class="legend-note">Breathing circles: active players gained (green) or lost (red) in the last 24 h, sized by the change</div>
-    `;
-    return;
-  }
-
-  if (state.coloringMode === 'weeklyDamage') {
-    let min = Infinity, max = -Infinity;
-    for (const nation of state.nationMap.values()) {
-      const dmg = nation?.rankings?.weeklyCountryDamages?.value;
-      if (typeof dmg === 'number' && dmg >= 0) {
-        if (dmg < min) min = dmg;
-        if (dmg > max) max = dmg;
-      }
-    }
-    if (!isFinite(min) || !isFinite(max)) {
-      box.innerHTML = `
-        <div class="legend-section-title">Weekly Damage</div>
-        <div class="legend-note">No damage data available</div>`;
-      return;
-    }
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    box.innerHTML = `
-      <div class="legend-section-title">Weekly Damage</div>
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:linear-gradient(to right, rgb(69,117,180), rgb(215,48,39));border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">${fmtNumber(min)}</span>
-        <span style="font-size:10px; color:${sub};">${fmtNumber(max)}</span>
-      </div>
-      <div class="legend-note">Low = blue · High = red</div>
-      ${(() => {
-        // WarEra+: il battito sulle capitali (damagePulse.js).
-        const pi = damagePulseInfo();
-        if (pi.data?.hour) {
-          const h = t => new Date(t).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
-          return `<div class="legend-note">Pulse = damage of the last full hour (${h(pi.data.hour)}–${h(pi.data.to)}): bigger and faster = more damage · glow from amber to pink = more players on pills</div>`;
-        }
-        if (pi.error) return '<div class="legend-note">Hourly pulse not available (cache server).</div>';
-        return '';
-      })()}
-    `;
-    return;
-  }
-
-  // ══ Heatmap storiche per REGIONE (contese / intensità bellica) e
-  //    playstyle nazionale — legende a gradiente, compatte come le altre.
-  if (state.coloringMode === 'contested') {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    const stats = getContestedStats(state.contestedCounts || {});
-    if (!stats.regions) {
-      box.innerHTML = `
-        <div class="legend-section-title">Contested Regions</div>
-        <div class="legend-note">Loading ownership history…</div>`;
-      return;
-    }
-    box.innerHTML = `
-      <div class="legend-section-title">Contested Regions</div>
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${contestedLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">calm</span>
-        <span style="font-size:10px; color:${sub};">up to ${fmtNumber(stats.max)}×</span>
-      </div>
-      <div class="legend-note">Times the region changed hands, ranked (median ${fmtNumber(stats.median)}) · ${fmtNumber(stats.regions)} regions, ${fmtNumber(stats.total)} transfers since day one</div>
-    `;
-    return;
-  }
-
-  if (state.coloringMode === 'warIntensity') {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    if (state.warIntensityError) {
-      box.innerHTML = `
-        <div class="legend-section-title">War Intensity</div>
-        <div class="legend-note">${escapeHtml(state.warIntensityError)}</div>`;
-      return;
-    }
-    const stats = getWarIntensityStats(state.warIntensityData || {});
-    if (!stats.regions) {
-      box.innerHTML = `
-        <div class="legend-section-title">War Intensity</div>
-        <div class="legend-note">Loading battle history…</div>`;
-      return;
-    }
-    box.innerHTML = `
-      <div class="legend-section-title">War Intensity</div>
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${warIntensityLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">quiet</span>
-        <span style="font-size:10px; color:${sub};">up to ${fmtNumber(stats.max)}</span>
-      </div>
-      <div class="legend-note">Total damage of all resolved battles fought in the region, ranked (median ${fmtNumber(stats.median)}) · snapshot, not live</div>
-    `;
-    return;
-  }
-
-  // WarEra+ — Bonus produzione: scala fissa 0-30% (il massimo teorico è
-  // avere tutti e sei i tipi di risorsa), più il conto di quante regioni
-  // porta ogni risorsa nel mondo: la seconda domanda dopo "quanto" è
-  // "quali", e la legenda è il posto dove sta senza aprire nulla.
-  // WarEra+ — Elezioni: due colori e i conti. Stesso inglese fisso delle
-  // altre legende; il riepilogo nel pannello è quello tradotto.
-  // WarEra+ — Migrazioni: la scala del saldo (rosso perde, verde guadagna)
-  // e, con una nazione a fuoco, cosa vogliono dire i due colori delle
-  // frecce. Inglese fisso come le altre legende; il riepilogo tradotto sta
-  // nel pannello.
-  if (state.coloringMode === 'migration') {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    const m = state.migration;
-    const title = '<div class="legend-section-title">Migration</div>';
-    if (!m?.data || m.data.days !== m.days) {
-      const msg = m?.loading || !m?.error ? 'Loading citizenship changes…'
-        : m.error === 'missing' ? 'Migration data not available yet (cache server not updated).'
-          : 'Cache server unreachable right now — reopen this view to retry.';
-      box.innerHTML = `${title}<div class="legend-note">${msg}</div>`;
-      return;
-    }
-    const st = getMigrationStats();
-    const span = m.day
-      ? `on ${new Date(`${m.day}T12:00:00`).toLocaleDateString('en', { day: 'numeric', month: 'short' })}`
-      : m.days === 1 ? 'last 24 hours' : `last ${m.days} days`;
-    let arrows = '';
-    if (m.focus) {
-      const f = focusFlows(m.focus);
-      const name = escapeHtml(state.nationMap.get(m.focus)?.name || '—');
-      arrows = `
-      <div class="legend-item">
-        <div class="legend-bar" style="background:${OUT_COLOR};"></div>
-        <div class="legend-info"><div class="legend-name">Leaving ${name}</div><div class="legend-desc">${f.country?.out || 0} moves to ${f.out.length} nations</div></div>
-      </div>
-      <div class="legend-item">
-        <div class="legend-bar" style="background:${IN_COLOR};"></div>
-        <div class="legend-info"><div class="legend-name">Arriving in ${name}</div><div class="legend-desc">${f.country?.in || 0} moves from ${f.in.length} nations</div></div>
-      </div>`;
-    }
-    box.innerHTML = `${title}
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${migrationLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">losing</span>
-        <span style="font-size:10px; color:${sub};">${m.metric === 'rate' ? 'per 100 citizens' : 'net moves'}</span>
-        <span style="font-size:10px; color:${sub};">gaining</span>
-      </div>${arrows}
-      <div class="legend-note">${st.moves.toLocaleString()} citizenship changes of level ${m.data.minLevel || 10}+ players, ${span} · ${st.gaining} nations gaining, ${st.losing} losing · ${m.focus ? 'click it again or the sea to clear' : 'click a nation for its arrows'}</div>`;
-    return;
-  }
-
-  // WarEra+ — Finanziamenti: chi dà (viola) e chi riceve (oro), e con una
-  // nazione a fuoco il significato dei due colori delle frecce.
-  if (state.coloringMode === 'funding') {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    const f = fund();
-    const st = getFundingStats();
-    const title = '<div class="legend-section-title">Funding</div>';
-    if (!st) {
-      box.innerHTML = `${title}<div class="legend-note">${f.loading || !f.error ? 'Loading treasury transfers…' : 'Transfers not available right now — reopen this view to retry.'}</div>`;
-      return;
-    }
-    let arrows = '';
-    if (f.focus) {
-      const ff = fundingFocus(f.focus);
-      const name = escapeHtml(state.nationMap.get(f.focus)?.name || '—');
-      arrows = `
-      <div class="legend-item"><div class="legend-bar" style="background:${FUND_IN};"></div>
-        <div class="legend-info"><div class="legend-name">Funding ${name}</div><div class="legend-desc">${fmtNumber(ff.country?.in || 0)} from ${ff.in.length} nations</div></div></div>
-      <div class="legend-item"><div class="legend-bar" style="background:${FUND_OUT};"></div>
-        <div class="legend-info"><div class="legend-name">Funded by ${name}</div><div class="legend-desc">${fmtNumber(ff.country?.out || 0)} to ${ff.out.length} nations</div></div></div>`;
-    }
-    box.innerHTML = `${title}
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${fundingLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">gives more</span>
-        <span style="font-size:10px; color:${sub};">gets more</span>
-      </div>${arrows}
-      <div class="legend-note">${st.count.toLocaleString()} treasury-to-treasury transfers, ${fmtNumber(st.total)} moved, ${f.days ? `last ${f.days} days` : 'whole archive'} · ${f.focus ? 'coins flow from payer to receiver · click the sea to clear' : 'click a nation for its arrows · coins rising (or falling, red) over a capital = treasury up (or down) 2%+ in the last 24 h'}</div>`;
-    return;
-  }
-
-  if (state.coloringMode === 'politics') {
-    if (!state.openElections) {
-      box.innerHTML = `
-        <div class="legend-section-title">Elections</div>
-        <div class="legend-note">${state.openElectionsError || 'Loading open elections…'}</div>`;
-      return;
-    }
-    const s = getPoliticsStats();
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    // WarEra+: dove si vota la tinta è l'affluenza di adesso (voti /
-    // popolazione attiva), su scala fissa — vedi politicsHeatmap.js.
-    box.innerHTML = `
-      <div class="legend-section-title">Elections</div>
-      <div class="legend-name" style="margin-top:4px;">Voting now · turnout so far</div>
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${turnoutLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">0%</span>
-        <span style="font-size:10px; color:${sub};">${Math.round(TURNOUT_MID * 100)}%</span>
-        <span style="font-size:10px; color:${sub};">${Math.round(TURNOUT_MAX * 100)}%</span>
-      </div>
-      <div class="legend-item">
-        <div class="legend-info"><div class="legend-desc">${s.voting} nations voting${s.avgTurnout != null ? ` · average ${Math.round(s.avgTurnout * 100)}%, highest ${Math.round(s.maxTurnout * 100)}%` : ''}</div></div>
-      </div>
-      <div class="legend-item">
-        <div class="legend-bar" style="background:${POLITICS_COLORS.candidacy};"></div>
-        <div class="legend-info"><div class="legend-name">Candidacies open</div><div class="legend-desc">${s.candidacy} nations</div></div>
-      </div>
-      <div class="legend-note">${s.presidential} presidential, ${s.congress} congress · ${s.votes.toLocaleString()} votes cast so far · turnout = votes / active population · refreshed every 3 minutes · click a nation in the panel to open its political view</div>`;
-    return;
-  }
-
-  if (state.coloringMode === 'production') {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-    const stats = getProductionStats();
-    const spread = RESOURCE_TYPES
-      .map(r => `${r.icon} ${stats.byResource[r.key] || 0}`)
-      .join(' · ');
-    // WarEra+ v0.27 — la stessa vista racconta la rendita giornaliera
-    // (vedi productionHeatmap.js): scala, estremi e nota cambiano.
-    if (stats.revenue) {
-      const k = (v) => (v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : v.toFixed(v >= 10 ? 0 : 1));
-      const p = stats.parts;
-      const tasse = p.employeeTax + p.managerTax;
-      const pct = (v) => (stats.total > 0 ? `${Math.round(v / stats.total * 100)}%` : '—');
-      box.innerHTML = `
-        <div class="legend-section-title">Daily revenue</div>
-        <div class="legend-scale" style="margin:4px 0;">
-          <div style="width:100%;height:14px;background:${productionLegendGradient()};border-radius:3px;"></div>
-        </div>
-        <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-          <span style="font-size:10px; color:${sub};">0</span>
-          <span style="font-size:10px; color:${sub};">${k(scaleMax())} / day</span>
-        </div>
-        <div class="legend-note">What each country's treasury earns per day (game estimate, square-root scale) · world ${k(stats.total)}/day: development ${pct(p.development)}, strategic resources ${pct(p.strategic)}, wage and manager taxes ${pct(tasse)}${p.govType ? `, government type ${pct(p.govType)}` : ''} · strategic resources held: ${spread} — each pays its holder the development of the country it came from · grey = no revenue (${stats.without} nations)</div>
-      `;
-      return;
-    }
-    box.innerHTML = `
-      <div class="legend-section-title">Production bonus</div>
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${productionLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">+5%</span>
-        <span style="font-size:10px; color:${sub};">+${scaleMax()}%</span>
-      </div>
-      <div class="legend-note">Total = strategic resources + ruling-party ethics${stats.ethicsLoaded
-        ? ` (${stats.withEthic} industrialist nations, +30% each on their specialised item)`
-        : ' — ethics still loading, showing resources only'} · grey = nothing (${stats.without} nations) · best +${stats.best}%, average +${stats.avg.toFixed(1)}% · regions by resource: ${spread} · ⛏ ${activeDeposits().length} temporary deposits (+30% on one item, few days) — listed in the panel, pulsing on the map: faster = closer to expiry</div>
-    `;
-    return;
-  }
-
-  if (state.coloringMode === 'playstyle') {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
-
-    // WarEra+: stessa vista, due letture — la fotografia di adesso o la
-    // variazione a 7 giorni, scambiate dal toggle nel riepilogo del
-    // pannello. La legenda deve dire quale delle due si sta guardando.
-    if (state.playstyleTrendMode) {
-      const trend = getTrendStats(state.playstyleTrend);
-      // Il titolo segue lo slider del riepilogo: "ieri" o "N giorni fa".
-      const askedDays = state.playstyleTrendDays || 7;
-      const vsLabel = askedDays === 1 ? 'vs yesterday' : `vs ${askedDays} days ago`;
-      if (!trend.covered) {
-        box.innerHTML = `
-          <div class="legend-section-title">War vs Eco · ${vsLabel}</div>
-          <div class="legend-note">${state.playstyleTrendError || 'Loading playstyle history…'}</div>`;
-        return;
-      }
-      box.innerHTML = `
-        <div class="legend-section-title">War vs Eco · ${vsLabel}</div>
-        <div class="legend-scale" style="margin:4px 0;">
-          <div style="width:100%;height:14px;background:${trendLegendGradient()};border-radius:3px;"></div>
-        </div>
-        <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-          <span style="font-size:10px; color:${sub};">Toward eco</span>
-          <span style="font-size:10px; color:${sub};">Toward war</span>
-        </div>
-        <div class="legend-note">Change of the war/eco balance ${vsLabel} (history covers ${trend.spanDays}d) · ${trend.toWar} moving to war, ${trend.still} steady, ${trend.toEco} moving to eco · ${trend.covered} nations with enough history</div>
-      `;
-      return;
-    }
-
-    const stats = getPlaystyleStats(state.nationPlaystyle || {});
-    if (!stats.colored) {
-      box.innerHTML = `
-        <div class="legend-section-title">War vs Eco</div>
-        <div class="legend-note">No playstyle data available</div>`;
-      return;
-    }
-    box.innerHTML = `
-      <div class="legend-section-title">War vs Eco</div>
-      <div class="legend-scale" style="margin:4px 0;">
-        <div style="width:100%;height:14px;background:${playstyleLegendGradient()};border-radius:3px;"></div>
-      </div>
-      <div class="legend-item" style="justify-content:space-between; padding:0 4px;">
-        <span style="font-size:10px; color:${sub};">Eco</span>
-        <span style="font-size:10px; color:${sub};">War</span>
-      </div>
-      <div class="legend-note">Skill points of citizens in military units, compared to the world average (${Math.round(((stats.world + 1) / 2) * 100)}% war) · small samples pulled toward that average · ${stats.warLeaning} war-leaning, ${stats.balanced} balanced, ${stats.ecoLeaning} eco-leaning · ${stats.skipped} nations without a large enough sample</div>
-    `;
-    return;
-  }
+  // WarEra+: tutte le viste tematiche (popolazione, danni, contese…) hanno
+  // UNA legenda sola, in viewLegend.js. Da qui in giù gli elenchi.
+  if (renderViewLegend(box)) return;
 
   if (state.coloringMode === 'sphereOfInfluence') {
-    let html = '';
     // WarEra+: la legenda descrive quello che la mappa sta davvero
     // disegnando, cioè i rilevamenti del radar sopra soglia (o tutti, col toggle).
-    mergedSphereGroups({ forMap: true }).forEach(group => {
-      const color = state.nationBaseColorMap.get(group.primaryId) || COLORS.DEFAULT_LAND;
-      const parts = [`${group.proxies.length} detected`];
-      html += `
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${color};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${escapeHtml(group.primaryName)}</div>
-            <div class="legend-desc">${parts.join(' · ')}</div>
-          </div>
-        </div>`;
-    });
-    html += `
-      <div class="legend-item">
-        <div class="legend-bar" style="background:${COLORS.DEFAULT_LAND};opacity:0.6;"></div>
-        <div class="legend-info"><div class="legend-name">Other</div></div>
-      </div>`;
-    box.innerHTML = html;
+    box.innerHTML = legendHead(lT('spheres'), lT('uSphere')) + `<div class="lg-list">${
+      mergedSphereGroups({ forMap: true }).map(group => legendRow({
+        color: state.nationBaseColorMap.get(group.primaryId) || COLORS.DEFAULT_LAND,
+        name: group.primaryName, count: group.proxies.length,
+      })).join('')}${legendRow({ color: COLORS.DEFAULT_LAND, name: lT('others') })}</div>`;
     return;
   }
 
@@ -490,58 +141,22 @@ export function updateDynamicLegend() {
     if (state.selectedBlocId) {
       const alliance = state.allianceMap.get(state.selectedBlocId);
       const memberCount = alliance ? alliance.memberCountries.length : 0;
-      box.innerHTML = `
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${COLORS.SELECTED};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${escapeHtml(alliance?.name || '')}</div>
-            <div class="legend-desc">${memberCount} nations</div>
-          </div>
-        </div>
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${COLORS.WAR_DIRECT};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${t('legend_war_direct')}</div>
-            <div class="legend-desc">At war with a bloc member</div>
-          </div>
-        </div>
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${COLORS.ALLY_DIRECT};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${t('legend_ally_direct')}</div>
-            <div class="legend-desc">De facto allied bloc (many shared defensive pacts)</div>
-          </div>
-        </div>
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${COLORS.DEFENSIVE_PACT};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${t('legend_defensive')}</div>
-            <div class="legend-desc">Defensive pact outside the bloc</div>
-          </div>
-        </div>
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${COLORS.DEFAULT_LAND};opacity:0.6;"></div>
-          <div class="legend-info"><div class="legend-name">${t('legend_neutral')}</div></div>
-        </div>
-      `;
+      box.innerHTML = legendHead(alliance?.name || '', lT('nN', { n: memberCount })) + `<div class="lg-list">${[
+        { color: COLORS.WAR_DIRECT, name: t('legend_war_direct'), desc: lT('fWar') },
+        { color: COLORS.ALLY_DIRECT, name: t('legend_ally_direct'), desc: lT('fAlly') },
+        { color: COLORS.DEFENSIVE_PACT, name: t('legend_defensive'), desc: lT('fDef') },
+        { color: COLORS.DEFAULT_LAND, name: t('legend_neutral') },
+      ].map(legendRow).join('')}</div>`;
       return;
     }
     // WarEra+: in anteprima Alliance Builder la legenda elenca i blocchi
     // COSTRUITI, coi loro membri. Le voci non sono cliccabili: il focus su
     // un blocco e' spento in anteprima (vedi map.js, _onRegionClick).
     if (state.builderPreview) {
-      box.innerHTML = state.builderPreview.blocs.map(b => `
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${b.color};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${escapeHtml(b.name)}</div>
-            <div class="legend-desc">${b.memberCount} nations${b.movedCount ? ` · ${b.movedCount} moved` : ''}</div>
-          </div>
-        </div>`).join('') + `
-        <div class="legend-item">
-          <div class="legend-bar" style="background:${COLORS.DEFAULT_LAND};opacity:0.6;"></div>
-          <div class="legend-info"><div class="legend-name">Unaligned</div></div>
-        </div>`;
+      box.innerHTML = legendHead(t('vo_alliances_title')) + `<div class="lg-list">${
+        state.builderPreview.blocs.map(b => legendRow({
+          color: b.color, name: b.name, count: b.memberCount, desc: b.movedCount ? lT('moved', { n: b.movedCount }) : '',
+        })).join('')}${legendRow({ color: COLORS.DEFAULT_LAND, name: lT('unaligned') })}</div>`;
       return;
     }
     let html = '';
@@ -550,38 +165,28 @@ export function updateDynamicLegend() {
       // il match per nome falliva anche con due alleanze omonime.
       const alliance = state.allianceMap.get(b.id);
       const memberCount = alliance ? alliance.memberCountries.length : 0;
-      html += `
-        <div class="legend-item wp-legend-clickable" data-bloc-id="${b.id}" title="${t('legend_click_hint')}">
-          <div class="legend-bar" style="background:${b.color};"></div>
-          <div class="legend-info">
-            <div class="legend-name">${escapeHtml(b.name)}</div>
-            <div class="legend-desc">${memberCount} nations</div>
-          </div>
-        </div>`;
+      html += legendRow({
+        color: b.color, name: b.name, count: memberCount, cls: ' wp-legend-clickable',
+        attrs: ` data-bloc-id="${b.id}" title="${escapeHtml(t('legend_click_hint'))}" role="button" tabindex="0"`,
+      });
     });
     const multi = [...state.multiBlocMap.values()];
     if (multi.length) {
-      html += `
-        <div class="legend-item">
-          <div class="legend-bar" style="background:linear-gradient(180deg,${multi[0].colors[0]} 50%,${multi[0].colors[1]} 50%);"></div>
-          <div class="legend-info">
-            <div class="legend-name">Multi-bloc</div>
-            <div class="legend-desc">Member of multiple alliances</div>
-          </div>
-        </div>`;
+      html += legendRow({
+        color: `linear-gradient(180deg,${multi[0].colors[0]} 50%,${multi[0].colors[1]} 50%)`, name: lT('multi'), count: multi.length,
+      });
     }
-    html += `
-      <div class="legend-item">
-        <div class="legend-bar" style="background:${COLORS.DEFAULT_LAND};opacity:0.6;"></div>
-        <div class="legend-info"><div class="legend-name">Other</div></div>
-      </div>`;
-    box.innerHTML = html;
+    html += legendRow({ color: COLORS.DEFAULT_LAND, name: lT('unaligned') });
+    box.innerHTML = legendHead(t('vo_alliances_title'), lT('uBloc')) + `<div class="lg-list">${html}</div>`;
 
     // WarEra+: click su una voce della legenda -> seleziona quel blocco
     // (stesso effetto di cliccare una sua nazione sulla mappa) + effetto
     // "blink" per confermare visivamente quale territorio corrisponde
     // al nome cliccato.
     box.querySelectorAll('.wp-legend-clickable').forEach(el => {
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+      });
       el.addEventListener('click', () => {
         const blocId = el.dataset.blocId;
         if (!blocId) return;
@@ -616,34 +221,19 @@ export function updateDynamicLegend() {
   // istruzioni, poi la scala blu (difendere) / rosso (attaccare) fino al
   // bonus massimo della battaglia, con lo stesso bottone d'uscita.
   if (state.coloringMode === 'battleBonus') {
-    box.innerHTML = `
-      <div class="legend-section-title">🎖️ Battle bonus</div>
-      <div class="legend-note">Click a battle on the map: nations take the colour of the highest damage bonus their citizens would get there.</div>`;
+    box.innerHTML = legendHead(lT('bbTitle')) + `<p class="lg-note">${escapeHtml(lT('bbHint'))}</p>`;
     return;
   }
   if (state.coloringMode === 'battleHeatmap' && state.battleHeatmapData && (state.battleBonusMap || state.bonusViewLoading)) {
-    const sub = THEMES[state.theme].TEXT_SECONDARY;
     const bm = state.battleBonusMap;
     const max = bm ? Math.round(bm.max * 10) / 10 : null;
-    box.innerHTML = `
-      <div class="legend-section-title">🎖️ Battle bonus</div>
-      <div class="legend-item"><span style="font-weight:bold;">${escapeHtml(state.battleHeatmapData.battleName)}</span></div>
-      ${bm ? `
-      <div class="legend-scale" style="margin: 4px 0;">
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-          <span style="font-size:10px; color:#58a6ff; min-width:52px;">Defend</span>
-          <div style="flex:1; height:12px; background:linear-gradient(to right, rgb(150,190,255), rgb(0,68,255)); border-radius:3px;"></div>
-          <span style="font-size:10px; color:${sub};">up to +${max}%</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:10px; color:#ff6b6b; min-width:52px;">Attack</span>
-          <div style="flex:1; height:12px; background:linear-gradient(to right, rgb(255,150,150), rgb(255,0,0)); border-radius:3px;"></div>
-          <span style="font-size:10px; color:${sub};">up to +${max}%</span>
-        </div>
-        <div style="font-size:10px; color:${sub}; opacity:.8; margin-top:4px;">Each nation shows only its best side · grey = no specific bonus · details in the side panel</div>
-      </div>` : `<div class="legend-note">Calculating bonuses…</div>`}
-      <button id="exit-heatmap-btn" style="margin-top:8px; background:#ff4444; border:none; color:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:600; width:100%;">✕ Back to battle choice</button>
-    `;
+    const side = (name, from, to) => `
+        <div class="lg-side"><span>${escapeHtml(name)}</span><i style="background:linear-gradient(to right, ${from}, ${to})"></i><b>${escapeHtml(lT('upTo', { n: max }))}</b></div>`;
+    box.innerHTML = legendHead(lT('bbTitle'), state.battleHeatmapData.battleName) + (bm
+      ? side(lT('defend'), 'rgb(150,190,255)', 'rgb(0,68,255)') + side(lT('attack'), 'rgb(255,150,150)', 'rgb(255,0,0)')
+        + `<p class="lg-note">${escapeHtml(lT('bbNote'))}</p>`
+      : `<p class="lg-note">${escapeHtml(lT('bbLoad'))}</p>`)
+      + `<button type="button" id="exit-heatmap-btn" class="lg-exit">${escapeHtml(lT('bbExit'))}</button>`;
     setTimeout(() => {
       const exitBtn = document.getElementById('exit-heatmap-btn');
       if (exitBtn) exitBtn.addEventListener('click', (e) => {
@@ -664,25 +254,13 @@ export function updateDynamicLegend() {
     const totalAttackerDmg = attackers.reduce((sum, n) => sum + n.totalDamage, 0);
     const totalDefenderDmg = defenders.reduce((sum, n) => sum + n.totalDamage, 0);
     
-    box.innerHTML = `
-      <div class="legend-section-title">⚔️ Battle Heatmap</div>
-      <div class="legend-item"><span style="font-weight:bold;">${escapeHtml(data.battleName)}</span></div>
-      <div class="legend-scale" style="margin: 4px 0;">
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-          <span style="font-size:10px; color:#58a6ff;">Attacker</span>
-          <div style="flex:1; height:12px; background:linear-gradient(to right, #B0D4FF, #0044FF); border-radius:3px;"></div>
-          <span style="font-size:10px; color:${THEMES[state.theme].TEXT_SECONDARY};">${fmtNumber(totalAttackerDmg)}</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:10px; color:#ff6b6b;">Defender</span>
-          <div style="flex:1; height:12px; background:linear-gradient(to right, #FFB0B0, #FF0000); border-radius:3px;"></div>
-          <span style="font-size:10px; color:${THEMES[state.theme].TEXT_SECONDARY};">${fmtNumber(totalDefenderDmg)}</span>
-        </div>
-        <div style="font-size:10px; color:${THEMES[state.theme].TEXT_SECONDARY}; opacity:.8; margin-top:4px;">Share = nation damage / side total</div>
-        <div style="font-size:10px; color:${THEMES[state.theme].TEXT_SECONDARY}; opacity:.8; margin-top:2px;">Arrows: the top 5 nations per side (5%+ of their side), from the capital · thickness = damage dealt</div>
-      </div>
-      <button id="exit-heatmap-btn" style="margin-top:8px; background:#ff4444; border:none; color:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:600; width:100%; transition:background 0.15s;">✕ Exit Heatmap</button>
-    `;
+    const side = (name, from, to, total) => `
+      <div class="lg-side"><span>${escapeHtml(name)}</span><i style="background:linear-gradient(to right, ${from}, ${to})"></i><b>${fmtNumber(total)}</b></div>`;
+    box.innerHTML = legendHead(lT('bhTitle'), data.battleName)
+      + side(lT('attack'), '#B0D4FF', '#0044FF', totalAttackerDmg)
+      + side(lT('defend'), '#FFB0B0', '#FF0000', totalDefenderDmg)
+      + `<p class="lg-note">${escapeHtml(lT('bhNote'))}</p>
+      <button type="button" id="exit-heatmap-btn" class="lg-exit">${escapeHtml(lT('bhExit'))}</button>`;
     
     // Gestione robusta del pulsante exit
     setTimeout(() => {
@@ -701,23 +279,9 @@ export function updateDynamicLegend() {
 
   // Diplomacy mode (con o senza selezione)
   if (!state.selectedCountryId) {
-    box.innerHTML = `
-      <div class="legend-item">
-        <div class="legend-bar" style="background:#3a3d46;"></div>
-        <div class="legend-info">
-          <div class="legend-name">No selection</div>
-          <div class="legend-desc">Click a nation on the map</div>
-        </div>
-      </div>
-      <div class="legend-item">
-        <div class="legend-bar" style="background:${COLORS.NAP};"></div>
-        <div class="legend-info">
-          <div class="legend-name">NAP</div>
-          <div class="legend-desc">Non-aggression pact</div>
-        </div>
-      </div>
-      ${state.mapSource === 'original' ? '<div class="legend-note">Showing original territory borders</div>' : ''}
-    `;
+    box.innerHTML = legendHead(lT('dNone'), lT('dClick'))
+      + `<div class="lg-list">${legendRow({ color: COLORS.NAP, name: t('legend_nap'), desc: t('legend_nap_desc') })}</div>`
+      + (state.mapSource === 'original' ? `<p class="lg-note">${escapeHtml(lT('dOrig'))}</p>` : '');
     return;
   }
 
@@ -748,36 +312,21 @@ export function updateDynamicLegend() {
 
   items.forEach(item => {
     const cnt = item.rel ? (buckets[item.rel]?.length ?? 0) : undefined;
-    const open = item.rel && cnt ? ' legend-openable' : '';
-    html += `
-      <div class="legend-item${open}"${open ? ` data-rel="${item.rel}" role="button" tabindex="0" title="${escapeHtml(t('legend_list_hint'))}"` : ''}>
-        <div class="legend-bar" style="background:${item.color};${item.color === COLORS.DEFAULT_LAND ? 'opacity:0.6;' : ''}"></div>
-        <div class="legend-info">
-          <div class="legend-name">${item.name}</div>
-          <div class="legend-desc">${item.desc}</div>
-        </div>
-        ${cnt !== undefined ? `<div class="legend-count">${cnt}</div>` : ''}
-        ${open ? '<div class="legend-caret">&#9662;</div>' : ''}
-      </div>`;
+    const openable = (rel) => ({ cls: ' legend-openable', caret: true, attrs: ` data-rel="${rel}" role="button" tabindex="0" title="${escapeHtml(t('legend_list_hint'))}"` });
+    html += legendRow({ ...item, count: cnt ?? null, ...(item.rel && cnt ? openable(item.rel) : {}) });
 
     if (item.color === COLORS.ALLY_DIRECT && dualCnt > 0) {
-      html += `
-        <div class="legend-item legend-openable" data-rel="dual" role="button" tabindex="0" title="${escapeHtml(t('legend_list_hint'))}">
-          <div class="legend-bar" style="background:linear-gradient(180deg,${COLORS.ALLY_DIRECT} 50%,${COLORS.DEFENSIVE_PACT} 50%);"></div>
-          <div class="legend-info">
-            <div class="legend-name">Ally + Defensive Pact</div>
-            <div class="legend-desc">Same bloc, also defensive pact</div>
-          </div>
-          <div class="legend-count">${dualCnt}</div>
-          <div class="legend-caret">&#9662;</div>
-        </div>`;
+      html += legendRow({
+        color: `linear-gradient(180deg,${COLORS.ALLY_DIRECT} 50%,${COLORS.DEFENSIVE_PACT} 50%)`,
+        name: lT('dDual'), desc: lT('dDual2'), count: dualCnt, ...openable('dual'),
+      });
     }
   });
 
   if (state.mapSource === 'original') {
-    html += '<div class="legend-note">Showing original territory borders</div>';
+    html += `<p class="lg-note">${escapeHtml(lT('dOrig'))}</p>`;
   }
-  box.innerHTML = html;
+  box.innerHTML = `<div class="lg-list">${html}</div>`;
   wireLegendRelations(box, buckets);
 }
 
@@ -864,13 +413,17 @@ function wireLegendRelations(box, buckets) {
         <span class="legend-pop-n">${ids.length}</span></div>
       <div class="legend-pop-list">${legendRowsHtml(ids)}</div>`;
     box.appendChild(pop);
-    // La legenda sta in cima alla finestra (linguetta appesa al ticker):
-    // l'elenco scende, non sale. Se sborda a destra si riallinea al bordo
-    // del riquadro invece di uscire dallo schermo.
-    pop.style.top = `${item.offsetTop + item.offsetHeight + 6}px`;
-    pop.style.left = `${item.offsetLeft}px`;
-    if (pop.offsetLeft + pop.offsetWidth > box.clientWidth) {
-      pop.style.left = `${Math.max(0, box.clientWidth - pop.offsetWidth)}px`;
+    // WarEra+: la legenda sta in basso a sinistra, quindi l'elenco si apre
+    // di fianco, allineato alla sua voce e mai oltre i bordi della finestra.
+    // Su telefono di fianco non c'è posto: sotto la voce, sopra le altre.
+    if (window.innerWidth <= 768) {
+      pop.style.top = `${item.offsetTop + item.offsetHeight + 4}px`;
+      pop.style.left = '12px';
+    } else {
+      pop.style.left = `${box.clientWidth + 8}px`;
+      const r = box.getBoundingClientRect(), h = pop.offsetHeight;
+      const want = item.getBoundingClientRect().top;
+      pop.style.top = `${Math.max(70, Math.min(want, window.innerHeight - h - 16)) - r.top}px`;
     }
     _legendPop = pop;
     trackEvent('legend-relation-open', { rel, n: ids.length });

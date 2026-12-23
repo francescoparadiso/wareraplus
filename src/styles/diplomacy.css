@@ -983,130 +983,6 @@
       transform: none;
     }
 
-    /* ===== LEGENDA ===== */
-    #legend-container {
-      bottom: 28px;
-      left: 20px;
-    }
-
-    .legend-content {
-      margin-bottom: 8px;
-      min-width: 150px;
-      max-width: 200px;
-      padding: 8px;
-      font-size: 11px;
-      transition: opacity 0.25s, transform 0.25s;
-      transform-origin: bottom left;
-    }
-
-    .legend-content.hidden {
-      opacity: 0;
-      transform: scale(0.93) translateY(8px);
-      pointer-events: none;
-      display: none;
-    }
-
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 5px;
-      border-radius: 5px;
-      margin-bottom: 1px;
-      cursor: default;
-      transition: background 0.15s;
-    }
-
-    .legend-item:hover {
-      background: rgba(255, 255, 255, 0.04);
-    }
-
-    .legend-bar {
-      width: 3px;
-      height: 18px;
-      border-radius: 2px;
-      flex-shrink: 0;
-    }
-
-    .legend-info {
-      flex: 1;
-    }
-
-    .legend-name {
-      font-size: 9px;
-      font-weight: 600;
-      color: #e6edf3;
-      text-transform: uppercase;
-      letter-spacing: 0.2px;
-    }
-
-    .legend-desc {
-      font-size: 8px;
-      color: #8b949e;
-      margin-top: 1px;
-    }
-
-    .legend-count {
-      font-size: 9px;
-      font-weight: 700;
-      color: #00d4ff;
-      min-width: 14px;
-      text-align: right;
-    }
-
-    /* WarEra+ (feedback utente: font leggermente più grande, solo desktop —
-       su mobile lo spazio resta stretto, vedi #legend-container a
-       max-width:768px più sotto). Vale sia per la legenda compatta
-       (heatmap/popolazione/danni) sia per quella "wide" (blocs/sfera
-       d'influenza/nazione selezionata). */
-    @media (min-width: 769px) {
-      .legend-content {
-        font-size: 12px;
-      }
-      .legend-name {
-        font-size: 10.5px;
-      }
-      .legend-desc {
-        font-size: 9.5px;
-      }
-      .legend-count {
-        font-size: 10.5px;
-      }
-      .legend-note {
-        font-size: 9.5px;
-      }
-    }
-
-    .legend-note {
-      font-size: 8px;
-      color: #484f58;
-      margin-top: 5px;
-      padding: 0 4px;
-    }
-
-    .legend-toggle-btn {
-      width: 38px;
-      height: 38px;
-      background: rgba(13, 17, 23, 0.97);
-      border: 0.5px solid #30363d;
-      color: #8b949e;
-      border-radius: 50%;
-      cursor: pointer;
-      font-size: 15px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: auto;
-      backdrop-filter: blur(12px);
-      transition: all 0.2s;
-    }
-
-    .legend-toggle-btn:hover {
-      border-color: #00d4ff;
-      color: #00d4ff;
-    }
-
     /* ===== TEMA MAPPA ANTICA (CHIARO CALDO) ===== */
     body.light-theme {
       background: #f0e6d2;
@@ -1157,35 +1033,6 @@
 
     body.light-theme .section-label {
       color: #6b5a47;
-    }
-
-    /* Legenda */
-    body.light-theme #dynamic-legend {
-      background: rgba(250, 245, 235, 0.95) !important;
-      border-color: #c4b394 !important;
-    }
-
-    body.light-theme .legend-name {
-      color: #3e2f1c;
-    }
-
-    body.light-theme .legend-desc {
-      color: #6b5a47;
-    }
-
-    body.light-theme .legend-note {
-      color: #8b7a62;
-    }
-
-    body.light-theme .legend-toggle-btn {
-      background: rgba(245, 240, 225, 0.9);
-      border-color: #c4b394;
-      color: #5a4325;
-    }
-
-    body.light-theme .legend-toggle-btn:hover {
-      border-color: #8b5a2b;
-      color: #8b5a2b;
     }
 
     /* Input e bottoni */
@@ -1885,11 +1732,6 @@ body.light-theme .mode-toggle-row .mode-btn:not(.active):hover {
 
     /* ===== MOBILE ===== */
     @media (max-width: 768px) {
-      #legend-container {
-        bottom: 10px;
-        left: 10px;
-      }
-
       #stats-bar {
         display: none;
       }

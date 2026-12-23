@@ -42,8 +42,7 @@
    giorni, e il riepilogo lo dice nella riga "giorni coperti".
    ══════════════════════════════════════════════════════════════ */
 
-import { COLORS } from './config.js';
-import { getBalanceColor } from './playstyleHeatmap.js';
+import { balanceScale, getBalanceColor } from './playstyleHeatmap.js';
 
 export const TREND_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -166,13 +165,7 @@ export const getTrendColor = getBalanceColor;
 
 export function buildPlaystyleTrendColorExpression(trend, isOriginal = false) {
   const prop = isOriginal ? 'initialCountryId' : 'countryId';
-  const rows = trend?.rows || [];
-  if (!rows.length) return COLORS.DEFAULT_LAND;
-
-  const expr = ['match', ['get', prop]];
-  for (const r of rows) expr.push(r.countryId, getTrendColor(r.z));
-  expr.push(COLORS.DEFAULT_LAND);   // storico assente o campione troppo piccolo
-  return expr;
+  return balanceScale((trend?.rows || []).map(r => [r.countryId, r.z])).expression(prop);
 }
 
 /** Numeri per legenda e riepilogo. La soglia di 2 punti separa il rumore
@@ -192,9 +185,4 @@ export function getTrendStats(trend) {
     toWar, toEco, still,
     spanDays: trend?.spanMs ? Math.max(1, Math.round(trend.spanMs / 86400000)) : 0,
   };
-}
-
-export function trendLegendGradient() {
-  const stops = [-1, -0.5, 0, 0.5, 1].map(getTrendColor);
-  return `linear-gradient(to right, ${stops.join(', ')})`;
 }

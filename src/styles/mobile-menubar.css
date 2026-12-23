@@ -31,7 +31,6 @@
   .wp-news-ticker-wrapper { top: var(--wp-mbar-h); }
   /* Legenda "linguetta": resta flush sotto il bordo inferiore del ticker
      (top bar + ticker 26px). */
-  #legend-container { top: calc(var(--wp-mbar-h) + 26px); }
 
   /* BUG FIX (segnalato dall'utente): l'indicatore/orologio e la classifica
      della time machine (shell.css, top:70px fisso) finivano dentro alla

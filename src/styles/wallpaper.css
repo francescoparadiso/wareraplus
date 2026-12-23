@@ -11,21 +11,20 @@
    specificità, non per ordine, ma così si legge meglio.
    ══════════════════════════════════════════════════════════════ */
 
-/* ── Barra menù spenta: ticker e legenda salgono in cima ── */
+/* ── Barra menù spenta: il ticker sale in cima ── */
 body.wp-wallpaper:not(.wp-wp-menubar) { --wp-bar-h: 0px; }
 body.wp-wallpaper:not(.wp-wp-menubar) .wp-menubar { display: none !important; }
 
 /* ── Ticker spento (continua a girare: alimenta i ping sulla mappa) ── */
 body.wp-wallpaper.wp-wp-no-ticker .wp-news-ticker-wrapper { display: none !important; }
-@media (min-width: 769px) {
-  body.wp-wallpaper.wp-wp-no-ticker #legend-container { top: var(--wp-bar-h); }
-}
 
 /* ── Crediti e contatori: visibili, sopra la barra delle applicazioni ──
    Lo sfondo copre anche la striscia dietro la barra di Windows: ai 16px
    del sito finirebbero sotto. Le pill sono in sola lettura qui (vedi
    visitorCounter.js), "Creato da" e Ko-fi restano link normali. */
 body.wp-wallpaper #wp-bottom-credits { bottom: 80px; }
+/* Stesso motivo per la ℹ della legenda, dal 2026-12-23 in basso a sinistra. */
+@media (min-width: 769px) { body.wp-wallpaper #legend-container { bottom: 72px; } }
 
 /* ── La "i" in basso a destra ──
    Lo sfondo copre TUTTO il monitor, anche la striscia dietro la barra

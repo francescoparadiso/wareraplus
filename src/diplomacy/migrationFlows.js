@@ -35,6 +35,7 @@
 
 import { state } from './state.js';
 import { COLORS, WARERA_CACHE_BASE } from './config.js';
+import { divergingScale, noDataColor, rampOf } from './viewScale.js';
 import { trackEvent } from '../shared/analytics.js';
 import { countryAnchor, arc, groundAt, alongArc } from './flowGeometry.js';
 import { animationsOn } from '../shared/motion.js';
@@ -43,7 +44,6 @@ import { syncBack, updateBackParams } from '../app/backNav.js';
 export const MIGRATION_DAYS = [1, 7, 30];
 export const OUT_COLOR = '#ff9f43';   // partenze: arancio, non si confonde col rosso del saldo
 export const IN_COLOR = '#4fc3f7';    // arrivi: azzurro
-const NEUTRAL = '#8b949e';            // si è mosso qualcuno ma il saldo è zero
 // Sotto questi cittadini il saldo "ogni 100" è rumore: 2 partenze su 6
 // abitanti farebbero della nazione la peggiore del mondo.
 export const MIN_RATE_CITIZENS = 20;
@@ -257,52 +257,32 @@ export function migrationValue(c, metric = mig().metric) {
   return c.net;
 }
 
-/** Fondo scala: il 90° percentile dei valori, non il massimo — una
- *  nazione che si svuota in un giorno non deve spegnere tutte le altre. */
-function scaleMax(metric = mig().metric) {
-  const vals = Object.values(migrationView()?.countries || {})
-    .map(c => Math.abs(migrationValue(c, metric) ?? 0))
-    .filter(v => v > 0)
-    .sort((a, b) => a - b);
-  if (!vals.length) return 1;
-  return Math.max(metric === 'rate' ? 0.5 : 2, vals[Math.floor((vals.length - 1) * 0.9)]);
-}
-
-const lerp = (a, b, k) => Math.round(a + (b - a) * k);
-const mix = (c1, c2, k) => `rgb(${lerp(c1[0], c2[0], k)},${lerp(c1[1], c2[1], k)},${lerp(c1[2], c2[2], k)})`;
-const GREEN_LO = [155, 233, 168], GREEN_HI = [26, 127, 55];
-const RED_LO = [255, 179, 173], RED_HI = [182, 35, 36];
-
-export function migrationColor(v, max = scaleMax()) {
-  if (v == null) return null;
-  if (v === 0) return NEUTRAL;
-  // Radice: i saldi piccoli (la maggior parte) restano distinguibili dal
-  // neutro invece di schiacciarsi tutti sul colore più chiaro.
-  const k = Math.min(1, Math.sqrt(Math.abs(v) / max));
-  return v > 0 ? mix(GREEN_LO, GREEN_HI, k) : mix(RED_LO, RED_HI, k);
-}
-
-export function migrationLegendGradient() {
-  return `linear-gradient(to right, rgb(${RED_HI}), rgb(${RED_LO}) 45%, ${NEUTRAL} 50%, rgb(${GREEN_LO}) 55%, rgb(${GREEN_HI}))`;
+/** WarEra+: scala comune a due versi (viewScale.js), arancio chi perde e
+ *  azzurro chi guadagna — gli stessi due colori delle frecce. */
+export function migrationScale() {
+  const entries = [];
+  for (const [id, c] of Object.entries(migrationView()?.countries || {})) {
+    const v = migrationValue(c);
+    if (v != null) entries.push([id, v]);
+  }
+  return divergingScale('migration', entries);
 }
 
 export function buildMigrationColorExpression(isOriginal = false) {
   const prop = isOriginal ? 'initialCountryId' : 'countryId';
-  const countries = migrationView()?.countries;
-  if (!countries) return COLORS.DEFAULT_LAND;
-  const max = scaleMax();
-  const byColor = new Map();
-  for (const [id, c] of Object.entries(countries)) {
-    const col = migrationColor(migrationValue(c), max);
-    if (!col) continue;
-    if (!byColor.has(col)) byColor.set(col, []);
-    byColor.get(col).push(id);
+  // Con una nazione a fuoco si accendono solo lei e chi ha scambiato gente
+  // con lei: le frecce hanno i colori della scala e sul mondo tinto uguale
+  // sparirebbero. Stessa regola della vista Finanziamenti.
+  const focus = mig().focus;
+  if (focus && migrationView()?.countries) {
+    const f = focusFlows(focus);
+    const ids = [...new Set([...f.in, ...f.out].map(r => r.id))].filter(id => id && id !== focus);
+    const expr = ['match', ['get', prop], focus, COLORS.SELECTED];
+    if (ids.length) expr.push(ids, rampOf('migration').zero);
+    expr.push(noDataColor());
+    return expr;
   }
-  if (!byColor.size) return COLORS.DEFAULT_LAND;
-  const expr = ['match', ['get', prop]];
-  for (const [col, ids] of byColor) expr.push(ids, col);
-  expr.push(COLORS.DEFAULT_LAND);
-  return expr;
+  return migrationScale().expression(prop);
 }
 
 export function getMigrationStats() {
@@ -640,7 +620,7 @@ export function onMigrationCountryClick(countryId) {
   const s = mig();
   s.focus = s.focus === countryId ? null : countryId;
   if (s.focus) trackEvent('migration-focus', { nation: state.nationMap.get(s.focus)?.name });
-  refreshAll({ map: false });
+  refreshAll();
 }
 
 /** Click sul mare: via le frecce, il riepilogo torna al mondo. */
@@ -648,7 +628,7 @@ export function clearMigrationFocus() {
   const s = mig();
   if (!s.focus) return;
   s.focus = null;
-  refreshAll({ map: false });
+  refreshAll();
 }
 
 function refreshAll({ map = true } = {}) {
@@ -667,7 +647,7 @@ function syncLink() {
   if (state.coloringMode !== 'migration') return;
   const s = mig();
   updateBackParams('mapview', { days: s.days !== 7 ? s.days : undefined });
-  syncBack('mapview/focus', !!s.focus, () => { s.focus = null; refreshAll({ map: false }); },
+  syncBack('mapview/focus', !!s.focus, () => { s.focus = null; refreshAll(); },
     () => state.coloringMode === 'migration' && !!mig().focus, { focus: s.focus });
 }
 
@@ -714,7 +694,7 @@ export function wireMigrationOverview(root) {
     el.addEventListener('click', () => {
       mig().focus = el.dataset.migCountry;
       trackEvent('migration-focus', { nation: state.nationMap.get(el.dataset.migCountry)?.name, via: 'panel' });
-      refreshAll({ map: false });
+      refreshAll();
     });
   });
   root.querySelectorAll('[data-mig-action]').forEach(btn => {
@@ -726,7 +706,7 @@ export function wireMigrationOverview(root) {
         selectMigrationDay(null);
       } else if (btn.dataset.migAction === 'unfocus') {
         s.focus = null;
-        refreshAll({ map: false });
+        refreshAll();
       } else if (btn.dataset.migAction === 'open-nation' && s.focus) {
         import('../panel/countryPanel.js').then(m => m.selectNationInPanel(s.focus));
       }

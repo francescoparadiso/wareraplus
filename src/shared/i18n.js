@@ -140,7 +140,7 @@ const DICT = {
     mode_funding: "💰 Funding",
     mode_battleBonus: "🎖️ Battle bonus",
     vo_politics_title: "Elections",
-    vo_politics_about: "Where people are voting right now, shaded by turnout so far (votes / active population: darker red = more people voted), and where candidacies are open (gold). Turnout grows during the 24 hours of voting. Click a nation to open its political view.",
+    vo_politics_about: "Where people are voting right now, shaded by turnout so far (votes / active population: stronger colour = more people voted), and where candidacies are open (gold). Turnout grows during the 24 hours of voting. Click a nation to open its political view.",
     vo_stat_avg_turnout: "Average turnout",
     vo_stat_voting: "Voting now",
     vo_stat_candidacy: "Candidacies open",
@@ -501,7 +501,7 @@ const DICT = {
     mode_funding: "💰 Finanziamenti",
     mode_battleBonus: "🎖️ Bonus battaglia",
     vo_politics_title: "Elezioni",
-    vo_politics_about: "Dove si vota adesso, sfumato per affluenza finora (voti / popolazione attiva: rosso più scuro = ha votato più gente), e dove sono aperte le candidature (oro). L'affluenza cresce durante le 24 ore del voto. Clic su una nazione per aprirne la situazione politica.",
+    vo_politics_about: "Dove si vota adesso, sfumato per affluenza finora (voti / popolazione attiva: colore più pieno = ha votato più gente), e dove sono aperte le candidature (oro). L'affluenza cresce durante le 24 ore del voto. Clic su una nazione per aprirne la situazione politica.",
     vo_stat_avg_turnout: "Affluenza media",
     vo_stat_voting: "Voto in corso",
     vo_stat_candidacy: "Candidature aperte",
@@ -862,7 +862,7 @@ const DICT = {
     mode_funding: "💰 Financiación",
     mode_battleBonus: "🎖️ Bonus de batalla",
     vo_politics_title: "Elecciones",
-    vo_politics_about: "Dónde se vota ahora, sombreado por participación hasta el momento (votos / población activa: rojo más oscuro = votó más gente), y dónde hay candidaturas abiertas (oro). La participación crece durante las 24 horas de votación. Clic en una nación para abrir su situación política.",
+    vo_politics_about: "Dónde se vota ahora, sombreado por participación hasta el momento (votos / población activa: color más intenso = votó más gente), y dónde hay candidaturas abiertas (oro). La participación crece durante las 24 horas de votación. Clic en una nación para abrir su situación política.",
     vo_stat_avg_turnout: "Participación media",
     vo_stat_voting: "Votación en curso",
     vo_stat_candidacy: "Candidaturas abiertas",
@@ -1223,7 +1223,7 @@ const DICT = {
     mode_funding: "💰 Finanzierung",
     mode_battleBonus: "🎖️ Schlachtbonus",
     vo_politics_title: "Wahlen",
-    vo_politics_about: "Wo gerade abgestimmt wird, schattiert nach bisheriger Wahlbeteiligung (Stimmen / aktive Bevölkerung: dunkleres Rot = mehr Menschen haben gewählt), und wo Kandidaturen offen sind (gold). Die Beteiligung steigt während der 24 Stunden der Wahl. Klick auf eine Nation öffnet ihre politische Lage.",
+    vo_politics_about: "Wo gerade abgestimmt wird, schattiert nach bisheriger Wahlbeteiligung (Stimmen / aktive Bevölkerung: kräftigere Farbe = mehr Menschen haben gewählt), und wo Kandidaturen offen sind (gold). Die Beteiligung steigt während der 24 Stunden der Wahl. Klick auf eine Nation öffnet ihre politische Lage.",
     vo_stat_avg_turnout: "Durchschn. Beteiligung",
     vo_stat_voting: "Abstimmung läuft",
     vo_stat_candidacy: "Kandidaturen offen",
@@ -1584,7 +1584,7 @@ const DICT = {
     mode_funding: "💰 Financements",
     mode_battleBonus: "🎖️ Bonus de bataille",
     vo_politics_title: "Élections",
-    vo_politics_about: "Où l'on vote en ce moment, nuancé selon la participation jusqu'ici (voix / population active : rouge plus foncé = plus de votants), et où les candidatures sont ouvertes (or). La participation monte pendant les 24 heures du vote. Cliquez sur une nation pour ouvrir sa situation politique.",
+    vo_politics_about: "Où l'on vote en ce moment, nuancé selon la participation jusqu'ici (voix / population active : couleur plus vive = plus de votants), et où les candidatures sont ouvertes (or). La participation monte pendant les 24 heures du vote. Cliquez sur une nation pour ouvrir sa situation politique.",
     vo_stat_avg_turnout: "Participation moyenne",
     vo_stat_voting: "Vote en cours",
     vo_stat_candidacy: "Candidatures ouvertes",
@@ -1945,7 +1945,7 @@ const DICT = {
     mode_funding: "💰 Financiering",
     mode_battleBonus: "🎖️ Slagbonus",
     vo_politics_title: "Verkiezingen",
-    vo_politics_about: "Waar nu wordt gestemd, gekleurd naar opkomst tot nu toe (stemmen / actieve bevolking: donkerder rood = meer mensen gestemd), en waar kandidaturen open zijn (goud). De opkomst stijgt tijdens de 24 uur van de stemming. Klik op een natie om de politieke situatie te openen.",
+    vo_politics_about: "Waar nu wordt gestemd, gekleurd naar opkomst tot nu toe (stemmen / actieve bevolking: sterkere kleur = meer mensen gestemd), en waar kandidaturen open zijn (goud). De opkomst stijgt tijdens de 24 uur van de stemming. Klik op een natie om de politieke situatie te openen.",
     vo_stat_avg_turnout: "Gemiddelde opkomst",
     vo_stat_voting: "Stemming bezig",
     vo_stat_candidacy: "Kandidaturen open",
@@ -2306,7 +2306,7 @@ const DICT = {
     mode_funding: "💰 Finansiering",
     mode_battleBonus: "🎖️ Stridsbonus",
     vo_politics_title: "Val",
-    vo_politics_about: "Var det röstas just nu, skuggat efter valdeltagande hittills (röster / aktiv befolkning: mörkare rött = fler har röstat), och var kandidaturer är öppna (guld). Deltagandet växer under valets 24 timmar. Klicka på en nation för att öppna dess politiska läge.",
+    vo_politics_about: "Var det röstas just nu, skuggat efter valdeltagande hittills (röster / aktiv befolkning: starkare färg = fler har röstat), och var kandidaturer är öppna (guld). Deltagandet växer under valets 24 timmar. Klicka på en nation för att öppna dess politiska läge.",
     vo_stat_avg_turnout: "Genomsnittligt deltagande",
     vo_stat_voting: "Röstning pågår",
     vo_stat_candidacy: "Kandidaturer öppna",
@@ -2667,7 +2667,7 @@ const DICT = {
     mode_funding: "💰 Financiamentos",
     mode_battleBonus: "🎖️ Bônus de batalha",
     vo_politics_title: "Eleições",
-    vo_politics_about: "Onde se vota agora, sombreado pela afluência até ao momento (votos / população ativa: vermelho mais escuro = votou mais gente), e onde há candidaturas abertas (dourado). A afluência cresce durante as 24 horas de votação. Clique numa nação para abrir a sua situação política.",
+    vo_politics_about: "Onde se vota agora, sombreado pela afluência até ao momento (votos / população ativa: cor mais forte = votou mais gente), e onde há candidaturas abertas (dourado). A afluência cresce durante as 24 horas de votação. Clique numa nação para abrir a sua situação política.",
     vo_stat_avg_turnout: "Afluência média",
     vo_stat_voting: "Votação em curso",
     vo_stat_candidacy: "Candidaturas abertas",
@@ -3028,7 +3028,7 @@ const DICT = {
     mode_funding: "💰 التمويل",
     mode_battleBonus: "🎖️ مكافأة المعركة",
     vo_politics_title: "الانتخابات",
-    vo_politics_about: "أين يجري التصويت الآن، مظللًا حسب نسبة المشاركة حتى الآن (الأصوات / السكان النشطون: أحمر أغمق = صوّت عدد أكبر)، وأين الترشيحات مفتوحة (ذهبي). ترتفع المشاركة خلال 24 ساعة من التصويت. انقر على دولة لفتح وضعها السياسي.",
+    vo_politics_about: "أين يجري التصويت الآن، مظللًا حسب نسبة المشاركة حتى الآن (الأصوات / السكان النشطون: لون أقوى = صوّت عدد أكبر)، وأين الترشيحات مفتوحة (ذهبي). ترتفع المشاركة خلال 24 ساعة من التصويت. انقر على دولة لفتح وضعها السياسي.",
     vo_stat_avg_turnout: "متوسط المشاركة",
     vo_stat_voting: "التصويت جارٍ",
     vo_stat_candidacy: "الترشيحات مفتوحة",
@@ -3304,7 +3304,7 @@ function _detectInitialLang() {
 export function t(key, vars) {
   let str = DICT[_lang]?.[key] ?? DICT.en[key] ?? key;
   if (vars) {
-    Object.keys(vars).forEach(k => { str = str.replace(`{${k}}`, vars[k]); });
+    Object.keys(vars).forEach(k => { str = str.split(`{${k}}`).join(vars[k]); });
   }
   return str;
 }

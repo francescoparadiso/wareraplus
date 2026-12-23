@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { gameNationColor } from './gameColors.js';
 import { hashColor, showLoading, hideLoading, trpcBatch, MAX_BATCH } from './utils.js';
 import { showToast, updateDynamicLegend } from './ui.js';
+import { lT } from './legendI18n.js';
 import { initMap, renderMap, setupMapLayers, cercaNazione, resetDiplomazia, setMapSource, setColoringMode } from './map.js';
 //import { loadExternalBlocs } from './blocs.js';
 import { aggiungiNap } from './naps.js';
@@ -552,7 +553,12 @@ document.getElementById('mode-playstyle')?.addEventListener('click', async () =>
   document.getElementById('manualNapToggle').addEventListener('click', () => toggleNapSection('manual-nap-section'));
   document.getElementById('externalNapToggle').addEventListener('click', () => toggleNapSection('external-nap-section'));
 
-  document.getElementById('legendToggleBtn').addEventListener('click', () => {
+  // WarEra+: la legenda è in lingua, quindi si riscrive quando cambia.
+  const legendBtn = document.getElementById('legendToggleBtn');
+  const nameLegendBtn = () => { legendBtn.title = lT('legend'); legendBtn.setAttribute('aria-label', lT('legend')); };
+  nameLegendBtn();
+  window.addEventListener('wareraplus:langchange', () => { nameLegendBtn(); updateDynamicLegend(); });
+  legendBtn.addEventListener('click', () => {
     const legend = document.getElementById('dynamic-legend');
     legend.classList.toggle('hidden');
     trackEvent('legend-toggle', { open: !legend.classList.contains('hidden') });
