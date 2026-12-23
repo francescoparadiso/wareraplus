@@ -526,7 +526,9 @@ wareraPlus/
     │   │                          /elections?open=1 (la rotta dei ticker)
     │   ├── antiqueTheme.js      ← NUOVO — estetica "mappa antica", tema chiaro
     │   ├── darkFleetTheme.js    ← NUOVO — easter egg illustrati, tema scuro
-    │   ├── oceanImages.js, shipTooltip.js  ← icone delle illustrazioni + tooltip navi
+    │   ├── oceanImages.js, shipTooltip.js  ← i disegni del mare come sorgenti `image` (una texture
+    │   │                          ciascuno, non icone; originali in tools/ocean-originals/)
+    │   │                          + tooltip navi
     │   └── data/antarctica.geo.json
     ├── political/               ← Political View a moduli ES, attiva a runtime (Fase 2)
     │   ├── main.js              ← orchestratore: initPoliticalView(countryId, {openSenate})

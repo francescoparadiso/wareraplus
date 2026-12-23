@@ -1378,7 +1378,7 @@ export function setMapSource(isOriginal) {
    ------------------------------------------------------------------
    Prima qui si chiamavano SEMPRE initDarkFleetTheme() e
    initAntiqueTheme(): ognuna carica le proprie illustrazioni
-   (public/icons/ocean/*.png), quindi ogni utente si portava dietro
+   (public/icons/ocean/), quindi ogni utente si portava dietro
    anche i disegni del tema che non stava guardando. Verificato dal
    vivo a tema scuro: 11 immagini in mappa, 17,3 megapixel, ~66 MB di
    soli pixel, di cui 5 immagini mai mostrate.
@@ -1395,17 +1395,20 @@ export function setMapSource(isOriginal) {
    tempo di scaricarle). Dalla seconda volta in poi sono in cache.
    ══════════════════════════════════════════════════════════════ */
 function _initDecorationsForActiveTheme() {
+  // applyTheme() può arrivare prima di setupMapLayers (tema chiaro salvato, o
+  // cambiato durante il caricamento). Senza le terre il primo addLayer falliva
+  // con `_initialized` già acceso: rotte e disegni del tema chiaro non
+  // comparivano più per tutta la sessione. Ci ripensa setupMapLayers.
+  if (!state.map.getLayer(LYR_FILL)) return;
   if ((state.theme ?? 'dark') === 'light') {
     // Rotte "color seppia" inserite con beforeId=LYR_FILL, come quelle del
-    // tema scuro (i marker easter-egg invece vanno in cima, nessun
-    // beforeId, gestito internamente).
+    // tema scuro; i disegni vanno ancora sotto.
     initAntiqueTheme(state.map, LYR_FILL);
     applyAntiqueTheme(state);
   } else {
-    // Easter egg illustrati del tema scuro (flotta/portaerei/cargo/onda) —
-    // nessun beforeId: si aggiungono sopra a tutto il resto (decorativi,
-    // stesso principio "solo immagini sulla mappa" del tema chiaro).
-    initDarkFleetTheme(state.map);
+    // Disegni del tema scuro (flotta/portaerei/cargo/onde): sul mare, sotto
+    // le terre.
+    initDarkFleetTheme(state.map, LYR_FILL);
     applyDarkFleetTheme(state);
   }
 }

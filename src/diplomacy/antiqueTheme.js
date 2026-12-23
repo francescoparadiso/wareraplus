@@ -15,19 +15,12 @@
 //    Puramente decorative: SOLO immagini sulla mappa, nessun popup/hover al
 //    passaggio del mouse (tolto su richiesta esplicita — "devono essere
 //    solo immagini sulla mappa").
-//    Dimensione agganciata allo zoom (interpolate esponenziale base 2, gli
-//    stessi due estremi di minZoom/maxZoom della mappa in map.js): a ogni
-//    livello di zoom raddoppiano, ESATTAMENTE come farebbe un'immagine
-//    disegnata sulla carta (o una tile raster) — così restano "incollate"
-//    al punto geografico invece di restare a dimensione UI costante mentre
-//    il resto della mappa si ingrandisce sotto di loro (era il difetto
-//    lamentato: a icon-size fissa, zoomando sembravano rimpicciolire
-//    rispetto al resto).
-// 3. Texture "onda" (wave-1/wave-2.png, vedi oceanImages.js): pochi punti
+//    Crescono con la mappa, come stampate sulla carta (richiesto: a
+//    dimensione fissa, zoomando sembravano rimpicciolire). Vedi oceanImages.js.
+// 3. Texture "onda" (wave-1/wave-2, vedi oceanImages.js): pochi punti
 //    sparsi sull'oceano (vedi WAVE_TEXTURE più sotto), dimensione/opacità
 //    più basse dei marker sopra — un dettaglio della carta, non un
-//    easter egg da notare. Stesso schema dei marker (icon-size che scala
-//    con lo zoom, layer separato sotto le rotte).
+//    easter egg da notare. Stesso schema dei marker.
 // 4. La bussola decorativa e la vignettatura ai bordi sono invece overlay
 //    HTML/CSS puri (non layer mappa) — vedi #wp-compass/#wp-vignette in
 //    index.html e shell.css: qui non se ne occupa questo file.
@@ -46,7 +39,7 @@
 // di applyAntiqueTheme(state) qui sotto (stesso nome, scope diverso).
 import { state as globalState } from './state.js';
 import { LAYER_IDS } from './config.js';
-import { loadOceanImages, OCEAN_IMAGE_IDS } from './oceanImages.js';
+import { addOceanDrawings } from './oceanImages.js';
 
 const { SRC_REGIONS } = LAYER_IDS;
 import { buildRoutesData } from './oceanRoutes.js';
@@ -57,10 +50,6 @@ import { initShipOverlay, showShips, hideShips, runShips, freezeShips } from './
 import { animationsOn } from '../shared/motion.js';
 
 const SRC_PREFIX = 'wp-antique-';
-const SRC_ANTIQUE_MARKERS = 'wp-antique-markers-src';
-const LYR_ANTIQUE_MARKERS = 'wp-antique-markers';
-const SRC_WAVE_TEXTURE = 'wp-antique-wave-texture-src';
-const LYR_WAVE_TEXTURE = 'wp-antique-wave-texture';
 const LYR_LAND_MUTE = 'wp-antique-land-mute';
 
 // Tinta piatta (NIENT'affatto un pattern/texture — quello dava l'effetto
@@ -83,26 +72,21 @@ const COLOR = {
   routeShip: '#4a3520',
 };
 
-// icon-size che raddoppia a ogni livello di zoom (interpolate esponenziale
-// base 2), tra minZoom e maxZoom della mappa (vedi map.js: 1.7 -> 8) — così
-// gli easter egg scalano come farebbe un'immagine "stampata" sulla carta
-// invece di restare a dimensione UI costante. 0.24 è la dimensione a
-// minZoom (circa quella vista di default), l'estremo a maxZoom è
-// 0.24 * 2^(8-1.7) calcolato qui invece che a mano per tenere esplicito il
-// legame con l'estremo iniziale se in futuro cambia.
-const ICON_SIZE_BY_ZOOM = ['interpolate', ['exponential', 2], ['zoom'], 1.7, 0.18, 8, 0.24 * Math.pow(2, 8 - 1.7)];
+// Grandezza dei disegni allo zoom minimo. Da lì in poi crescono con la mappa,
+// come se fossero stampati sulla carta (vedi oceanImages.js).
+const MARKER_SIZE = 0.21;
 
 // Punti "remoti" di mare aperto per gli easter egg — uno per oceano
 // principale, lontani dalle grandi masse continentali. Solo statiche,
 // SOLO tema chiaro (mai sul tema scuro, che resta astratto/GIS — vedi
 // oceanBackground.js).
 const MARKERS = [
-  { id: OCEAN_IMAGE_IDS.ship, lng: -40, lat: 35 }, // Atlantico
-  { id: OCEAN_IMAGE_IDS.seaMonster, lng: 78, lat: -18 }, // Indiano
-  { id: OCEAN_IMAGE_IDS.shipwreck, lng: -160, lat: 10 }, // Pacifico
+  { id: 'ship', lng: -40, lat: 35 }, // Atlantico
+  { id: 'seaMonster', lng: 78, lat: -18 }, // Indiano
+  { id: 'shipwreck', lng: -160, lat: 10 }, // Pacifico
 ];
 
-// Texture "onda" (wave-1/wave-2.png, vedi oceanImages.js) — decorazione di
+// Texture "onda" (wave-1/wave-2, vedi oceanImages.js) — decorazione di
 // sfondo, non un easter egg da notare: punti sparsi per oceano (richiesto
 // esplicitamente "poco e sparse", almeno 5/6), dimensione/opacità più basse
 // dei marker sopra così restano un dettaglio della "carta" e non
@@ -117,32 +101,20 @@ const MARKERS = [
 // ovest, sotto il Sud Africa; quella nel Pacifico che cadeva sopra al
 // relitto (lng-160/10) è stata spostata più a nord. Mediterraneo e Mare del
 // Nord/Norvegese (fra Islanda ~lng-18/65 e Norvegia) sono due punti nuovi —
-// il Mediterraneo con `scale` ridotto (vedi icon-size più sotto), essendo
+// il Mediterraneo con `scale` ridotto, essendo
 // un mare piccolo dove la stessa dimensione delle altre risulterebbe
 // sproporzionata.
 const WAVE_TEXTURE = [
-  { id: OCEAN_IMAGE_IDS.wave1, lng: -35, lat: 45, rot: 12 }, // Atlantico nord
-  { id: OCEAN_IMAGE_IDS.wave2, lng: -20, lat: -25, rot: -8 }, // Atlantico sud
-  { id: OCEAN_IMAGE_IDS.wave1, lng: 65, lat: -32, rot: 5 }, // Oceano Indiano (l'unica rimasta vicino al mostro)
-  { id: OCEAN_IMAGE_IDS.wave2, lng: -170, lat: 38, rot: -15 }, // Pacifico nord (spostata più a nord, prima sopra al relitto)
-  { id: OCEAN_IMAGE_IDS.wave1, lng: -140, lat: -20, rot: 20 }, // Pacifico sud
-  { id: OCEAN_IMAGE_IDS.wave2, lng: 12, lat: -42, rot: 9 }, // sotto il Sud Africa (era la seconda vicino al mostro, spostata più a sx)
-  { id: OCEAN_IMAGE_IDS.wave1, lng: 16, lat: 36, rot: -6, scale: 0.5 }, // Mediterraneo, più piccola
-  { id: OCEAN_IMAGE_IDS.wave2, lng: -5, lat: 66, rot: 18 }, // Mare del Nord/Norvegese, fra Islanda e Norvegia
+  { id: 'wave1', lng: -35, lat: 45, rot: 12 }, // Atlantico nord
+  { id: 'wave2', lng: -20, lat: -25, rot: -8 }, // Atlantico sud
+  { id: 'wave1', lng: 65, lat: -32, rot: 5 }, // Oceano Indiano (l'unica rimasta vicino al mostro)
+  { id: 'wave2', lng: -170, lat: 38, rot: -15 }, // Pacifico nord (spostata più a nord, prima sopra al relitto)
+  { id: 'wave1', lng: -140, lat: -20, rot: 20 }, // Pacifico sud
+  { id: 'wave2', lng: 12, lat: -42, rot: 9 }, // sotto il Sud Africa (era la seconda vicino al mostro, spostata più a sx)
+  { id: 'wave1', lng: 16, lat: 36, rot: -6, scale: 0.5 }, // Mediterraneo, più piccola
+  { id: 'wave2', lng: -5, lat: 66, rot: 18 }, // Mare del Nord/Norvegese, fra Islanda e Norvegia
 ];
-// ["zoom"] può comparire SOLO come input diretto di un interpolate/step di
-// primo livello nello style-spec di maplibre — non annidabile dentro un
-// altro operatore come ["*", ...] attorno all'intero interpolate (era
-// l'errore "zoom expression may only be used as input to a top-level step
-// or interpolate expression" al primo giro). Il moltiplicatore per-feature
-// `scale` va quindi dentro ai valori di output di ciascuno stop, non attorno
-// a tutta l'espressione.
-const WAVE_BASE_ICON_SIZE = 0.13;
-const WAVE_ICON_SIZE_BY_ZOOM = [
-  'interpolate', ['exponential', 2], ['zoom'],
-  1.7, ['*', ['get', 'scale'], WAVE_BASE_ICON_SIZE],
-  8, ['*', ['get', 'scale'], WAVE_BASE_ICON_SIZE * Math.pow(2, 8 - 1.7)],
-];
+const WAVE_SIZE = 0.13;
 
 // Stesso colore e opacità del vecchio layer 'circle' delle navi.
 const SHIP_STYLE = { color: COLOR.routeShip, opacity: 0.9 };
@@ -172,12 +144,8 @@ function _startAnimations() {
 export function pauseShipAnimation() { _stopAnimations(); }
 export function resumeShipAnimation() { _startAnimations(); }
 
-// Solo le immagini che questo tema usa davvero — vedi la nota gemella in
-// darkFleetTheme.js (WarEra+ perf mobile: prima si caricavano tutte e 11,
-// compresi i 6 disegni del tema scuro che qui non compaiono mai).
-const USED_IMAGE_IDS = [...new Set([...MARKERS, ...WAVE_TEXTURE].map(x => x.id))];
-
 let _initialized = false;
+let _drawings = [];
 
 /**
  * Aggiunge le rotte "color seppia" (subito sotto `beforeLayerId`, in
@@ -186,15 +154,11 @@ let _initialized = false;
  * la visibilità effettiva è gestita da applyAntiqueTheme() (chiamata da
  * applyTheme() in map.js), quindi qui i layer partono nascosti.
  */
-export async function initAntiqueTheme(map, beforeLayerId) {
+export function initAntiqueTheme(map, beforeLayerId) {
   if (!map || _initialized) return;
   _initialized = true;
 
-  // Tutto in un try/catch: la parte dopo l'`await` gira come continuazione
-  // asincrona, quindi un throw lì NON verrebbe intercettato dal try/catch
-  // sincrono che la avvolge in map.js (che copre solo la parte fino al
-  // primo await) — finirebbe come unhandled rejection silenziosa in
-  // console invece che come errore leggibile.
+  // Decorazioni: se qualcosa va storto la mappa deve andare avanti lo stesso.
   try {
     const addSrc = (name, data) => {
       const id = SRC_PREFIX + name;
@@ -217,13 +181,8 @@ export async function initAntiqueTheme(map, beforeLayerId) {
       layout: { visibility: 'none' },
       paint: { 'circle-radius': 1.8, 'circle-color': COLOR.routeNode, 'circle-opacity': 0.7 },
     }, beforeLayerId);
-    // Navi: canvas condiviso (shipOverlay.js), qui si crea soltanto.
-    // BUG FIX perf storico (misurato: il runner di QUESTO tema girava anche
-    // a tema scuro attivo, animando layer con visibility:'none'). Qui c'era
-    // un makeRunner() incondizionato, partito DOPO l'await e quindi dopo lo
-    // _stopAnimations() di applyAntiqueTheme. Chi decide se avviare le navi
-    // resta applyAntiqueTheme(), richiamata in fondo a questa init (sotto) a
-    // await ormai risolti.
+    // Navi: canvas condiviso (shipOverlay.js), qui si crea soltanto. Se e
+    // quando avviarle lo decide applyAntiqueTheme().
     initShipOverlay(map);
 
     // --- Tinta piatta per smorzare i colori nazione (vedi nota sopra
@@ -240,82 +199,15 @@ export async function initAntiqueTheme(map, beforeLayerId) {
       });
     }
 
-    // Marker easter-egg: solo per le immagini che sono state effettivamente
-    // trovate (vedi oceanImages.js — se l'utente non ha ancora salvato i 3
-    // PNG in public/icons/ocean/, questo semplicemente non aggiunge nulla,
-    // nessun errore bloccante).
-    const imgResults = await loadOceanImages(map, USED_IMAGE_IDS);
-    const features = MARKERS
-      .filter(m => imgResults[m.id])
-      .map(m => ({
-        type: 'Feature',
-        properties: { icon: m.id },
-        geometry: { type: 'Point', coordinates: [m.lng, m.lat] },
-      }));
-    if (features.length && !map.getSource(SRC_ANTIQUE_MARKERS)) {
-      map.addSource(SRC_ANTIQUE_MARKERS, { type: 'geojson', data: { type: 'FeatureCollection', features } });
-      // beforeId = LYR.routes (non beforeLayerId/LYR_FILL): le vogliamo
-      // SOTTO ai layer delle rotte commerciali (linee/nodi/pallini nave),
-      // non sopra — restano comunque sopra a LYR_FILL/terra, non c'entra.
-      map.addLayer({
-        id: LYR_ANTIQUE_MARKERS, type: 'symbol', source: SRC_ANTIQUE_MARKERS,
-        layout: {
-          visibility: 'none',
-          'icon-image': ['get', 'icon'],
-          // Scala come le tile della mappa (raddoppia ogni livello di zoom,
-          // stessi estremi min/maxZoom di map.js) invece di icon-size
-          // costante — vedi nota nel blocco di commenti in testa al file.
-          'icon-size': ICON_SIZE_BY_ZOOM,
-          'icon-allow-overlap': true,
-        },
-        paint: { 'icon-opacity': 0.88 },
-      }, LYR.routes);
-    }
-
-    // Texture "onda" (vedi nota su WAVE_TEXTURE sopra): stesso schema dei
-    // marker easter-egg (icone caricate via oceanImages.js, saltate senza
-    // errori se i 2 PNG non sono stati ancora salvati su disco), ma layer
-    // separato — dimensione/opacità più basse, nessuna interazione.
-    const waveFeatures = WAVE_TEXTURE
-      .filter(w => imgResults[w.id])
-      .map(w => ({
-        type: 'Feature',
-        properties: { icon: w.id, rot: w.rot, scale: w.scale ?? 1 },
-        geometry: { type: 'Point', coordinates: [w.lng, w.lat] },
-      }));
-    if (waveFeatures.length && !map.getSource(SRC_WAVE_TEXTURE)) {
-      map.addSource(SRC_WAVE_TEXTURE, { type: 'geojson', data: { type: 'FeatureCollection', features: waveFeatures } });
-      map.addLayer({
-        id: LYR_WAVE_TEXTURE, type: 'symbol', source: SRC_WAVE_TEXTURE,
-        layout: {
-          visibility: 'none',
-          'icon-image': ['get', 'icon'],
-          // Il moltiplicatore per-feature `scale` (usato dal punto nel
-          // Mediterraneo, più piccolo) è già dentro a WAVE_ICON_SIZE_BY_ZOOM
-          // — vedi il commento lì sopra sul perché non può stare qui attorno.
-          'icon-size': WAVE_ICON_SIZE_BY_ZOOM,
-          'icon-rotate': ['get', 'rot'],
-          'icon-allow-overlap': true,
-        },
-        paint: { 'icon-opacity': 0.5 },
-      }, LYR.routes);
-    }
+    // I disegni, sotto alle rotte commerciali (e quindi sotto alle terre). Si
+    // scaricano solo quelli di questo tema.
+    _drawings = [
+      ...addOceanDrawings(map, 'wp-antique-markers', MARKERS, { size: MARKER_SIZE, opacity: 0.88, beforeId: LYR.routes }),
+      ...addOceanDrawings(map, 'wp-antique-wave', WAVE_TEXTURE, { size: WAVE_SIZE, opacity: 0.5, beforeId: LYR.routes }),
+    ];
   } catch (err) {
     console.error('[antiqueTheme] inizializzazione fallita:', err);
-    return;
   }
-
-  // BUG FIX (storico): qui sotto era `applyAntiqueTheme()` senza argomento
-  // — dato che initAntiqueTheme è async (aspetta loadOceanImages), quella
-  // riga girava DOPO che map.js aveva già fatto la sua chiamata esplicita
-  // `applyAntiqueTheme(state)` subito dopo initAntiqueTheme(...) (quella
-  // chiamata arrivava quindi troppo presto: i layer non esistevano ancora).
-  // Chiamare qui applyAntiqueTheme() senza stato reale valutava
-  // `state?.theme === 'light'` come false SEMPRE, quindi i layer appena
-  // creati venivano nascosti un istante dopo — a prescindere dal tema
-  // attivo. Passando lo `state` importato dal modulo (singleton condiviso
-  // con map.js) si applica il tema REALE al momento giusto.
-  applyAntiqueTheme(globalState);
 }
 
 /**
@@ -333,12 +225,7 @@ export function applyAntiqueTheme(state) {
   });
   if (light) { showShips(SHIP_OWNER, SHIP_STYLE); _startAnimations(); } else hideShips(SHIP_OWNER);
 
-  if (map.getLayer(LYR_ANTIQUE_MARKERS)) {
-    map.setLayoutProperty(LYR_ANTIQUE_MARKERS, 'visibility', light ? 'visible' : 'none');
-  }
-  if (map.getLayer(LYR_WAVE_TEXTURE)) {
-    map.setLayoutProperty(LYR_WAVE_TEXTURE, 'visibility', light ? 'visible' : 'none');
-  }
+  _drawings.forEach(id => map.setLayoutProperty(id, 'visibility', light ? 'visible' : 'none'));
   if (map.getLayer(LYR_LAND_MUTE)) {
     map.setLayoutProperty(LYR_LAND_MUTE, 'visibility', light ? 'visible' : 'none');
   }

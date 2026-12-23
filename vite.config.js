@@ -91,8 +91,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,csv}'],
         // WarEra+ perf (mobile): le illustrazioni decorative dell'oceano
-        // (navi/mostro/relitto/onde, public/icons/ocean/) sono da sole ~8 MB
-        // degli 11,1 MB di precache — cioè il primo accesso da telefono
+        // (navi/mostro/relitto/onde, public/icons/ocean/) erano da sole ~8 MB
+        // degli 11,1 MB di precache (dal 2026-12-23 sono WebP, 0,8 MB) — cioè il primo accesso da telefono
         // scaricava in background 8 MB di easter egg prima ancora che
         // servissero, e per metà erano quelli del tema non attivo. Fuori dal
         // precache: le prende a richiesta il tema che le usa (vedi
