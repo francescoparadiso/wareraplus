@@ -226,8 +226,11 @@ const {
 // su tutta la classifica, archivio sqlite su disco. Vedi il blocco in testa
 // a server/playerParts.js.
 const {
-  initPlayerParts, sweepSeDovuto, sweepAlPrimoAvvio, readPlayerParts, readPlayerMoney, readCitizensWealth, statoPlayerParts,
+  initPlayerParts, sweepSeDovuto, sweepAlPrimoAvvio, readPlayerParts, readPlayerMoney, readCitizensWealth, statoPlayerParts, lastPartsDay, iteratePartsDay,
 } = require('./playerParts');
+// WarEra+ ricchezza dei cittadini per nazione (elenchi ordinati per i
+// percentili di un gruppo) e riserve private. Vedi server/citizenWealth.js.
+const { initCitizenWealth, refreshReserves, readCitizenWealth } = require('./citizenWealth');
 // WarEra+ mercato dell'equipaggiamento: vendite vere (con i tiri del pezzo),
 // craft e casse aperte, da `transaction.getPaginatedTransactions` (chiave del
 // VPS). Alimenta la scheda Crafting di Economia: ROI di un craft casuale e
@@ -511,6 +514,14 @@ initPlayerParts({
   fullRanking: (type, opts) => getFullRanking(type, opts),
   readCache, writeCache, cacheDir: CACHE_DIR,
   ordersByUser: () => orderMoneyByUser(),
+});
+
+// Ricchezza dei cittadini: legge il censimento e l'archivio qui sopra.
+initCitizenWealth({
+  readCache, writeCache, readCacheShared,
+  get citizensFile() { return CITIZENS_FILE; },
+  get usersFile() { return MU_USER_COUNTRIES_FILE; },
+  lastPartsDay, iteratePartsDay,
 });
 
 // Mercato dell'equipaggiamento: gameConfig pubblica via trpcBatch, le
@@ -2719,6 +2730,8 @@ cron.schedule('8,18,28,38,48,58 * * * *', () => { pollGearMarket().catch(err => 
 // dicembre). Il cron passa ogni 10 minuti fino alle 06:59: il giro parte
 // appena il censimento ha finito e in due ore ne ha il tempo (~9 minuti).
 cron.schedule('*/10 5-6 * * *', () => { if (censimentoInCorso()) return; sweepSeDovuto(); }, { timezone: 'Europe/Rome' });
+// Le riserve per nazione, dopo il giro qui sopra (esce subito se il giorno c'e' gia').
+cron.schedule('5,35 * * * *', () => { refreshReserves(); });
 
 // Memoria, ogni 5 minuti nel log: per sapere quale giro la gonfia (vedi sopra).
 cron.schedule('*/5 * * * *', () => {
@@ -2816,6 +2829,7 @@ cron.schedule('* * * * *', () => {
   await pollOrderMoney();
   // Ricchezza per categoria: solo se l'archivio e' vuoto, e senza await (12
   // minuti). Con l'archivio gia' avviato aspetta la finestra notturna.
+  setTimeout(refreshReserves, 60 * 1000);   // riserve per nazione, se manca il giorno (citizenWealth.js)
   sweepAlPrimoAvvio().catch(err => console.error('[player-parts] avvio:', err.message));
   // Mercato dell'equipaggiamento: senza await, il primo avvio sfoglia ~450
   // pagine con calma (qualche minuto); con l'archivio gia' pieno non fa niente.
@@ -3581,6 +3595,12 @@ app.get('/citizens-wealth-history', (req, res) => {
   if (!ids.length) return res.status(400).json({ error: 'countryIds mancanti' });
   const days = Math.min(Math.max(Number(req.query.days) || 400, 1), 3650);
   res.json(readCitizensWealth(ids, days));
+});
+
+// Ricchezza dei cittadini di OGNI nazione: elenchi ordinati (cittadini 20+ e
+// soldati), monete e oggetti. Il gruppo lo compone il client.
+app.get('/citizen-wealth', (req, res) => {
+  res.json(readCitizenWealth());
 });
 
 app.get('/order-money', (req, res) => {

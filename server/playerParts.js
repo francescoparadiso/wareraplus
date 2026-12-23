@@ -280,6 +280,12 @@ function readCitizensWealth(ids, giorni = 400) {
   return { countryIds: voluti, days, series, money, players, coverageFrom: tutti[0] || null };
 }
 
+/** L'ultimo giorno INTERO in archivio, e le sue righe una alla volta: le
+ *  riserve per nazione di citizenWealth.js. Un milione di righe da scorrere,
+ *  quindi un iteratore: chi legge si ferma quando vuole. */
+const lastPartsDay = () => (db ? Object.keys(_agg().days).sort().pop() || null : null);
+const iteratePartsDay = (giorno) => (db ? db.prepare('SELECT uid, i, m FROM parts WHERE day = ?').iterate(giorno) : []);
+
 /** Per /health. */
 // WarEra+ (2026-12-15): il COUNT(*) costava ~1,5 s a ogni /health (event loop fermo).
 // Le righe cambiano una volta al giorno: si ricalcola al massimo ogni 10 minuti.
@@ -308,5 +314,7 @@ module.exports = {
   readPlayerParts,
   readPlayerMoney,
   readCitizensWealth,
+  lastPartsDay,
+  iteratePartsDay,
   statoPlayerParts,
 };
