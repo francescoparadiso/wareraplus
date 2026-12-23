@@ -26,26 +26,22 @@ ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
 Poi `~/warera-plus-api/ecosystem.config.js` **sul VPS**, mai nel repo — è
 l'unico file che contiene segreti:
 
-```js
-module.exports = { apps: [
-  { name: 'warera-plus-api', script: 'index.js',
-    node_args: '--disable-warning=ExperimentalWarning',
-    env: { WP_ENV: 'live', PORT: 3002, DATA_DIR: './data',
-           DISCORD_CLIENT_SECRET: '…', SESSION_SECRET: '…',
-           PUBLIC_BASE: 'https://warera-oracle.duckdns.org/warera-plus-api',
-           ALLOWED_ORIGINS: 'https://wareraplus.vercel.app' } },
-  { name: 'warera-plus-api-dev', script: 'index.js',
-    node_args: '--disable-warning=ExperimentalWarning',
-    env: { WP_ENV: 'dev', PORT: 3003, DATA_DIR: './data-dev',
-           DISCORD_CLIENT_SECRET: '…', SESSION_SECRET: '…',
-           PUBLIC_BASE: 'https://warera-oracle.duckdns.org/warera-plus-api-dev',
-           ALLOWED_ORIGINS: 'https://wareraplus-dev.vercel.app,http://localhost:5173' } },
-]};
+Dal 2026-12-23 sono due servizi systemd (`warera-plus-api` sulla 3002,
+`warera-plus-api-dev` sulla 3003; prima li teneva pm2, e `ecosystem.config.js` non lo
+legge più nessuno). L'ambiente sta in `/etc/warera/<servizio>.env`, di root, 600:
+
+```ini
+WP_ENV="live"
+PORT="3002"
+DATA_DIR="./data"
+DISCORD_CLIENT_SECRET="…"
+SESSION_SECRET="…"
+PUBLIC_BASE="https://warera-oracle.duckdns.org/warera-plus-api"
+ALLOWED_ORIGINS="https://wareraplus.vercel.app"
 ```
 
-`chmod 600 ecosystem.config.js`, poi `pm2 start ecosystem.config.js` e
-**`pm2 save`** — senza quest'ultimo i due processi non tornano su dopo un
-riavvio della macchina.
+Per il dev: `dev`, `3003`, `./data-dev`, `…/warera-plus-api-dev` e
+`https://wareraplus-dev.vercel.app,http://localhost:5173`.
 
 I due `SESSION_SECRET` vanno **diversi** fra loro (`openssl rand -hex 32`):
 firmano lo state OAuth e proteggono le sessioni, e non c'è ragione perché una
@@ -83,7 +79,7 @@ La barra finale in `proxy_pass http://127.0.0.1:3002/` **non è decorativa**:
 ## Migrazioni del database
 
 Girano da sole all'avvio (`db.js: migrate()`), sono ripetibili e non
-chiedono niente: dopo lo scp basta il `pm2 restart`. Valgono per **tutti e
+chiedono niente: dopo lo scp basta il riavvio. Valgono per **tutti e
 due** i database — `data/` del live e `data-dev/` del dev — perché ognuno
 le esegue quando il suo processo riparte.
 
@@ -127,7 +123,7 @@ Non serve nessuna variabile d'ambiente nuova: le unita' italiane si
 leggono dal cache-server sulla loopback (`http://127.0.0.1:3001`,
 sovrascrivibile con `CACHE_BASE`) e la nazione si cerca per codice
 (`WEALTH_COUNTRY_CODE`, `IT` di suo). Quindi per questa modifica il
-`pm2 restart` normale basta — non c'e' `ecosystem.config.js` da rileggere.
+riavvio normale basta.
 
 Costo: una richiesta al cache-server, una ventina di `mu.getById` e i
 membri risolti a blocchi di 30 con `user.getUserLite`. Tutte procedure
@@ -310,9 +306,8 @@ secondi **e** l'ambito ha un canale del bot; altrimenti va al webhook come
 prima. `/health` → `bot` (`token`, `ultimoContatto`, `vivo`) e
 `db.canaliBot`, `db.eventiBot`.
 
-⚠️ Dopo aver aggiunto `BOT_TOKEN` a `ecosystem.config.js` il semplice
-`pm2 restart <nome>` **non** lo legge: serve
-`pm2 restart ecosystem.config.js --update-env` (vedi più sotto).
+`BOT_TOKEN` sta in `/etc/warera/warera-plus-api.env`: dopo averlo cambiato basta il
+riavvio del servizio.
 
 ## Contratto rubato: si rimette in coda (`watcher.js: riaccodaRubata`)
 
@@ -352,19 +347,11 @@ ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
 
 ```bash
 ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
-  "pm2 restart warera-plus-api warera-plus-api-dev && pm2 logs warera-plus-api-dev --lines 20 --nostream"
+  "sudo systemctl restart warera-plus-api warera-plus-api-dev && sleep 5 && journalctl -u warera-plus-api-dev -n 20 --no-pager"
 ```
 
-⚠️ **Se hai cambiato `ecosystem.config.js` — cioè i segreti o gli origin —
-quel comando NON basta.** `pm2 restart <nome>` rilegge il codice ma tiene
-l'ambiente con cui il processo era stato avviato, e `--update-env` prende
-quello della *shell*, non del file. Il sintomo è preciso e ingannevole: hai
-appena messo il secret vero, `/health` continua a dire `SEGNAPOSTO`, e sembra
-che la modifica non sia stata salvata. Per rileggere il file serve passarlo:
-
-```bash
-cd ~/warera-plus-api && pm2 restart ecosystem.config.js --update-env && pm2 save
-```
+I segreti e gli origin si cambiano in `/etc/warera/<servizio>.env`
+(`sudo nano …`) e valgono dal riavvio: lo stesso comando qui sopra.
 
 ## Verifica
 

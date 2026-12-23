@@ -294,14 +294,12 @@ istanza di plusApi (live e dev):
 openssl rand -hex 32     # due volte: uno per live, uno per dev
 ```
 
-```js
-// dentro env: { … } di 'warera-plus-api' e di 'warera-plus-api-dev'
-BOT_TOKEN: '<il segreto>',
+```ini
+# in /etc/warera/warera-plus-api.env (e in quello del dev, se serve)
+BOT_TOKEN="<il segreto>"
 ```
 
-Poi codice nuovo e rilettura dell'ambiente (vedi `plusApi/README.md`, "Aggiornare":
-con un `ecosystem.config.js` cambiato serve
-`/etc/warera/warera-plus-api.env` e `sudo systemctl restart warera-plus-api`, dal 2026-12-23).
+Poi codice nuovo e `sudo systemctl restart warera-plus-api` (vedi `plusApi/README.md`).
 `/health` deve dire `bot.token: "caricato"`; `bot.vivo` diventa `true` appena il
 bot parte.
 
