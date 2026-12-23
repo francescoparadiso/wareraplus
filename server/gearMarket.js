@@ -167,12 +167,17 @@ function initGearMarket(tools) {
   if (!DatabaseSync) { console.warn('[gear-market] node:sqlite non disponibile: modulo spento'); return; }
   try {
     db = new DatabaseSync(path.join(tools.cacheDir, 'gear-market.sqlite'));
-    db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA journal_size_limit = 8388608');
     db.exec(`CREATE TABLE IF NOT EXISTS sales (
       id TEXT PRIMARY KEY, ts INTEGER NOT NULL, code TEXT NOT NULL,
       a INTEGER, b INTEGER, price REAL NOT NULL
     ) WITHOUT ROWID`);
-    db.exec('CREATE INDEX IF NOT EXISTS sales_code_ts ON sales (code, ts)');
+    // WarEra+ (2026-12-23): l'indice PORTA CON SÉ prezzo e tiri. Con (code, ts) da
+    // solo ogni vendita del modello e dello storico era un salto a caso nella
+    // tabella (la chiave è un testo): 200.000 salti in 264 MB ogni 10 minuti, la
+    // voce più grossa fra le letture da disco del VPS. Così si leggono in fila.
+    db.exec('CREATE INDEX IF NOT EXISTS sales_pezzo ON sales (code, ts, price, a, b)');
+    db.exec('DROP INDEX IF EXISTS sales_code_ts');
     // WarEra+ (2026-12-15): senza un indice su `ts` da solo, MIN/MAX(ts), la lettura di un giorno
     // di vendite e il DELETE per potare erano tre scansioni complete della tabella (169 MB) a
     // ogni giro, sincrone: l'event loop si fermava 30-75 s ai minuti :08/:18/:28... (node-cron
@@ -296,7 +301,11 @@ async function _giro(type, { maxPages, pausa = PAUSA_MS, ignoraWm = false, ferma
           const price = Number(t.money);
           const tiri = _tiri(t.item, g);
           if (!tiri || !(price > 0) || Number(t.quantity) !== 1) continue;
-          if (insSale.run(t._id, ts, t.item.code, tiri[0], tiri[1], price).changes) nuove++;
+          if (insSale.run(t._id, ts, t.item.code, tiri[0], tiri[1], price).changes) {
+            nuove++;
+            _nuovePer.set(t.item.code, (_nuovePer.get(t.item.code) || 0) + 1);
+            _sporchi?.add(`${giornoUtc(ts)}|${t.item.code}`);
+          }
           continue;
         }
 
@@ -332,6 +341,12 @@ async function _giro(type, { maxPages, pausa = PAUSA_MS, ignoraWm = false, ferma
   if (nuovoWm > Math.max(wm, wmSalvato)) _setMeta(wmKey, nuovoWm);
   return { lette, nuove };
 }
+
+// Vendite entrate per pezzo dall'ultima volta che la sua curva è stata rifatta.
+const _nuovePer = new Map();
+// `giorno|pezzo` con vendite nuove dall'ultimo storico scritto. null = non si sa
+// (appena avviati, o un giro andato male): si rifanno tutti.
+let _sporchi = null;
 
 let _inCorso = false;
 
@@ -618,18 +633,21 @@ function _aggiornaStorico() {
   // vendita cada nei primi minuti del suo giorno.
   const inizioPrimo = Date.parse(`${giornoUtc(lim.min)}T00:00:00Z`);
   let dal = lim.min - inizioPrimo < 10 * 60_000 ? inizioPrimo : inizioPrimo + 86400_000;
-  if (_meta('daily:fatto')) dal = Math.max(dal, Date.parse(`${giornoUtc(Date.now() - 86400_000)}T00:00:00Z`));
-  const sel = db.prepare('SELECT code, price, a, b FROM sales WHERE ts >= ? AND ts < ?');
+  const giaFatto = !!_meta('daily:fatto');
+  if (giaFatto) dal = Math.max(dal, Date.parse(`${giornoUtc(Date.now() - 86400_000)}T00:00:00Z`));
+  // Solo i pezzi che in quel giorno hanno vendite nuove (vedi `_sporchi`).
+  const tocca = (day, code) => !giaFatto || !_sporchi || _sporchi.has(`${day}|${code}`);
+  if (giaFatto && _sporchi && !_sporchi.size) return;
+  const sel = db.prepare('SELECT price, a, b FROM sales WHERE code = ? AND ts >= ? AND ts < ?');
   const ins = db.prepare(`INSERT OR REPLACE INTO daily (${COLONNE.join(', ')}) VALUES (${COLONNE.map(() => '?').join(', ')})`);
   for (let t = dal; t <= lim.max; t += 86400_000) {
     const day = giornoUtc(t);
-    const perCode = {};
-    for (const r of sel.all(t, t + 86400_000)) (perCode[r.code] ||= []).push(r);
     db.exec('BEGIN');
     try {
-      for (const [code, righe] of Object.entries(perCode)) {
-        const g = _gear[code];
-        if (g) ins.run(day, code, ..._riassunto(g, righe));
+      for (const [code, g] of Object.entries(_gear)) {
+        if (!tocca(day, code)) continue;
+        const righe = sel.all(code, t, t + 86400_000);
+        if (righe.length) ins.run(day, code, ..._riassunto(g, righe));
       }
       db.exec('COMMIT');
     } catch (err) {
@@ -637,6 +655,7 @@ function _aggiornaStorico() {
       throw err;
     }
   }
+  _sporchi = new Set();
   _setMeta('daily:fatto', Date.now());
   _storicoCache.clear();
   try { _salvaStorico(); } catch (err) { console.error('[gear-market] copia dello storico non scritta:', err.message); }
@@ -697,12 +716,29 @@ let _model = null;
 // ogni pezzo e chi chiede nel frattempo riceve l'ultimo modello.
 let _building = null;
 const _cede = () => new Promise(r => setImmediate(r));
+
+// WarEra+ (2026-12-23): la curva di un pezzo si rifà solo se ha vendite nuove.
+// Sopra le CURVA_TANTE vendite costa molto e una vendita in più non la sposta:
+// si aspetta che le nuove siano l'1%, al più CURVA_MAX_MS (che vale per tutti, e
+// serve anche a far uscire le vendite più vecchie di sette giorni).
+const CURVA_TANTE = 3000;
+const CURVA_MAX_MS = 60 * 60 * 1000;
+const _curve = new Map();   // code → { at, g, info }
+function _daRifare(code, g) {
+  const c = _curve.get(code);
+  if (!c || c.g !== g || Date.now() - c.at > CURVA_MAX_MS) return true;
+  return (_nuovePer.get(code) || 0) >= (c.info.n < CURVA_TANTE ? 1 : c.info.n * 0.01);
+}
 async function _buildModel() {
   const dal = Date.now() - MODEL_DAYS * 86400_000;
   const curves = {};
   const sel = db.prepare('SELECT price, a, b FROM sales WHERE code = ? AND ts >= ?');
+  let rifatte = 0;
   for (const [code, g] of Object.entries(_gear)) {
+    if (!_daRifare(code, g)) { curves[code] = _curve.get(code).info; continue; }
     await _cede();
+    rifatte++;
+    _nuovePer.delete(code);
     const righe = sel.all(code, dal).map(r => ({ price: r.price, a: r.a, b: r.b }));
     const info = { r: g.rarity, k: g.kind, keys: g.keys, lo: g.lo, hi: g.hi, n: righe.length };
     if (righe.length >= 3) {
@@ -710,8 +746,14 @@ async function _buildModel() {
       if (c) { info.conf = c.conf; info.g = c.g; }
     }
     curves[code] = info;
+    _curve.set(code, { at: Date.now(), g, info });
   }
-  const agg = db.prepare('SELECT COUNT(*) AS n, MIN(ts) AS min, MAX(ts) AS max FROM sales WHERE ts >= ?').get(dal);
+  const agg = {
+    n: Object.values(curves).reduce((s, c) => s + c.n, 0),
+    min: db.prepare('SELECT MIN(ts) AS t FROM sales WHERE ts >= ?').get(dal).t,
+    max: db.prepare('SELECT MAX(ts) AS t FROM sales').get().t,
+  };
+  console.log(`[gear-market] modello: ${rifatte}/${Object.keys(curves).length} curve rifatte`);
   _model = {
     builtAt: Date.now(),
     data: {

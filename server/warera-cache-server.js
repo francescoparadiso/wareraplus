@@ -209,7 +209,8 @@ const {
 const {
   initDayHistory, snapshotDay, readDay, statoDayHistory, treasuryByDay, treasuryOfCountry, treasuryHistory,
 } = require('./dayHistory');
-const { apriArchivio } = require('./archivio');
+const { API_BASE_URL, WORKER_API_BASE, PRIVILEGED_API_BASE, CACHE_DIR, sleep, readCache, writeCache, privilegedFetch, trpcBatch } = require('./trpc');
+const { apriArchivio, q, tx, getMeta, setMeta, scriviEvento, leggiTicker, scriviDanno } = require('./archivio');
 // WarEra+ (2026-11-20): la popolazione attiva nel tempo, mondo e nazioni.
 const { initPopulationHistory, snapshotPopulation, readPopulationHistory, statoPopulationHistory } = require('./populationHistory');
 // WarEra+ soldi bloccati negli ordini d'acquisto, per risorsa, unita' e
@@ -266,7 +267,7 @@ const { initBattleNations, readBattleNations, statoBattleNations } = require('./
 // giorno di notte, partendo dai cittadini attivi del censimento. Vedi il
 // blocco in testa a server/companyCensus.js.
 const {
-  initCompanyCensus, runCompanyCensus, companyCensusDovuto, readCompanyCensus, readCompanyAbroad, readEmployeeBenchmarks, readEmployeeHappiness, readCompanyCount, statoCompanyCensus, censimentoInCorso,
+  initCompanyCensus, avviaCensimento, companyCensusDovuto, readCompanyCensus, readCompanyAbroad, readEmployeeBenchmarks, readEmployeeHappiness, readCompanyCount, statoCompanyCensus, censimentoInCorso,
 } = require('./companyCensus');
 // WarEra+ tornei: tabellone e forza delle squadre (danno settimanale dei
 // loro iscritti) gia' calcolata, per non far scaricare a ogni browser la
@@ -282,59 +283,9 @@ const {
 
 const app = express();
 const PORT = 3001;
-const CACHE_DIR = path.join(__dirname, 'cache');
 
 if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR);
 
-// Stesse costanti usate dal tool (src/diplomacy/config.js)
-const API_BASE_URL = 'https://api6.warera.io';
-// Worker Cloudflare già usato dal tool per battaglie/elezioni (rate limit
-// più alto, 500/min invece di 100). Se in futuro cambia URL nel progetto,
-// va aggiornato anche qui.
-const WORKER_API_BASE = 'https://politicalview-proxy.fra-paradiso2.workers.dev';
-// WarEra+: le chiamate "da Worker" DEL SERVER non passano piu' dal Worker.
-// Il server ha gia' la key (WARERA_API_TOKEN, la stessa della route /trpc
-// piu' sotto), quindi puo' fare da se' quello che il Worker fa per lui:
-// api2 + X-API-Key. Motivo misurato il 2026-09-25: il Worker era al tetto
-// giornaliero (429 su tutto), pollActiveBattles riceveva 429 alla prima
-// pagina e scriveva in cache una lista VUOTA — zero battaglie sulla mappa,
-// nel ticker e nell'archivio per tutti gli utenti, fino a mezzanotte UTC.
-// Il server consumava cosi' lo stesso budget che il proxy /trpc esiste per
-// risparmiare. Senza token si torna al Worker, come prima.
-const SERVER_API_TOKEN = process.env.WARERA_API_TOKEN || '';
-const PRIVILEGED_API_BASE = SERVER_API_TOKEN ? 'https://api2.warera.io' : WORKER_API_BASE;
-// WarEra+: il 2026-10-27 api2 rispondeva 503 "no available server" mentre
-// il Worker (e api3..api6) andavano: ogni chiamata con la chiave falliva e
-// il censimento cittadini e' uscito vuoto. Su 5xx o errore di rete si
-// ripiega sul Worker, e per PRIVILEGED_COOLDOWN_MS si va dritti li' senza
-// ripagare il tentativo su api2 a ogni chiamata — lo stesso schema del
-// client (src/shared/trpcProxy.js). Un 4xx NON ripiega: e' una risposta
-// vera (input sbagliato, 429 da rispettare), non un host giu'.
-const PRIVILEGED_COOLDOWN_MS = 2 * 60 * 1000;
-let privilegedDownUntil = 0;
-// WarEra+ 2026-11-23: le procedure che la chiave del Worker NON può chiamare
-// (401 verificato: dipendenti, eventi dei dipendenti, transazioni) non
-// ripiegano mai. Il ripiego le faceva solo fallire in un altro modo: nelle
-// notti del 21-23 novembre un 500 isolato di api2 su un blocco di rose
-// mandava al Worker i ~70 blocchi successivi, tutti 401, e il censimento
-// aziende chiudeva con un terzo delle rose (scartate). Né le fa partire il
-// cooldown acceso da altri: per loro api2 è l'unica strada.
-const SOLO_CHIAVE_VPS = new RegExp('/trpc/(?:[^?]*,)?(?:employee|employeeEvent|transaction)\\.');
-async function privilegedFetch(url) {
-  if (!SERVER_API_TOKEN) return fetch(url);
-  const viaWorker = () => fetch(WORKER_API_BASE + url.slice(PRIVILEGED_API_BASE.length));
-  if (!url.startsWith(PRIVILEGED_API_BASE) || SOLO_CHIAVE_VPS.test(url)) return fetch(url, { headers: { 'X-API-Key': SERVER_API_TOKEN } });
-  if (Date.now() < privilegedDownUntil) return viaWorker();
-  try {
-    const res = await fetch(url, { headers: { 'X-API-Key': SERVER_API_TOKEN } });
-    if (res.status < 500) return res;
-    console.warn(`[api2] ${res.status}: ripiego sul Worker per ${PRIVILEGED_COOLDOWN_MS / 60000} minuti`);
-  } catch (err) {
-    console.warn(`[api2] irraggiungibile (${err.message}): ripiego sul Worker per ${PRIVILEGED_COOLDOWN_MS / 60000} minuti`);
-  }
-  privilegedDownUntil = Date.now() + PRIVILEGED_COOLDOWN_MS;
-  return viaWorker();
-}
 // WarEra+: "crediti" statici del tool (userId fisso, sempre lo stesso) —
 // prima ognuno faceva la sua chiamata separata al Worker da OGNI browser
 // (src/app/authorPill.js, e fino alla v0.27 la card di ArgusIA nell'Ottimizzatore). Generalizzato
@@ -389,13 +340,6 @@ app.use((req, res, next) => {
 // ---------------------------------------------------------------------------
 // UTILITY: cache su disco
 // ---------------------------------------------------------------------------
-function readCache(name, fallback) {
-  const file = path.join(CACHE_DIR, `${name}.json`);
-  if (!fs.existsSync(file)) return fallback;
-  try { return JSON.parse(fs.readFileSync(file, 'utf-8')); }
-  catch (err) { console.error(`Errore leggendo cache ${name}:`, err.message); return fallback; }
-}
-
 // WarEra+ perf (2026-10-14): le ROTTE che leggono un file di cache lo
 // rileggevano e riparsavano da zero a ogni richiesta, sul processo unico
 // che serve tutti. Misurato sul VPS: ticker-history (13 MB) 434 ms di
@@ -496,17 +440,6 @@ function sendCacheFile(req, res, name, fallback) {
 // decomprimeva e analizzava al boot. Sui cinque endpoint dell'avvio
 // (map, countries, regions, battles, diplomacy) -22% di gzip. Chi vuole
 // rileggere un file a occhio passi `compact: false`.
-function writeCache(name, data, { compact = true } = {}) {
-  const json = compact ? JSON.stringify(data) : JSON.stringify(data, null, 2);
-  // WarEra+ (2026-12-23): scrittura ATOMICA. Scrivere sul posto voleva dire che
-  // un arresto a meta' (o il SIGABRT di dicembre) lasciava l'archivio troncato,
-  // cioe' perso: readCache lo legge come illeggibile e il giro dopo riparte da
-  // zero. Con tmp + rename c'e' sempre o la versione di prima o quella nuova.
-  const file = path.join(CACHE_DIR, `${name}.json`);
-  fs.writeFileSync(`${file}.tmp`, json);
-  fs.renameSync(`${file}.tmp`, file);
-}
-
 // Gli archivi in sqlite (server/archivio.js): si aprono, e la prima volta si
 // migrano dai JSON, prima dei moduli che ci leggono dentro.
 apriArchivio(CACHE_DIR);
@@ -667,83 +600,6 @@ initCompanyCensus({
   readCache, writeCache,
   get citizensFile() { return CITIZENS_FILE; },
 });
-
-// ---------------------------------------------------------------------------
-// trpcBatch: stessa identica logica del tool (src/diplomacy/utils.js),
-// portata lato server: combina più chiamate in un solo POST/GET batch,
-// chunka automaticamente oltre 50, ritenta sui 429 con backoff esponenziale.
-// ---------------------------------------------------------------------------
-// WarEra+: portato da 50 a 100 — dimezza il numero di richieste HTTP al
-// Worker per chunk (quindi meno probabilità di sbattere sui 500/min), il
-// payload resta comunque piccolo (countryId/partyId/electionId, poche decine
-// di byte a call). Se il Worker dovesse rifiutare batch così grandi (URL
-// troppo lunga, improbabile ma da tenere d'occhio nei log 429), tornare a 50.
-const MAX_BATCH = 100;
-const MAX_RETRY_ATTEMPTS = 3;
-const RETRY_BASE_MS = 1200;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-// `maxBatch`: per le procedure con input lunghi. 100 `user.getUserById` in
-// un GET superano gli ~8 KB di URL e WarEra risponde 414; a 50 passano
-// (misurato il 2026-11-08: 4,1 KB di URL, 300 KB di risposta).
-async function trpcBatch(calls, { useWorker = false, maxBatch = MAX_BATCH, _attempt = 1 } = {}) {
-  if (!calls || !calls.length) return [];
-  // WarEra+ (2026-12-21): oltre al numero di chiamate si guarda la LUNGHEZZA
-  // dell'URL. Le chiamate con input lunghi (battleRanking.getRanking: ~190
-  // caratteri ciascuna una volta codificata, battleOrder.getByBattle…) a 100
-  // per batch superano gli ~8 KB e WarEra risponde 431 a TUTTO il batch: nel
-  // log del VPS erano 8.318 `Batch HTTP 431` in 31 ore, cioè classifiche e
-  // ordini delle battaglie mai arrivati, senza nessun errore visibile.
-  const URL_BUDGET = 6500;
-  let tooLong = calls.length > maxBatch;
-  if (!tooLong) {
-    let len = 0;
-    for (const [proc, params] of calls) len += proc.length + 1 + encodeURIComponent(JSON.stringify(params || {})).length + 8;
-    tooLong = len > URL_BUDGET && calls.length > 1;
-  }
-  if (tooLong) {
-    const chunks = [];
-    let cur = [], len = 0;
-    for (const call of calls) {
-      const l = call[0].length + 1 + encodeURIComponent(JSON.stringify(call[1] || {})).length + 8;
-      if (cur.length && (cur.length >= maxBatch || len + l > URL_BUDGET)) { chunks.push(cur); cur = []; len = 0; }
-      cur.push(call); len += l;
-    }
-    if (cur.length) chunks.push(cur);
-    const results = [];
-    for (const chunk of chunks) results.push(...(await trpcBatch(chunk, { useWorker, maxBatch })));
-    return results;
-  }
-  try {
-    const base = useWorker ? PRIVILEGED_API_BASE : API_BASE_URL;
-    const procedureNames = calls.map(([proc]) => proc).join(',');
-    const batchInput = {};
-    calls.forEach(([, params], idx) => { batchInput[idx] = params || {}; });
-    const url = `${base}/trpc/${procedureNames}?batch=1&input=${encodeURIComponent(JSON.stringify(batchInput))}`;
-    const res = useWorker ? await privilegedFetch(url) : await fetch(url);
-
-    if (res.status === 429) {
-      if (_attempt <= MAX_RETRY_ATTEMPTS) {
-        const retryAfterHeader = parseFloat(res.headers.get('Retry-After'));
-        const waitMs = !isNaN(retryAfterHeader) ? retryAfterHeader * 1000 : RETRY_BASE_MS * Math.pow(2, _attempt - 1);
-        await sleep(waitMs);
-        return trpcBatch(calls, { useWorker, maxBatch, _attempt: _attempt + 1 });
-      }
-      console.warn('trpcBatch: 429 dopo i tentativi massimi');
-      return calls.map(() => null);
-    }
-    if (!res.ok) throw new Error(`Batch HTTP ${res.status}`);
-
-    const results = await res.json();
-    return results.map(item => {
-      if (!item || item.error) return null;
-      return item.result?.data?.json ?? item.result?.data ?? null;
-    });
-  } catch (err) {
-    console.error('trpcBatch error:', err.message);
-    return calls.map(() => null);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // FETCH dirette (non batch): stessi endpoint del tool
@@ -1807,12 +1663,10 @@ async function pollGameEvents() {
   try {
     const items = await fetchGameEvents();
 
-    const storico = readCache('ticker-history', []);
-    const idEsistenti = new Set(storico.map(e => e.id));
     const nuovi = [];
     items.forEach(item => {
       const id = item._id || item.id;
-      if (!id || idEsistenti.has(id)) return;
+      if (!id) return;
       const type = item.data?.type || item.type;
       if (!GAME_EVENT_TYPES.includes(type)) return; // paracadute se l'API ignorasse il filtro eventTypes
       nuovi.push({
@@ -1824,10 +1678,9 @@ async function pollGameEvents() {
       });
     });
 
-    if (!nuovi.length) { console.log('[poll] game events: nessun evento nuovo'); return; }
-    const aggiornato = trimTickerHistory([...storico, ...nuovi]);
-    writeCache('ticker-history', aggiornato, { compact: true });
-    console.log(`[poll] game events aggiornato (+${nuovi.length})`);
+    const aggiunti = accodaTicker(nuovi);   // quelli gia' visti si saltano per id
+    if (!aggiunti) { console.log('[poll] game events: nessun evento nuovo'); return; }
+    console.log(`[poll] game events aggiornato (+${aggiunti})`);
   } catch (err) { console.error('[poll] game events fallito:', err.message); }
 }
 
@@ -1852,12 +1705,19 @@ const TICKER_STATS_SNAPSHOT_FILE = 'ticker-stats-snapshot';
 const TICKER_RETENTION_MS = 14 * 24 * 60 * 60 * 1000; // 14 giorni
 const TICKER_MAX_EVENTS = 120000;                      // ~2 settimane ai volumi attuali
 
-function trimTickerHistory(list) {
+/** Accoda gli eventi (quelli con un id gia' presente si saltano) e butta quelli
+ *  oltre la ritenzione. Torna quanti ne sono entrati. Il ticker sta in
+ *  cache/archivio.sqlite dal 2026-12-23: prima era un JSON da 13 MB riletto e
+ *  riscritto intero a ogni giro. */
+function accodaTicker(eventi) {
   const cutoff = Date.now() - TICKER_RETENTION_MS;
-  return list
-    .filter(e => (e.timestamp || 0) >= cutoff)
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .slice(-TICKER_MAX_EVENTS);
+  return tx(() => {
+    let n = 0;
+    for (const e of eventi) if (Number(e.timestamp) >= cutoff) n += Number(scriviEvento(e));
+    q('DELETE FROM ticker WHERE ts < ?').run(cutoff);
+    q('DELETE FROM ticker WHERE seq IN (SELECT seq FROM ticker ORDER BY ts DESC, seq DESC LIMIT -1 OFFSET ?)').run(TICKER_MAX_EVENTS);
+    return n;
+  });
 }
 
 function buildStatsSnapshot(countries, diplomacy) {
@@ -1951,9 +1811,7 @@ function pollTickerEvents(countries, diplomacy) {
 
     if (!events.length) { console.log('[poll] ticker stats: nessuna variazione'); return; }
 
-    const storico = readCache('ticker-history', []);
-    const aggiornato = trimTickerHistory([...storico, ...events]);
-    writeCache('ticker-history', aggiornato, { compact: true });
+    accodaTicker(events);
     console.log(`[poll] ticker stats: +${events.length} eventi (guerre/sworn/pop/tesoro)`);
   } catch (err) { console.error('[poll] ticker stats fallito:', err.message); }
 }
@@ -2340,14 +2198,14 @@ function snapshotDailyDamage() {
 // quale). Il primo scatto di un giorno vince: un riavvio non lo riscrive.
 // Peso: ~40 KB al giorno, ~15 MB l'anno.
 // ═══════════════════════════════════════════════════════════════════════
-const DAMAGE_HISTORY_FILE = 'damage-history';
+// Dal 2026-12-23 in cache/archivio.sqlite (danno_giorni, danno_mu, danno_naz):
+// la serie di una unita' si legge da sola, senza aprire tutto l'archivio.
 const _romeDay = new Intl.DateTimeFormat('sv-SE', { timeZone: DAILY_DAMAGE_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 
 function archiveDailyDamage(countries, mus, takenAt) {
   try {
     const day = _romeDay.format(new Date(takenAt));
-    const hist = readCache(DAMAGE_HISTORY_FILE, null) || { v: 1, tz: DAILY_DAMAGE_TZ, days: {} };
-    if (hist.days[day]) return;
+    if (q('SELECT 1 AS si FROM danno_giorni WHERE day = ?').get(day)) return;
     const num = (x) => (typeof x === 'number' ? x : null);
     const mu = {};
     for (const m of mus) {
@@ -2361,25 +2219,22 @@ function archiveDailyDamage(countries, mus, takenAt) {
       if (w == null && tot == null) continue;
       country[n._id] = [w, tot];
     }
-    hist.days[day] = { t: takenAt, src: 'daily', mu, country };
-    writeCache(DAMAGE_HISTORY_FILE, hist, { compact: true });
-    console.log(`[damage-history] ${day} archiviato: ${Object.keys(mu).length} unità, ${Object.keys(country).length} nazioni (${Object.keys(hist.days).length} giorni in archivio)`);
+    tx(() => {
+      scriviDanno(day, { t: takenAt, src: 'daily', mu, country });
+      if (!getMeta('damage-history:tz')) setMeta('damage-history:tz', DAILY_DAMAGE_TZ);
+    });
+    console.log(`[damage-history] ${day} archiviato: ${Object.keys(mu).length} unità, ${Object.keys(country).length} nazioni (${q('SELECT COUNT(*) AS n FROM danno_giorni').get().n} giorni in archivio)`);
   } catch (err) { console.error('[damage-history] archiviazione fallita:', err.message); }
 }
 
 /** Serie di UNA unità o nazione dallo storico: [{ day, t, src, weekly, total, members? }]. */
 function readDamageHistory({ mu, country }) {
-  const hist = readCache(DAMAGE_HISTORY_FILE, { days: {} });
-  const out = [];
-  for (const day of Object.keys(hist.days).sort()) {
-    const d = hist.days[day];
-    const row = mu ? d.mu?.[mu] : d.country?.[country];
-    if (!row) continue;
-    out.push(mu
-      ? { day, t: d.t, src: d.src, weekly: row[0], total: row[1], members: row[2] }
-      : { day, t: d.t, src: d.src, weekly: row[0], total: row[1] });
+  if (mu) {
+    return q('SELECT day, t, src, w AS weekly, tot AS total, m AS members FROM danno_mu JOIN danno_giorni USING (day) WHERE id = ? ORDER BY day')
+      .all(mu).map(r => ({ ...r }));
   }
-  return out;
+  return q('SELECT day, t, src, w AS weekly, tot AS total FROM danno_naz JOIN danno_giorni USING (day) WHERE id = ? ORDER BY day')
+    .all(country).map(r => ({ ...r }));
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -2898,7 +2753,7 @@ cron.schedule('5 2 * * *', () => {
 // gioco vuoto (~1.500 richieste lente, un'ora scarsa). Dopo il cambio
 // giorno di gioco, quindi i salari di ieri sono una giornata intera.
 cron.schedule('20 3 * * *', () => {
-  runCompanyCensus().catch(err => console.error('[company-census] cron:', err.message));
+  avviaCensimento();
 }, { timezone: DAILY_DAMAGE_TZ });
 
 // Giro FUORI ORARIO, a mano (2026-10-29, richiesta esplicita: la rosa dei
@@ -2914,8 +2769,7 @@ const CENSUS_FORCE_FLAG = path.join(__dirname, 'force-company-census');
 cron.schedule('* * * * *', () => {
   if (!fs.existsSync(CENSUS_FORCE_FLAG)) return;
   try { fs.unlinkSync(CENSUS_FORCE_FLAG); } catch { return; }   // se non si cancella, non si rischia un giro a ogni minuto
-  runCompanyCensus({ motivo: 'forzato a mano', forza: true })
-    .catch(err => console.error('[company-census] forzato:', err.message));
+  avviaCensimento({ motivo: 'forzato a mano', forza: true });
 });
 
 // Primo giro completo all'avvio (in ordine: countries prima, perché tutto
@@ -3002,7 +2856,7 @@ cron.schedule('* * * * *', () => {
   // await (un'ora di giro lento). Ai riavvii successivi ci pensa il cron
   // delle 03:20, cosi' un pm2 restart a meta' pomeriggio non lo rifa'.
   if (companyCensusDovuto()) {
-    runCompanyCensus({ motivo: 'primo avvio' }).catch(err => console.error('[company-census] avvio:', err.message));
+    avviaCensimento({ motivo: 'primo avvio' });
   }
 
   if (!readCache('region-contest-counts', null)) recomputeContestCounts();
@@ -3283,9 +3137,8 @@ app.get('/mu-playstyle-history', (req, res) => {
 });
 
 app.get('/ticker', (req, res) => {
-  const storico = readCacheShared('ticker-history', []);
   const since = req.query.since ? Number(req.query.since) : 0;
-  res.json(storico.filter(e => e.timestamp >= since));
+  res.json(Number.isFinite(since) ? leggiTicker(since) : []);
 });
 
 // ── /ticker/summary — versione AGGREGATA di /ticker ────────────────────────
@@ -3307,72 +3160,50 @@ app.get('/ticker', (req, res) => {
 //
 // Query: ?since=<ts>            finestra degli eventi PUNTUALI (guerre/sworn)
 //        &windows=<ts1>,<ts2>   una o più finestre da aggregare
-function _aggregateTickerWindow(events, sinceTs) {
-  const pop = new Map();    // countryId -> { delta, firstPrev, last }
-  const wealth = new Map(); // countryId -> { factor, firstPrev, last }
-
-  for (const e of events) {
-    if (!(e.timestamp >= sinceTs)) continue;
-    if (e.category === 'population') {
-      const cur = pop.get(e.countryId) || { delta: 0, firstPrev: null, last: null };
-      if (typeof e.delta === 'number') cur.delta += e.delta;
-      if (typeof e.prevValue === 'number' && cur.firstPrev === null) cur.firstPrev = e.prevValue;
-      if (typeof e.value === 'number') cur.last = e.value;
-      pop.set(e.countryId, cur);
-    } else if (e.category === 'wealth') {
-      const cur = wealth.get(e.countryId) || { factor: 1, firstPrev: null, last: null };
-      if (typeof e.pct === 'number') cur.factor *= (1 + e.pct / 100);
-      if (typeof e.prevValue === 'number' && cur.firstPrev === null) cur.firstPrev = e.prevValue;
-      if (typeof e.value === 'number') cur.last = e.value;
-      wealth.set(e.countryId, cur);
+//
+// WarEra+ (2026-12-23): ogni evento ha ormai `value` e `prevValue` (le voci
+// vecchie senza sono uscite dalla ritenzione), quindi basta il caso esatto:
+// primo prevValue e ultimo value della finestra, due letture su indice per
+// nazione. Prima si scorrevano 66.000 oggetti tenuti in memoria.
+function _aggregateTickerWindow(sinceTs) {
+  const serie = (cat, su) => {
+    const out = {};
+    for (const { cid } of q('SELECT DISTINCT cid FROM ticker WHERE cat = ? AND json IS NULL').all(cat)) {
+      const primo = q('SELECT p FROM ticker WHERE cat = ? AND cid = ? AND ts >= ? AND json IS NULL ORDER BY ts LIMIT 1').get(cat, cid, sinceTs);
+      if (!primo) continue;
+      const ultimo = q('SELECT v FROM ticker WHERE cat = ? AND cid = ? AND ts >= ? AND json IS NULL ORDER BY ts DESC LIMIT 1').get(cat, cid, sinceTs);
+      const x = su(primo.p, ultimo.v);
+      if (x) out[cid] = x;
     }
-  }
-
-  const population = {};
-  for (const [id, v] of pop) {
-    const exact = (v.firstPrev !== null && v.last !== null) ? v.last - v.firstPrev : null;
-    const d = exact !== null ? exact : v.delta;
-    if (d) population[id] = d;
-  }
-
-  const wealthPct = {};
-  for (const [id, v] of wealth) {
-    const exact = (v.firstPrev !== null && v.last !== null && v.firstPrev !== 0)
-      ? (v.last - v.firstPrev) / Math.abs(v.firstPrev) * 100
-      : null;
-    const pct = exact !== null ? exact : (v.factor - 1) * 100;
+    return out;
+  };
+  return {
+    population: serie('population', (da, a) => a - da),
     // Arrotondato a 3 decimali: oltre è rumore, e ogni cifra in più è peso
     // in rete moltiplicato per il numero di nazioni e di finestre.
-    const rounded = Math.round(pct * 1000) / 1000;
-    if (rounded) wealthPct[id] = rounded;
-  }
-
-  return { population, wealth: wealthPct };
+    wealth: serie('wealth', (da, a) => (da ? Math.round((a - da) / Math.abs(da) * 100 * 1000) / 1000 : 0)),
+  };
 }
 
 app.get('/ticker/summary', (req, res) => {
-  const storico = readCacheShared('ticker-history', []);
   const windows = String(req.query.windows || '')
     .split(',')
     .map(w => Number(w))
     .filter(w => Number.isFinite(w) && w > 0);
   const since = req.query.since ? Number(req.query.since) : Math.min(...windows, Date.now());
 
-  // Un solo passaggio sullo storico per isolare la parte utile: tutto ciò
-  // che è più vecchio della finestra più larga richiesta non serve a niente.
   const oldest = Math.min(since, ...(windows.length ? windows : [since]));
-  const recenti = storico.filter(e => e.timestamp >= oldest);
+  if (!Number.isFinite(oldest)) return res.status(400).json({ error: 'since non valido' });
 
   // Eventi puntuali: hanno un istante e un testo proprio, vanno mandati
   // com'è (sono poche decine, non è quello il peso).
-  const punctual = recenti.filter(e =>
-    (e.category === 'war' || e.category === 'sworn_new' || e.category === 'sworn_removed' || e.category === 'game_event')
-    && e.timestamp >= since);
+  const punctual = q(`SELECT json FROM ticker WHERE json IS NOT NULL AND ts >= ?
+    AND cat IN ('war', 'sworn_new', 'sworn_removed', 'game_event') ORDER BY ts, seq`).all(since).map(r => JSON.parse(r.json));
 
   const aggregates = {};
-  for (const w of windows) aggregates[w] = _aggregateTickerWindow(recenti, w);
+  for (const w of windows) aggregates[w] = _aggregateTickerWindow(w);
 
-  res.json({ now: Date.now(), oldestEvent: recenti.length ? recenti[0].timestamp : null, punctual, aggregates });
+  res.json({ now: Date.now(), oldestEvent: q('SELECT MIN(ts) AS t FROM ticker WHERE ts >= ?').get(oldest).t ?? null, punctual, aggregates });
 });
 
 // WarEra+ nuovi — time machine

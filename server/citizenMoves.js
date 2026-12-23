@@ -60,10 +60,13 @@
      `pollCitizens` (`new24h`/`new7d`), che è la sede giusta.
    ═══════════════════════════════════════════════════════════════════════ */
 
+const { q, tx, getMeta, setMeta, scriviMosse } = require('./archivio');
+
 let deps = null;
 
 const SNAP_FILE = 'citizen-snapshot';   // { at, map: { userId: countryId } }
-const MOVES_FILE = 'citizen-moves';     // { startedAt, data: [ {u, f, t, a} ] }
+// Gli spostamenti { u, f, t, a } stanno in cache/archivio.sqlite (tabella
+// `mosse`): fino al 2026-12-23 erano un JSON da 11 MB riscritto ogni ora.
 
 // Cento giorni. Trenta bastavano alla vista (ne chiede sette), ma dal
 // 2026-11-11 l'archivio serve anche al CONTROLLO DEGLI ACCORDI, che deve
@@ -100,7 +103,8 @@ function readCache(name, fb) { return deps.readCache(name, fb); }
 function writeCache(name, data, opts) { return deps.writeCache(name, data, opts); }
 
 function _readSnap() { return readCache(SNAP_FILE, { at: null, map: null }); }
-function _readMoves() { return readCache(MOVES_FILE, { startedAt: null, fetchedAt: null, data: [] }); }
+function _inizio() { return { startedAt: getMeta('citizen-moves:startedAt'), fetchedAt: getMeta('citizen-moves:fetchedAt') }; }
+function _segna(now, startedAt) { setMeta('citizen-moves:fetchedAt', now); setMeta('citizen-moves:startedAt', startedAt); }
 
 /**
  * Confronta il censimento appena fatto con quello dell'ora prima e
@@ -135,12 +139,7 @@ function recordCensus(idsByCountry, now) {
   // fotografia e si fissa da quando in qua questo archivio guarda.
   if (!prev.map) {
     writeCache(SNAP_FILE, { at: now, map, sizes }, { compact: true });
-    const store = _readMoves();
-    writeCache(MOVES_FILE, {
-      startedAt: store.startedAt || now,
-      fetchedAt: now,
-      data: store.data,
-    }, { compact: true });
+    tx(() => _segna(now, _inizio().startedAt || now));
     console.log(`[citizen-moves] prima fotografia: ${total} cittadini, da qui si comincia a contare`);
     return;
   }
@@ -193,22 +192,19 @@ function recordCensus(idsByCountry, now) {
   // creati: non sono trasferimenti e non entrano qui. Vedi il blocco in
   // testa.
 
-  const store = _readMoves();
   const floor = now - RETENTION_DAYS * 24 * 60 * 60 * 1000;
-  const merged = [...fresh, ...store.data]
-    .filter(r => r.a >= floor)
-    .sort((a, b) => b.a - a.a);
-
-  writeCache(SNAP_FILE, { at: now, map, sizes }, { compact: true });
-  writeCache(MOVES_FILE, {
-    startedAt: store.startedAt || prev.at || now,
-    fetchedAt: now,
-    data: merged,
-  }, { compact: true });
+  // Fotografia e righe insieme: se la transazione fallisce, la fotografia
+  // resta quella di prima e il giro dopo ritrova gli stessi spostamenti.
+  tx(() => {
+    scriviMosse(fresh);
+    q('DELETE FROM mosse WHERE a < ?').run(floor);
+    _segna(now, _inizio().startedAt || prev.at || now);
+    writeCache(SNAP_FILE, { at: now, map, sizes }, { compact: true });
+  });
 
   if (fresh.length) {
     const gone = fresh.filter(r => !r.t).length;
-    console.log(`[citizen-moves] +${fresh.length} movimenti (${fresh.length - gone} trasferimenti, ${gone} usciti dal censimento), ${merged.length} in archivio`);
+    console.log(`[citizen-moves] +${fresh.length} movimenti (${fresh.length - gone} trasferimenti, ${gone} usciti dal censimento), ${q('SELECT COUNT(*) AS n FROM mosse').get().n} in archivio`);
   }
 }
 
@@ -219,15 +215,13 @@ function recordCensus(idsByCountry, now) {
  * risposta — ed è il client a doverlo dire.
  */
 function readCitizenMoves(countryId, days) {
-  const store = _readMoves();
+  const store = _inizio();
   const since = Date.now() - (days || 7) * 24 * 60 * 60 * 1000;
-  const arrivals = [];
-  const departures = [];
-  for (const r of store.data) {
-    if (r.a < since) break;   // l'archivio è ordinato dal più recente
-    if (r.t === countryId) arrivals.push({ u: r.u, from: r.f, at: r.a });
-    else if (r.f === countryId) departures.push({ u: r.u, to: r.t, at: r.a });
-  }
+  // Dal più recente.
+  const arrivals = q('SELECT u, f, a FROM mosse WHERE t = ? AND a >= ? ORDER BY a DESC, seq DESC').all(countryId, since)
+    .map(r => ({ u: r.u, from: r.f, at: r.a }));
+  const departures = q('SELECT u, t, a FROM mosse WHERE f = ? AND a >= ? ORDER BY a DESC, seq DESC').all(countryId, since)
+    .map(r => ({ u: r.u, to: r.t, at: r.a }));
   return {
     fetchedAt: store.fetchedAt,
     coverageFrom: store.startedAt,
@@ -247,18 +241,14 @@ function readCitizenMoves(countryId, days) {
  * Prima di quel momento una lista vuota non vuol dire «non si è mosso».
  */
 function readMovesLog(since) {
-  const store = _readMoves();
+  const store = _inizio();
   const rows = [];
-  for (const r of store.data) {
-    if (r.a < since) break;   // ordinato dal più recente
-    rows.push([r.u, r.f, r.t, r.a]);
-  }
+  for (const r of q('SELECT u, f, t, a FROM mosse WHERE a >= ? ORDER BY a DESC, seq DESC').iterate(since)) rows.push([r.u, r.f, r.t, r.a]);
   const floor = (store.fetchedAt || Date.now()) - RETENTION_DAYS * 24 * 60 * 60 * 1000;
   // ⚠️ `startedAt` da solo mente: fino a ieri la potatura era a 30 giorni, e
   // l'archivio ha già buttato via i primi (parte dal 20 set, le righe dal 12
   // ott). Se la riga più vecchia è ben dopo l'inizio, quella è la copertura.
-  let oldest = Infinity;
-  for (const r of store.data) if (r.a < oldest) oldest = r.a;
+  const oldest = q('SELECT MIN(a) AS a FROM mosse').get().a ?? Infinity;
   const potato = store.startedAt && oldest !== Infinity && oldest - store.startedAt > 2 * 24 * 60 * 60 * 1000;
   const inizio = potato ? oldest : store.startedAt;
   return {
@@ -325,15 +315,15 @@ const _dayFmt = new Intl.DateTimeFormat('en-CA', {
    saldi e le sue coppie. Stessa risoluzione delle uscite e stesso filtro
    di livello della somma: la somma dei giorni È il totale. */
 function readMigrationFlows(days, { userInfo = {}, citizens = {}, daily = false } = {}) {
-  const store = _readMoves();
+  const store = _inizio();
   const now = Date.now();
   const since = now - (days || 7) * 24 * 60 * 60 * 1000;
 
-  // Righe di ogni utente in ordine di tempo, TUTTE (anche quelle prima
-  // della finestra): per risolvere un'uscita serve sapere dove è
-  // ricomparso dopo, e "dopo" può essere fuori finestra solo in avanti.
+  // Righe di ogni utente in ordine di tempo, dall'inizio della finestra in
+  // poi: per risolvere un'uscita serve sapere dove è ricomparso DOPO, mai
+  // prima.
   const byUser = new Map();
-  for (const r of store.data) {
+  for (const r of q('SELECT u, f, t, a FROM mosse WHERE a >= ? ORDER BY a, seq').iterate(since)) {
     if (!byUser.has(r.u)) byUser.set(r.u, []);
     byUser.get(r.u).push(r);
   }
@@ -344,13 +334,11 @@ function readMigrationFlows(days, { userInfo = {}, citizens = {}, daily = false 
   const inactive = new Set();
   const lowLevel = new Set();
   for (const [userId, rows] of byUser) {
-    rows.sort((a, b) => a.a - b.a);
     const info = userInfo[userId];
     const st = info?.[4];
     const big = st && st[2] != null && (st[2] >= FLOW_MIN_LEVEL || (st[10] || 0) > 0);
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      if (r.a < since) continue;
       let to = r.t;
       if (!to) to = rows[i + 1]?.f || info?.[0] || null;
       if (!to || to === r.f) { inactive.add(userId); continue; }
@@ -421,11 +409,11 @@ function readMigrationFlows(days, { userInfo = {}, citizens = {}, daily = false 
 }
 
 function statoCitizenMoves() {
-  const store = _readMoves();
+  const store = _inizio();
   const snap = _readSnap();
-  const oldest = store.data.length ? store.data[store.data.length - 1].a : null;
+  const { n, a: oldest } = q('SELECT COUNT(*) AS n, MIN(a) AS a FROM mosse').get();
   return {
-    movimenti: store.data.length,
+    movimenti: n,
     cittadiniInFotografia: snap.map ? Object.keys(snap.map).length : 0,
     ultimaFotografia: snap.at ? new Date(snap.at).toISOString() : null,
     copreDa: store.startedAt ? new Date(store.startedAt).toISOString() : null,

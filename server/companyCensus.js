@@ -1009,15 +1009,48 @@ function readCompanyCount({ countryId = null, days = 90 } = {}) {
   return out;
 }
 
+/* ── IL PROCESSO SEPARATO (2026-12-23) ──────────────────────────────────
+   Il giro dura più di due ore e tiene in memoria ~138.000 aziende: dentro il
+   cache-server l'heap saliva da 240 a 350 MB, non tornava più giù (V8 non
+   restituisce le pagine frammentate) e a dicembre ha fatto cadere il server
+   quasi ogni notte. Ora gira in un processo figlio (companyCensusProcess.js):
+   scrive i suoi file, esce, e il sistema riprende tutta la memoria. Il server
+   rilegge il file quando il figlio ha finito. Se il server si riavvia, il
+   figlio si ferma con lui: come prima, il giro si rifà la notte dopo. */
+const LIMITE_GIRO_MS = 6 * 3600 * 1000;
+let _figlio = null;
+
+function avviaCensimento({ motivo = 'programmato', forza = false } = {}) {
+  if (_figlio) return;
+  if (!forza && _read().day === giornoDi()) return;   // già fatto oggi
+  const { fork } = require('node:child_process');
+  const figlio = fork(require('path').join(__dirname, 'companyCensusProcess.js'), [], {
+    execArgv: ['--max-old-space-size=400'],
+    env: { ...process.env, CENSIMENTO: JSON.stringify({ motivo, forza }) },
+  });
+  _figlio = figlio;
+  const limite = setTimeout(() => { console.error('[company-census] oltre 6 ore: fermato'); figlio.kill('SIGKILL'); }, LIMITE_GIRO_MS);
+  limite.unref();
+  const fine = (come) => {
+    if (_figlio !== figlio) return;
+    clearTimeout(limite);
+    _figlio = null;
+    _mem = null;      // il file è cambiato: si rilegge alla prossima richiesta
+    if (come) console.error(`[company-census] processo finito male: ${come}`);
+  };
+  figlio.on('error', (err) => fine(err.message));
+  figlio.on('exit', (code, signal) => fine(code === 0 ? null : signal || `codice ${code}`));
+}
+
 /** Il censimento è in corso? (lo guarda il giro della ricchezza, vedi cron) */
-function censimentoInCorso() { return _inCorso; }
+function censimentoInCorso() { return !!_figlio; }
 
 /** Per /health. */
 function statoCompanyCensus() {
   const store = _read();
   const giorni = Object.keys(store.wages).sort();
   return {
-    inCorso: _inCorso,
+    inCorso: censimentoInCorso(),
     ultimoGiro: store.updatedAt ? new Date(store.updatedAt).toISOString() : null,
     giorno: store.day,
     copertura: store.coverage,
@@ -1038,6 +1071,7 @@ function statoCompanyCensus() {
 module.exports = {
   initCompanyCensus,
   runCompanyCensus,
+  avviaCensimento,
   companyCensusDovuto,
   readCompanyCensus,
   readCompanyAbroad,

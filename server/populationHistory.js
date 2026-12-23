@@ -40,6 +40,8 @@
    dell'inizio del ticker non esiste niente, e la serie parte da lì.
    ═══════════════════════════════════════════════════════════════════════ */
 
+const { q } = require('./archivio');
+
 let deps = null;
 
 const FILE = 'population-history';
@@ -102,9 +104,8 @@ function _riga(store, valori) {
    disfano dal più recente: `valori` è, a ogni passo, lo stato DOPO tutti
    gli eventi rimasti. Il totale di un'ora è lo stato alla sua fine. */
 function _ricostruisci(store, valoriOra, adesso) {
-  const eventi = (deps.readCache('ticker-history', []) || [])
-    .filter((e) => e?.category === 'population' && e.countryId && Number.isFinite(e.prevValue) && Number.isFinite(e.timestamp))
-    .sort((a, b) => b.timestamp - a.timestamp);
+  const eventi = q(`SELECT cid AS countryId, p AS prevValue, ts AS timestamp FROM ticker
+    WHERE cat = 'population' AND json IS NULL ORDER BY ts DESC`).all();
   const inizio = adesso - TICKER_GIORNI * 24 * HOUR_MS;
   const valori = { ...valoriOra };
   let k = 0;

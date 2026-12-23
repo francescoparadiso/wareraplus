@@ -64,12 +64,12 @@
 // unità attive al giorno, una decina di KB al giorno, pochi MB l'anno.
 // ══════════════════════════════════════════════════════════════
 
+const { q, tx, getMeta, setMeta } = require('./archivio');
+
 let trpcBatch = null;
 let readCache = null;
-let readCacheShared = null;
-let writeCache = null;
 
-const STORE_FILE = 'mu-battle-damage';
+const STORE_META = 'mu-battle-damage';
 const SEED_FILE = 'mu-backfill-seed';      // [[battleId, endMs], ...] da import/muBattleSeed.js
 const ARCHIVE_FILE = 'battle-archive';     // scritto da battleArchive.js
 
@@ -95,25 +95,21 @@ function _inQuietHours() {
 function initMuBattleDamage(tools) {
   trpcBatch = tools.trpcBatch;
   readCache = tools.readCache;
-  readCacheShared = tools.readCacheShared;
-  writeCache = tools.writeCache;
 }
 
 // ---------------------------------------------------------------------------
-// Archivio su disco
-//   days:    { 'YYYY-MM-DD': { muId: danno } }   giorno UTC di fine battaglia
-//   done:    [battleId]                           già contate (mai due volte)
-//   queue:   [[battleId, endMs]]                  recupero, dalla più recente
-//   queueBuilt, seeded, failed, oldestEnd, updatedAt
+// Archivio: cache/archivio.sqlite (fino al 2026-12-23 un JSON da 10 MB riletto
+// e riscritto a ogni giro, anche senza battaglie nuove)
+//   mbd_danno  (mu, giorno UTC di fine battaglia) → danno
+//   mbd_fatte  battaglie già contate (mai due volte)
+//   mbd_coda   il recupero [id, fine, tentativi], dalla più recente
+//   meta       queueBuilt, seeded, failed, oldestEnd, updatedAt
 // ---------------------------------------------------------------------------
 
 function _read() {
-  const st = readCache(STORE_FILE, null) || {};
+  const st = getMeta(STORE_META, {}) || {};
   return {
     v: 1,
-    days: st.days || {},
-    done: st.done || [],
-    queue: st.queue || [],
     queueBuilt: !!st.queueBuilt,
     seeded: !!st.seeded,
     failed: st.failed || 0,
@@ -124,8 +120,13 @@ function _read() {
 
 function _write(st) {
   st.updatedAt = Date.now();
-  writeCache(STORE_FILE, st, { compact: true });
+  setMeta(STORE_META, st);
 }
+
+const _fatta = (id) => !!q('SELECT 1 AS si FROM mbd_fatte WHERE id = ?').get(id);
+const _inCoda = (id) => !!q('SELECT 1 AS si FROM mbd_coda WHERE id = ?').get(id);
+const _quantiInCoda = () => q('SELECT COUNT(*) AS n FROM mbd_coda').get().n;
+const _accoda = (id, fine, tentativi = null) => q('INSERT OR IGNORE INTO mbd_coda (id, fine, tentativi) VALUES (?, ?, ?)').run(id, fine, tentativi);
 
 /** A gruppi di RANK_CHUNK battaglie: 25 battaglie = 50 procedure in una GET,
  *  la stessa misura di battleArchive. Con 100 procedure l'indirizzo passa i
@@ -185,55 +186,60 @@ async function _fetchChunk(battleIds) {
 }
 
 /** Somma nel giorno di fine battaglia. */
-function _fold(st, endMs, perMu) {
+function _fold(endMs, perMu) {
   const day = _day(endMs);
-  const bucket = st.days[day] || (st.days[day] = {});
-  for (const [mu, v] of perMu) if (v > 0) bucket[mu] = (bucket[mu] || 0) + Math.round(v);
+  const su = q('INSERT INTO mbd_danno (mu, day, v) VALUES (?, ?, ?) ON CONFLICT (mu, day) DO UPDATE SET v = v + excluded.v');
+  for (const [mu, v] of perMu) if (v > 0) su.run(mu, day, Math.round(v));
 }
 
 /** Costruisce la coda del recupero UNA volta: archivio + seme, senza
  *  quello che il giro incrementale ha già contato, dalla più recente. */
-function _buildQueue(st, doneSet) {
+function _buildQueue(st) {
   const archive = readCache(ARCHIVE_FILE, { data: [] }).data || [];
   const seed = readCache(SEED_FILE, null);
   const byId = new Map();
   for (const r of archive) if (r?.i && r.e) byId.set(r.i, r.e);
   if (Array.isArray(seed)) for (const [id, e] of seed) if (id && e && !byId.has(id)) byId.set(id, e);
-  st.queue = [...byId].filter(([id]) => !doneSet.has(id)).sort((a, b) => b[1] - a[1]);
+  const coda = [...byId].filter(([id]) => !_fatta(id)).sort((a, b) => b[1] - a[1]);
   st.queueBuilt = true;
   st.seeded = Array.isArray(seed);
-  const all = [...byId.values()];
-  st.oldestEnd = all.length ? Math.min(...all) : null;
-  console.log(`[mu-battle-damage] coda del recupero: ${st.queue.length} battaglie${st.seeded ? '' : ' (senza seme: solo i 90 giorni dell\'archivio)'}`);
+  st.oldestEnd = null;
+  for (const e of byId.values()) if (st.oldestEnd == null || e < st.oldestEnd) st.oldestEnd = e;
+  tx(() => { q('DELETE FROM mbd_coda').run(); for (const [id, e] of coda) _accoda(id, e); _write(st); });
+  console.log(`[mu-battle-damage] coda del recupero: ${coda.length} battaglie${st.seeded ? '' : ' (senza seme: solo i 90 giorni dell\'archivio)'}`);
 }
 
 /** Il seme arrivato DOPO che la coda era già stata costruita (deploy fatto
  *  prima di lanciare import/muBattleSeed.js): si aggiunge in coda quello
  *  che manca, una volta sola. */
-function _maybeAddSeed(st, doneSet) {
+function _maybeAddSeed(st) {
   if (!st.queueBuilt || st.seeded) return;
   const seed = readCache(SEED_FILE, null);
   if (!Array.isArray(seed)) return;
-  const queued = new Set(st.queue.map(([id]) => id));
-  const add = seed.filter(([id, e]) => id && e && !doneSet.has(id) && !queued.has(id));
-  st.queue = [...st.queue, ...add].sort((a, b) => b[1] - a[1]);
+  const add = seed.filter(([id, e]) => id && e && !_fatta(id) && !_inCoda(id));
+  const coda = [...q('SELECT id, fine, tentativi FROM mbd_coda ORDER BY seq').all().map(r => [r.id, r.fine, r.tentativi]), ...add]
+    .sort((a, b) => b[1] - a[1]);
   st.seeded = true;
   for (const [, e] of add) if (!st.oldestEnd || e < st.oldestEnd) st.oldestEnd = e;
+  tx(() => { q('DELETE FROM mbd_coda').run(); for (const [id, e, n] of coda) _accoda(id, e, n ?? null); _write(st); });
   console.log(`[mu-battle-damage] seme aggiunto alla coda: +${add.length} battaglie`);
 }
 
-/** Conta un gruppo di battaglie [[id, endMs]]. Torna quelle fallite. */
-async function _process(st, doneSet, list) {
+/** Conta un gruppo di battaglie [[id, endMs]]. Torna quelle fallite. Il danno
+ *  e il segno "già contata" stanno nella stessa transazione: un arresto a metà
+ *  non può contare una battaglia due volte né perderla. */
+async function _process(list) {
   if (!list.length) return [];
   const got = await _fetchBattles(list.map(([id]) => id));
   const failedOnes = [];
-  for (const [id, e] of list) {
-    const perMu = got.get(id);
-    if (!perMu) { failedOnes.push([id, e]); continue; }
-    _fold(st, e, perMu);
-    doneSet.add(id);
-    st.done.push(id);
-  }
+  tx(() => {
+    for (const [id, e] of list) {
+      const perMu = got.get(id);
+      if (!perMu) { failedOnes.push([id, e]); continue; }
+      if (!q('INSERT OR IGNORE INTO mbd_fatte (id) VALUES (?)').run(id).changes) continue;
+      _fold(e, perMu);
+    }
+  });
   return failedOnes;
 }
 
@@ -246,22 +252,20 @@ async function pollMuBattleDamage() {
   if (!trpcBatch) return;
   try {
     const st = _read();
-    const doneSet = new Set(st.done);
     // La coda PRIMA di cercare le nuove: al primo giro della vita del file
     // tutto l'archivio va al recupero notturno, non contato qui di giorno.
-    if (!st.queueBuilt) _buildQueue(st, doneSet);
-    _maybeAddSeed(st, doneSet);
-    const queued = new Set(st.queue.map(([id]) => id));
+    if (!st.queueBuilt) _buildQueue(st);
+    _maybeAddSeed(st);
     const archive = readCache(ARCHIVE_FILE, { data: [] }).data || [];
     // Solo quelle che il recupero non ha già in coda: altrimenti il giro
     // diurno farebbe il lavoro della notte, a rate pieno, in pieno giorno.
     const fresh = archive
-      .filter(r => r?.i && r.e && !doneSet.has(r.i) && !queued.has(r.i))
+      .filter(r => r?.i && r.e && !_fatta(r.i) && !_inCoda(r.i))
       .sort((a, b) => b.e - a.e)
       .slice(0, INCREMENTAL_MAX)
       .map(r => [r.i, r.e]);
     if (!fresh.length) { _write(st); return; }
-    const failed = await _process(st, doneSet, fresh);
+    const failed = await _process(fresh);
     _write(st);
     console.log(`[mu-battle-damage] +${fresh.length - failed.length} battaglie${failed.length ? `, ${failed.length} da riprovare` : ''}`);
   } catch (err) {
@@ -274,27 +278,26 @@ async function pollMuBattleDamageBackfill() {
   if (!trpcBatch || !_inQuietHours()) return;
   try {
     const st = _read();
-    const doneSet = new Set(st.done);
-    if (!st.queueBuilt) _buildQueue(st, doneSet);
-    _maybeAddSeed(st, doneSet);
-    if (!st.queue.length) return;
+    if (!st.queueBuilt) _buildQueue(st);
+    _maybeAddSeed(st);
+    const presi = q('SELECT id, fine, tentativi FROM mbd_coda ORDER BY seq LIMIT ?').all(BACKFILL_PER_TICK);
+    if (!presi.length) return;
 
-    const take = st.queue.slice(0, BACKFILL_PER_TICK).filter(([id]) => !doneSet.has(id));
-    const rest = st.queue.slice(BACKFILL_PER_TICK);
-    const failed = await _process(st, doneSet, take.map(([id, e]) => [id, e]));
+    const failed = new Set((await _process(presi.filter(r => !_fatta(r.id)).map(r => [r.id, r.fine]))).map(([id]) => id));
     // Chi fallisce va in fondo con un tentativo in più; dopo MAX_ATTEMPTS si
     // lascia perdere e si conta. In fondo e non in testa: una battaglia che
     // non risponde non deve fermare la copertura di tutte le altre.
-    const retry = [];
-    for (const [id, e] of failed) {
-      const prev = take.find(t => t[0] === id);
-      const attempts = (prev?.[2] || 0) + 1;
-      if (attempts >= MAX_ATTEMPTS) st.failed++;
-      else retry.push([id, e, attempts]);
-    }
-    st.queue = [...rest, ...retry];
-    _write(st);
-    if (!st.queue.length) console.log('[mu-battle-damage] recupero finito');
+    tx(() => {
+      for (const r of presi) {
+        q('DELETE FROM mbd_coda WHERE id = ?').run(r.id);
+        if (!failed.has(r.id)) continue;
+        const attempts = (r.tentativi || 0) + 1;
+        if (attempts >= MAX_ATTEMPTS) st.failed++;
+        else _accoda(r.id, r.fine, attempts);
+      }
+      _write(st);
+    });
+    if (!_quantiInCoda()) console.log('[mu-battle-damage] recupero finito');
   } catch (err) {
     console.error('[mu-battle-damage] recupero fallito:', err.message);
   }
@@ -309,8 +312,8 @@ async function pollMuBattleDamageBackfill() {
  *  coda (i ritentativi in fondo alla coda non contano: sono poche e vengono
  *  dichiarate in `failed`). */
 function _coverageFrom(st) {
-  const firstTry = st.queue.find(q => !q[2]);
-  if (firstTry) return _day(firstTry[1] + DAY_MS);
+  const firstTry = q('SELECT fine FROM mbd_coda WHERE tentativi IS NULL OR tentativi = 0 ORDER BY seq LIMIT 1').get();
+  if (firstTry) return _day(firstTry.fine + DAY_MS);
   // Coda vuota: tutto contato. Ma il giorno della battaglia più vecchia è
   // a metà anche lui (l'archivio la taglia a un'ora, non a mezzanotte).
   if (st.oldestEnd) return _day(st.oldestEnd + DAY_MS);
@@ -319,34 +322,31 @@ function _coverageFrom(st) {
 
 /** /mu-damage-history?ids=a,b → { coverageFrom, data: { id: [[giorno, danno]] } } */
 function readMuDamageHistory(ids) {
-  const st = readCacheShared(STORE_FILE, null) || { days: {}, queue: [] };
+  const st = _read();
   const want = [...new Set(ids)].slice(0, MAX_IDS);
-  const data = Object.fromEntries(want.map(id => [id, []]));
-  for (const day of Object.keys(st.days || {}).sort()) {
-    const bucket = st.days[day];
-    for (const id of want) if (bucket[id]) data[id].push([day, bucket[id]]);
-  }
+  const data = {};
+  for (const id of want) data[id] = q('SELECT day, v FROM mbd_danno WHERE mu = ? AND v <> 0 ORDER BY day').all(id).map(r => [r.day, r.v]);
   return {
-    coverageFrom: _coverageFrom({ queue: st.queue || [], oldestEnd: st.oldestEnd }),
+    coverageFrom: _coverageFrom(st),
     dayBasis: 'battle-end-utc',
-    updatedAt: st.updatedAt || null,
-    backfill: { pending: (st.queue || []).length, seeded: !!st.seeded, failed: st.failed || 0 },
+    updatedAt: st.updatedAt,
+    backfill: { pending: _quantiInCoda(), seeded: st.seeded, failed: st.failed },
     data,
   };
 }
 
 function muBattleDamageStatus() {
-  const st = readCacheShared(STORE_FILE, null);
-  if (!st) return { available: false };
+  const st = _read();
+  if (!st.updatedAt) return { available: false };
   return {
     available: true,
-    coverageFrom: _coverageFrom({ queue: st.queue || [], oldestEnd: st.oldestEnd }),
-    battles: (st.done || []).length,
-    days: Object.keys(st.days || {}).length,
-    pending: (st.queue || []).length,
-    seeded: !!st.seeded,
-    failed: st.failed || 0,
-    updatedAt: st.updatedAt || null,
+    coverageFrom: _coverageFrom(st),
+    battles: q('SELECT COUNT(*) AS n FROM mbd_fatte').get().n,
+    days: q('SELECT COUNT(DISTINCT day) AS n FROM mbd_danno').get().n,
+    pending: _quantiInCoda(),
+    seeded: st.seeded,
+    failed: st.failed,
+    updatedAt: st.updatedAt,
   };
 }
 
