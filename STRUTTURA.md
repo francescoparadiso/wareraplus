@@ -322,6 +322,12 @@ wareraPlus/
     │   │                          dove c'è un saldo. Mappa, legenda e barre del pannello
     │   │                          leggono la stessa scala: un colore nuovo si mette lì, non
     │   │                          nella vista. Le tinte sono provate anche per i daltonici.
+    │   ├── labelLayout.js       ← NUOVO (2026-12-23) — quali nomi si vedono e dove: prima chi
+    │   │                          conta nella vista (saldo, voto, rapporti con la nazione
+    │   │                          scelta), poi gli altri avvicinandosi. Una scelta per quarto
+    │   │                          di zoom, in pixel di mondo: trascinando non cambia niente.
+    │   │                          Scansa punti e schede battaglia (state.battleSpots, scritto
+    │   │                          da battleMarkers.js). Il disegno resta in labels.js.
     │   ├── viewLegend.js, legendI18n.js ← NUOVI — la legenda di tutte le viste tematiche
     │   │                          (renderViewLegend, chiamata da ui.js): passando su una
     │   │                          fascia si accendono le sue nazioni, col clic restano accese.

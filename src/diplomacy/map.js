@@ -14,7 +14,7 @@ import {
   getEnemyAllies, getAllianceAllies, getDefensivePactAllies, getDualAllyDefensiveIds,
   buildBlocFocusColorExpression, getBlocMemberIds,
 } from './diplomacy.js';
-import { initLabelCanvas, preloadAllFlags, buildOriginalLabels, loadFlagImage, invalidateLabelCache } from './labels.js';
+import { initLabelCanvas, preloadAllFlags, buildOriginalLabels, loadFlagImage, refreshLabelLayout, invalidateLabelCache } from './labels.js';
 import { reapplyLegendHighlight } from './viewLegend.js';
 import { updateDynamicLegend, updateStats, updateSelectedDisplay } from './ui.js';
 import { buildPopulationColorExpression, buildPopulationTextExpression } from './population.js';
@@ -719,6 +719,7 @@ export function renderMap() {
     state.map.setPaintProperty(LYR_FILL, 'fill-opacity', 0.9);
   }
 
+  refreshLabelLayout();       // WarEra+: i nomi seguono la vista
   reapplyLegendHighlight();   // WarEra+: la fascia di legenda tenuta accesa
 
   // WarEra+: i confini "stile gioco" si agganciano al riempimento appena
@@ -1276,7 +1277,9 @@ export function startHeatmapFadeIn(durationMs = 750) {
 
   const startTime = performance.now();
   function step(now) {
-    const t = Math.min((now - startTime) / durationMs, 1);
+    // Il fotogramma può portare un'ora PRECEDENTE a startTime (pagina rimasta
+    // indietro): un t negativo dava un'opacità fuori scala, rifiutata dalla mappa.
+    const t = Math.max(0, Math.min((now - startTime) / durationMs, 1));
     // ease-in-out: parte piano (si nota che "sta iniziando"), accelera in
     // mezzo, si posa dolcemente — una rampa lineare sembra più brusca a
     // parità di durata.

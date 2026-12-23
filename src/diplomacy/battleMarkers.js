@@ -244,6 +244,19 @@ function _declutterMarkers(zoom) {
     rest.forEach(e => _setMarkerVisible(e.m, false));
     if (group.length > 1) _createClusterBubble(zoom, group, winner);
   });
+
+  // WarEra+: dove stanno punti e schede, perché i nomi li scansino invece di
+  // finirci sotto a metà (labelLayout.js). Riquadro in pixel attorno al punto.
+  const at = [...groups.values()].map(([e]) => {
+    if (dots) return { at: e.d.centroid, x0: -11, x1: 11, y0: -11, y1: 11 };
+    const r = e.m.el.getBoundingClientRect(), box = state.map.getContainer().getBoundingClientRect();
+    return r.width ? { at: e.d.centroid, card: true, x0: Math.round(r.left - box.left - e.p.x), x1: Math.round(r.right - box.left - e.p.x),
+      y0: Math.round(r.top - box.top - e.p.y), y1: Math.round(r.bottom - box.top - e.p.y) } : null;
+  }).filter(Boolean);
+  if (JSON.stringify(at) !== JSON.stringify(state.battleSpots || [])) {
+    state.battleSpots = at;
+    state.map.triggerRepaint();
+  }
 }
 
 // Bolla "+N" (N = battaglie nel cluster oltre a quella già mostrata per

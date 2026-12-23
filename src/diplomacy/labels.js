@@ -1,9 +1,10 @@
 import { state } from './state.js';
-import { productionInfo } from './productionHeatmap.js';
 import { COLORS, THEMES } from './config.js';
 import { flattenCoords } from './utils.js';
 import { getBlocMemberIds } from './diplomacy.js';
 import { lightenForLabel } from './gameColors.js';
+import { layoutLabels, zoomStep } from './labelLayout.js';
+import { animationsOn } from '../shared/motion.js';
 
 // WarEra+: sul tema chiaro ("mappa antica", palette seppia) i nomi
 // nazione passano a un serif d'ispirazione classica (Cinzel, caricato in
@@ -121,42 +122,63 @@ export function resizeLabelCanvas() {
 
 // ==================== CACHE PER IL DISEGNO (perf) ====================
 // drawLabels gira ad OGNI frame (map.on('render')): durante pan/zoom sono ~60
-// esecuzioni al secondo. Prima ad ogni frame si copiava e ordinava l'intero
-// array di label e si chiamava measureText per ognuna. Ora l'ordinamento e le
-// larghezze del testo sono cachati e ricalcolati solo quando cambiano davvero.
-let _sortedCache = { src: null, mode: null, list: null };
+// esecuzioni al secondo. Quali nomi mostrare e dove lo decide labelLayout.js,
+// una volta per quarto di zoom e quando cambia qualcosa che conta (vista,
+// nazione scelta, battaglie); qui resta il disegno, con le larghezze del
+// testo in cache.
 const _textWidthCache = new Map();
 
-// WarEra+: nelle heatmap popolazione/danni la PRIORITÀ di disegno (chi vince
-// la collisione e resta visibile quando lo spazio è poco) è il VALORE della
-// metrica, non la dimensione della capitale. Così "zoom lontano = vedo solo i
-// più grandi" significa davvero i più popolosi / quelli che fanno più danni,
-// come chiesto. Negli altri modi resta l'ordinamento per flagSize (capitale),
-// che era il criterio storico. La cache è chiavata anche sul modo: cambiando
-// vista l'ordinamento si ricalcola.
-function _labelMetric(label, mode) {
-  const n = state.nationMap.get(label.properties.countryId);
-  if (!n) return -Infinity;
-  // WarEra+ — Bonus produzione: stessa regola, la priorità è il valore
-  // della vista (chi ha il bonus più alto resta visibile quando lo spazio
-  // scarseggia).
-  const v = mode === 'production'
-    ? productionInfo(n)?.bonus          // TOTALE: risorse + etica del partito al governo
-    : mode === 'population'
-      ? n?.rankings?.countryActivePopulation?.value
-      : n?.rankings?.weeklyCountryDamages?.value;
-  return typeof v === 'number' ? v : -Infinity;
+// WarEra+: la scelta in vigore e la dissolvenza di ogni etichetta. Un nome che
+// entra o esce sfuma in un quinto di secondo invece di apparire di colpo.
+let _layout = { sig: null, at: 0, items: [] };
+const _faded = new Map();   // key → { a, dx, dy, item }
+let _lastDraw = 0, _fadeRaf = 0;
+const FADE_MS = 200;
+// I dati (popolazione, danni, saldi) si rinfrescano da soli ogni tanto: basta
+// ricontrollare la scelta ogni due secondi, solo se la mappa si ridisegna.
+const LAYOUT_TTL = 2000;
+
+function _currentLayout(labels, zoom, only, mobile, ctx) {
+  const step = zoomStep(zoom);
+  const bearing = Math.round(state.map.getBearing() / 5) * 5;
+  const sig = [step, bearing, state.coloringMode, state.mapSource, state.theme, mobile, state.selectedCountryId,
+    state.migration?.focus, state.funding?.focus, state.bonusHeatmap, labels.length].join('|');
+  const now = performance.now();
+  const same = _layout.sig === sig && _layout.labels === labels && _layout.dots === state.battleSpots
+    && _layout.only === (only ? only.size : -1);
+  if (same && _layout.at && now - _layout.at < LAYOUT_TTL) return _layout.items;
+  _layout = {
+    sig, labels, dots: state.battleSpots, only: only ? only.size : -1, at: now,
+    items: layoutLabels(labels, {
+      zoom: step, bearing, only, mobile, nameFont: _nationLabelFont, measure: (text, font) => _measure(ctx, text, font),
+    }),
+  };
+  return _layout.items;
 }
 
-function _getSortedLabels(sourceLabels, mode) {
-  if (_sortedCache.src === sourceLabels && _sortedCache.mode === mode && _sortedCache.list) return _sortedCache.list;
-  const isMetric = mode === 'population' || mode === 'weeklyDamage' || mode === 'production';
-  const list = [...sourceLabels].sort(isMetric
-    ? (a, b) => _labelMetric(b, mode) - _labelMetric(a, mode)
-    : (a, b) => (b.properties.flagSize || 0) - (a.properties.flagSize || 0)
-  );
-  _sortedCache = { src: sourceLabels, mode, list };
-  return list;
+/** Avvicina ogni etichetta al suo posto e alla sua opacità; vero se si muove ancora. */
+function _stepFades(items) {
+  const now = performance.now();
+  const k = animationsOn() ? Math.min(1, Math.min(now - _lastDraw, 50) / FADE_MS) : 1;
+  _lastDraw = now;
+  const want = new Map(items.map(it => [it.key, it]));
+  let moving = false;
+  const near = (from, to, by) => (Math.abs(to - from) <= by ? to : from + Math.sign(to - from) * by);
+  want.forEach((it, key) => {
+    if (!_faded.has(key)) _faded.set(key, { a: 0, dx: it.dx, dy: it.dy, item: it });
+  });
+  _faded.forEach((f, key) => {
+    const it = want.get(key);
+    if (it) f.item = it;
+    const a = it ? (it.dim ? 0.5 : 1) : 0;
+    const dx = it ? it.dx : f.dx, dy = it ? it.dy : f.dy;
+    f.a = near(f.a, a, k);
+    f.dx = near(f.dx, dx, 60 * k);
+    f.dy = near(f.dy, dy, 60 * k);
+    if (!it && f.a <= 0) _faded.delete(key);
+    else if (f.a !== a || f.dx !== dx || f.dy !== dy) moving = true;
+  });
+  return moving;
 }
 
 function _measure(ctx, text, font) {
@@ -170,9 +192,13 @@ function _measure(ctx, text, font) {
   return w;
 }
 
+/** Ricontrolla la scelta al prossimo disegno: la chiama renderMap, cioè ogni
+ *  volta che cambia qualcosa di ciò che la mappa mostra. */
+export function refreshLabelLayout() { _layout.at = 0; }
+
 // Da chiamare quando labelsData/originalLabelsData vengono rigenerati.
 export function invalidateLabelCache() {
-  _sortedCache = { src: null, mode: null, list: null };
+  _layout = { sig: null, at: 0, items: [] };
   _textWidthCache.clear();
 }
 
@@ -209,57 +235,9 @@ export function drawLabels() {
   // già un adattamento mobile) occupa una frazione enormemente maggiore di
   // un viewport stretto. Fattore diretto (non a scatti sulle soglie sopra,
   // che da solo non bastava — riduzione troppo lieve) applicato a fontSize
-  // e dimensioni bandiera qui sotto.
+  // e dimensioni bandiera in labelLayout.js: labelMetrics.
   const isMobile = window.innerWidth <= 768 || 'ontouchstart' in window;
-  const mobileTextScale = isMobile ? 0.68 : 1;
   const sourceLabels = state.mapSource === 'original' ? state.originalLabelsData : state.labelsData;
-  const sorted = _getSortedLabels(sourceLabels, state.coloringMode);
-  const drawnBoxes = [];
-
-  // WarEra+ (bug segnalato: nelle heatmap popolazione/danni i numeri non
-  // scalavano, comparivano senza il nome nazione e si sovrapponevano). La
-  // causa era che il numero veniva disegnato in un secondo giro SEPARATO,
-  // senza filtro di zoom né collision-avoidance: nome e numero erano due
-  // etichette scollegate. Ora il numero è parte integrante dell'etichetta
-  // nazione — stessa unità di collisione, stesso font che scala col nome,
-  // stesso ordinamento per priorità (vedi _getSortedLabels): se il nome è
-  // visibile lo è anche il numero, e viceversa, senza mai sovrapporsi.
-  const metricMode = state.coloringMode === 'population' || state.coloringMode === 'weeklyDamage'
-    || state.coloringMode === 'production';
-  // Testo + colore della metrica per una nazione, o null se non ha un valore.
-  function _metricLabel(cId) {
-    const nation = state.nationMap.get(cId);
-    if (!nation) return null;
-    // WarEra+: il numero è sempre bianco col contorno nero. Nel colore della
-    // sua fascia spariva sul territorio, che ha quello stesso colore.
-    if (state.coloringMode === 'production') {
-      // Il TOTALE, non le sole risorse: productionInfo somma il bonus etico
-      // quando le etiche sono in memoria (vedi productionHeatmap.js). Con la
-      // sola parte da risorse l'etichetta diceva +30 dove la mappa, la
-      // legenda e il pannello dicevano +60.
-      const info = productionInfo(nation);
-      const bonus = info?.bonus;
-      if (typeof bonus !== 'number' || bonus <= 0) return null;
-      // WarEra+ v0.27 — la vista è la rendita al giorno: una cifra, non
-      // una percentuale (vedi productionHeatmap.js).
-      if (info.revenue) {
-        const text = bonus >= 1e3 ? (bonus / 1e3).toFixed(1) + 'K' : bonus >= 10 ? String(Math.round(bonus)) : bonus.toFixed(1);
-        return { text, color: '#ffffff' };
-      }
-      // Mezzo punto in su vale la virgola (+25,5%), il tondo no (+25%).
-      const text = `+${bonus % 1 ? bonus.toFixed(1) : bonus}%`;
-      return { text, color: '#ffffff' };
-    }
-    if (state.coloringMode === 'population') {
-      const pop = nation?.rankings?.countryActivePopulation?.value;
-      if (typeof pop !== 'number' || pop <= 0) return null;
-      return { text: pop >= 1_000_000 ? (pop / 1_000_000).toFixed(1) + 'M' : pop.toLocaleString(), color: '#ffffff' };
-    }
-    const dmg = nation?.rankings?.weeklyCountryDamages?.value;
-    if (typeof dmg !== 'number' || dmg < 0) return null;
-    const text = dmg >= 1e6 ? (dmg / 1e6).toFixed(1) + 'M' : dmg >= 1e3 ? (dmg / 1e3).toFixed(1) + 'K' : String(dmg);
-    return { text, color: '#ffffff' };
-  }
 
   function intersects(b1, b2) {
     return !(b2.xMin > b1.xMax || b2.xMax < b1.xMin || b2.yMin > b1.yMax || b2.yMax < b1.yMin);
@@ -284,69 +262,28 @@ export function drawLabels() {
       : state.battleHeatmapData?.highlightedIds)
     : null;
 
-  sorted.forEach(label => {
-    const props = label.properties;
-    const coords = label.coordinates;
-    if (!coords) return;
-    if (heatmapIds && !heatmapIds.has(props.countryId)) return;
-    // era zoom < 3.3: le label nazione sparivano quasi sempre in modalita' blocs
-    if (state.coloringMode === 'blocs' && zoom < 2.8) return;
-    // Il cull per dimensione capitale allo zoom basso NON si applica in
-    // popolazione/danni: lì la priorità è il valore (ordinamento per metrica)
-    // e a diradare le etichette ci pensa la collision-avoidance — così una
-    // nazione molto popolosa ma con capitale "piccola" non viene nascosta.
-    // Stessa eccezione anche per la heatmap battaglia: lì sono rimasti in
-    // gioco pochi paesi selezionati per merito (quota di danno), sarebbe
-    // assurdo nasconderne uno perché ha la capitale piccola.
-    if (!metricMode && !heatmapIds) {
-      if (zoom < 2.5 && props.flagSize < 0.15) return;
-      if (zoom < 3.5 && props.flagSize < 0.08) return;
-    }
+  // Da lontano, in vista Alleanze, parlano i nomi dei blocchi: quelli delle
+  // nazioni arrivano avvicinandosi.
+  const items = state.coloringMode === 'blocs' && zoom < 2.8
+    ? [] : _currentLayout(sourceLabels, zoom, heatmapIds, isMobile, ctx);
+  if (_stepFades(items) && !_fadeRaf) {
+    _fadeRaf = requestAnimationFrame(() => { _fadeRaf = 0; drawLabels(); });
+  }
 
-    const pt = state.map.project([coords[0], coords[1]]);
+  _faded.forEach(({ a, dx, dy, item }) => {
+    const { m } = item, props = item.label.properties;
+    const pt = state.map.project(item.label.coordinates);
     if (pt.x < -100 || pt.x > W + 100 || pt.y < -60 || pt.y > H + 60) return;
+    pt.x += dx; pt.y += dy;
 
-    const nameStr = props.countryName?.toUpperCase() || '';
-    const baseSize = props.textSize || 10;
-    const scale = zoom < 2.5 ? 1.4 : zoom < 3 ? 1.3 : zoom < 4 ? 1.2 : zoom < 5 ? 1.0 : 0.9;
-    const fontSize = Math.round(baseSize * scale * mobileTextScale);
+    if (blocBBoxes.length && blocBBoxes.some(b => intersects({
+      xMin: pt.x - m.w / 2, xMax: pt.x + m.w / 2, yMin: pt.y + m.top, yMax: pt.y + m.top + m.h,
+    }, b))) return;
 
-    const nameFont = _nationLabelFont(fontSize);
-    const textWidth = _measure(ctx, nameStr, nameFont);
-    ctx.font = nameFont;
-
-    // Metrica (popolazione/danni) come seconda riga sotto il nome: entra nel
-    // box di collisione così il numero e il nome vivono e muoiono insieme.
-    let metric = null, numFontSize = 0, numFont = '', numWidth = 0;
-    if (metricMode) {
-      metric = _metricLabel(props.countryId);
-      if (metric) {
-        numFontSize = Math.max(9, Math.round(fontSize * 0.95));
-        numFont = `bold ${numFontSize}px "JetBrains Mono", monospace`;
-        numWidth = _measure(ctx, metric.text, numFont);
-      }
-    }
-
-    const halfW = Math.max(textWidth, numWidth) / 2 + 1;
-    const nationBox = {
-      xMin: pt.x - halfW,
-      xMax: pt.x + halfW,
-      yMin: pt.y - fontSize / 2 - 1,
-      yMax: pt.y + fontSize / 2 + 1 + (metric ? numFontSize + 3 : 0),
-    };
-
-    if (state.coloringMode === 'blocs' && blocBBoxes.some(b => intersects(nationBox, b))) return;
-    if (drawnBoxes.some(b => intersects(nationBox, b))) return;
-    drawnBoxes.push(nationBox);
-
-    const code = (props.countryCode || '').toLowerCase();
-    const fScale = zoom < 3 ? 1.5 : zoom < 4 ? 1.3 : zoom < 5 ? 1.1 : 1.0;
-    const flagW = Math.round(16 * fScale * mobileTextScale);
-    const flagH = Math.round(11 * fScale * mobileTextScale);
-    const cachedFlag = state.flagImageCache.get(code);
-    const totalH = (cachedFlag ? flagH + 2 : 0) + fontSize;
-    const startY = pt.y - totalH / 2;
-    if (cachedFlag) ctx.drawImage(cachedFlag, pt.x - flagW / 2, startY, flagW, flagH);
+    ctx.globalAlpha = a;
+    const startY = pt.y + m.top;
+    const cachedFlag = state.flagImageCache.get((props.countryCode || '').toLowerCase());
+    if (cachedFlag) ctx.drawImage(cachedFlag, pt.x - m.flagW / 2, startY, m.flagW, m.flagH);
 
     const cId = props.countryId;
     let textColor;
@@ -371,7 +308,8 @@ export function drawLabels() {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const textY = startY + (cachedFlag ? flagH + 2 : 0);
+    ctx.font = m.font;
+    const textY = startY + m.flagH + 2;
     // WarEra+ perf: shadowBlur tolto — drawLabels girava ~5-6 volte/sec per
     // sempre (trainato dall'animazione delle navi, che dal 2026-10-20 non
     // passa più da MapLibre: shipOverlay.js) e
@@ -381,22 +319,19 @@ export function drawLabels() {
     // alone morbido puramente decorativo sopra un contorno già netto.
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 3;
-    ctx.strokeText(nameStr, pt.x, textY);
     ctx.fillStyle = textColor;
-    ctx.fillText(nameStr, pt.x, textY);
+    m.lines.forEach((line, i) => ctx.strokeText(line, pt.x, textY + i * m.lineH));
+    m.lines.forEach((line, i) => ctx.fillText(line, pt.x, textY + i * m.lineH));
 
-    // Numero della metrica (popolazione/danni) sotto il nome — già validato
-    // dalla stessa collision-box del nome qui sopra.
-    if (metric) {
-      ctx.font = numFont;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      const numY = textY + fontSize + 2;
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 3;
-      ctx.strokeText(metric.text, pt.x, numY);
-      ctx.fillStyle = metric.color;
-      ctx.fillText(metric.text, pt.x, numY);
+    // WarEra+: il numero della vista sotto il nome, stessa etichetta e stesso
+    // riquadro. Sempre bianco: nel colore della sua fascia spariva sul
+    // territorio, che ha quello stesso colore.
+    if (m.text) {
+      ctx.font = m.numFont;
+      const numY = textY + m.lines.length * m.lineH + 1;
+      ctx.strokeText(m.text, pt.x, numY);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(m.text, pt.x, numY);
     }
     // ==================== BATTLE HEATMAP PERCENTUALE (sopra il nome) ====================
     if (state.coloringMode === 'battleHeatmap' && state.bonusHeatmap) {
@@ -410,9 +345,9 @@ export function drawLabels() {
         ctx.textBaseline = 'bottom';
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 3;
-        ctx.strokeText(txt, pt.x, textY - 4);
+        ctx.strokeText(txt, pt.x, startY - 2);
         ctx.fillStyle = b.side === 'attacker' ? '#ff9b9b' : '#9cc4ff';
-        ctx.fillText(txt, pt.x, textY - 4);
+        ctx.fillText(txt, pt.x, startY - 2);
       }
     } else if (state.coloringMode === 'battleHeatmap' && state.battleHeatmapData) {
       const data = state.battleHeatmapData;
@@ -431,7 +366,7 @@ export function drawLabels() {
         // WarEra+ perf: shadowBlur tolto, vedi nota sopra sul nome nazione.
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 3;
-        const pctY = textY - 4;
+        const pctY = startY - 2;   // sopra la bandiera, non addosso
         ctx.strokeText(`${pctFormatted}%`, pt.x, pctY);
         ctx.fillStyle = '#ffffff';
         ctx.fillText(`${pctFormatted}%`, pt.x, pctY);
@@ -488,6 +423,11 @@ function _drawBlocLabels(ctx, W, H) {
   const fontSize = Math.max(16, Math.min(40, 22 * (1 + (zoom - 2) * 0.18)) * vwScale);
   const blocFont = `bold ${fontSize}px "JetBrains Mono", monospace`;
   ctx.font = blocFont;
+  // WarEra+: il nome sta CENTRATO sul suo punto, come il riquadro con cui si
+  // evitano le sovrapposizioni: senza, partiva dal punto verso destra e finiva
+  // addosso ai nomi delle nazioni accanto.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   const MARGIN = Math.round(fontSize * 0.5);
 
   function intersects(a, b) {
