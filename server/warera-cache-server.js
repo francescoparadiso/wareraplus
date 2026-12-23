@@ -209,6 +209,7 @@ const {
 const {
   initDayHistory, snapshotDay, readDay, statoDayHistory, treasuryByDay, treasuryOfCountry, treasuryHistory,
 } = require('./dayHistory');
+const { apriArchivio } = require('./archivio');
 // WarEra+ (2026-11-20): la popolazione attiva nel tempo, mondo e nazioni.
 const { initPopulationHistory, snapshotPopulation, readPopulationHistory, statoPopulationHistory } = require('./populationHistory');
 // WarEra+ soldi bloccati negli ordini d'acquisto, per risorsa, unita' e
@@ -408,19 +409,38 @@ function readCache(name, fallback) {
 // legge e basta. Chi lo modifica (i poll, /visits) usa readCache.
 // ⚠️ Mai per file enormi letti di rado (bootstrap-raw-battles, 255 MB):
 // resterebbero in memoria per sempre.
-const _readMemo = new Map(); // name -> { key, data }
+// WarEra+ (2026-12-23): un file che nessuno chiede da MEMO_VITA_MS esce dalla
+// memoria e si riparsa alla prossima richiesta. Prima ci restava per sempre.
+const MEMO_VITA_MS = 20 * 60 * 1000;
+const _readMemo = new Map(); // name -> { key, data, usato, inAnticipo }
 
 function readCacheShared(name, fallback) {
   let st;
   try { st = fs.statSync(path.join(CACHE_DIR, `${name}.json`)); } catch { return fallback; }
   const key = `${st.mtimeMs}:${st.size}`;
   const hit = _readMemo.get(name);
-  if (hit && hit.key === key) return hit.data;
+  if (hit && hit.key === key) { hit.usato = Date.now(); return hit.data; }
   const data = readCache(name, undefined);   // file a metà scrittura: niente memo, si riprova
   if (data === undefined) return fallback;
-  _readMemo.set(name, { key, data });
+  _readMemo.set(name, { key, data, usato: Date.now() });
   return data;
 }
+
+/** Mette in memoria un dato PIU' FRESCO del file, senza riscriverlo: da qui in
+ *  poi readCacheShared risponde con questo. Chi lo chiama e' responsabile di
+ *  scriverlo prima o poi (oggi solo pollElections). Vuole che il file esista. */
+function shareCache(name, data) {
+  let st;
+  try { st = fs.statSync(path.join(CACHE_DIR, `${name}.json`)); } catch { return false; }
+  _readMemo.set(name, { key: `${st.mtimeMs}:${st.size}`, data, usato: Date.now(), inAnticipo: true });
+  return true;
+}
+
+setInterval(() => {
+  const soglia = Date.now() - MEMO_VITA_MS;
+  for (const [name, m] of _readMemo) if (!m.inAnticipo && m.usato < soglia) _readMemo.delete(name);
+  for (const [name, m] of _fileResponseMemo) if (m.usato < soglia) _fileResponseMemo.delete(name);
+}, 5 * 60 * 1000).unref();
 
 // `compact: true` (oggi il default, vedi writeCache) scrive senza
 // indentazione. Era nato per i file che crescono
@@ -436,7 +456,11 @@ function readCacheShared(name, fallback) {
 // si legge e si comprime UNA volta per versione (mtime+size) e poi si
 // servono i byte gia' pronti. Il contenuto e' identico: il file E' il JSON
 // che res.json avrebbe riprodotto.
-const _fileResponseMemo = new Map(); // name -> { key, raw, gz }
+// WarEra+ (2026-12-23): si tiene solo la versione COMPRESSA (la chiedono tutti
+// i browser); a chi non accetta gzip si scompatta al momento. Il parse di
+// controllo sul file intero non serve piu': writeCache scrive con rename,
+// un file a meta' non esiste. Resta il controllo del primo e dell'ultimo byte.
+const _fileResponseMemo = new Map(); // name -> { key, corpo, gzip, usato }
 
 function sendCacheFile(req, res, name, fallback) {
   const file = path.join(CACHE_DIR, `${name}.json`);
@@ -446,19 +470,24 @@ function sendCacheFile(req, res, name, fallback) {
   let memo = _fileResponseMemo.get(name);
   if (!memo || memo.key !== key) {
     let raw;
-    try { raw = fs.readFileSync(file); JSON.parse(raw); }
-    catch (err) { console.error(`Errore leggendo cache ${name}:`, err.message); return res.json(fallback); }
-    memo = { key, raw, gz: raw.length >= GZIP_MIN_BYTES ? zlib.gzipSync(raw) : null };
+    try {
+      raw = fs.readFileSync(file);
+      const intero = (raw[0] === 0x7b && raw.at(-1) === 0x7d) || (raw[0] === 0x5b && raw.at(-1) === 0x5d);
+      if (!intero) JSON.parse(raw);   // non e' {…} ne' […]: decide il parser
+    } catch (err) { console.error(`Errore leggendo cache ${name}:`, err.message); return res.json(fallback); }
+    const gzip = raw.length >= GZIP_MIN_BYTES;
+    memo = { key, gzip, corpo: gzip ? zlib.gzipSync(raw) : raw };
     _fileResponseMemo.set(name, memo);
   }
+  memo.usato = Date.now();
   res.set('Content-Type', 'application/json; charset=utf-8');
   res.set('Vary', 'Accept-Encoding');
   const wantsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-  if (wantsGzip && memo.gz) {
+  if (wantsGzip && memo.gzip) {
     res.set('Content-Encoding', 'gzip');
-    return res.send(memo.gz);
+    return res.send(memo.corpo);
   }
-  return res.send(memo.raw);
+  return res.send(memo.gzip ? zlib.gunzipSync(memo.corpo) : memo.corpo);
 }
 
 // WarEra+ perf (2026-10-14): compatto è diventato il DEFAULT. I file serviti
@@ -469,8 +498,18 @@ function sendCacheFile(req, res, name, fallback) {
 // rileggere un file a occhio passi `compact: false`.
 function writeCache(name, data, { compact = true } = {}) {
   const json = compact ? JSON.stringify(data) : JSON.stringify(data, null, 2);
-  fs.writeFileSync(path.join(CACHE_DIR, `${name}.json`), json);
+  // WarEra+ (2026-12-23): scrittura ATOMICA. Scrivere sul posto voleva dire che
+  // un arresto a meta' (o il SIGABRT di dicembre) lasciava l'archivio troncato,
+  // cioe' perso: readCache lo legge come illeggibile e il giro dopo riparte da
+  // zero. Con tmp + rename c'e' sempre o la versione di prima o quella nuova.
+  const file = path.join(CACHE_DIR, `${name}.json`);
+  fs.writeFileSync(`${file}.tmp`, json);
+  fs.renameSync(`${file}.tmp`, file);
 }
+
+// Gli archivi in sqlite (server/archivio.js): si aprono, e la prima volta si
+// migrano dai JSON, prima dei moduli che ci leggono dentro.
+apriArchivio(CACHE_DIR);
 
 // Il radar riceve gli attrezzi del server invece di duplicarli: trpcBatch
 // porta con sé retry, chunking e rate control già tarati. Va dopo la
@@ -514,7 +553,7 @@ initPriceHistory({
 });
 
 // La giornata storica: solo cache, nessuna chiamata.
-initDayHistory({ readCache, writeCache });
+initDayHistory({ readCache });
 
 // La popolazione nel tempo: solo cache (countries + ticker-history), nessuna chiamata.
 initPopulationHistory({ readCache, writeCache });
@@ -560,7 +599,7 @@ initCitizenMoves({ readCache, writeCache });
 
 // Storico politico: solo cache. I partiti glieli passa pollParties, i
 // governi il radar dei proxy.
-initPoliticalHistory({ readCache, writeCache });
+initPoliticalHistory({ readCache, readCacheShared, writeCache });
 
 // Lavoro e tasse: legge soltanto, non scrive niente.
 initLabourHistory({ readCache });
@@ -1556,6 +1595,10 @@ function isElectionResolved(electionData) {
   return status == null ? true : status === 'finished';
 }
 
+const ELECTIONS_SCRITTURA_MS = 15 * 60 * 1000;
+let _electionsScritteAlle = 0;
+let _electionsDaScrivere = false;
+
 async function pollElections() {
   try {
     const countriesCache = readCache('countries', null);
@@ -1571,10 +1614,11 @@ async function pollElections() {
     const results = await trpcBatch(calls, { useWorker: true });
     if (fullSweep && results.some(r => r != null)) _lastElectionsFullSweep = Date.now();
 
-    // ── ticker (invariato) ──
-    const storico = readCache('ticker-history', []);
-    const idEsistenti = new Set(storico.map(e => e.id));
-    const nuoviTicker = [];
+    // WarEra+ (2026-12-23): qui si accodavano anche le elezioni al ticker, e non
+    // c'e' mai entrata: il loro `timestamp` e' una stringa ISO, che il filtro di
+    // trimTickerHistory scartava. Ogni 3 minuti si leggevano e riscrivevano 13 MB
+    // per aggiungerne sempre "37 nuove" e buttarle. Il client le prende da
+    // /elections?open=1.
 
     // ── lista per nazione: UNIONE fra quanto già in cache e quanto tornato
     //    da questo giro (WarEra+, vedi mergeElectionLists) invece della
@@ -1588,8 +1632,10 @@ async function pollElections() {
     // viene scritto per intero ogni volta). Ora su fallimento si tiene il
     // dato precedente invece di azzerarlo — un chunk rate-limitato lascia le
     // nazioni coinvolte "ferme all'ultimo giro buono" invece che vuote.
-    const prevByCountry = readCache('elections-by-country', { data: {} }).data || {};
+    const prevByCountry = readCacheShared('elections-by-country', { data: {} }).data || {};
     const byCountry = {};
+    let cambiate = 0;      // elezioni diverse dal giro prima (voti, candidati…)
+    let struttura = false; // elezione nuova, o cambiata di stato: si scrive subito
 
     // ── quali electionId serve dettagliare in questo giro: non le ho mai
     //    scaricate, O l'ultima volta non erano ancora risolte ──
@@ -1611,24 +1657,18 @@ async function pollElections() {
       const items = fresh == null ? prev : mergeElectionLists(prev, fresh);
       byCountry[n._id] = items;
 
+      if (fresh) {
+        const prima = new Map(prev.map(e => [e?._id || e?.id, e]));
+        for (const item of fresh) {
+          const v = prima.get(item?._id || item?.id);
+          if (v && JSON.stringify(v) === JSON.stringify(item)) continue;
+          cambiate++;
+          if (!v || v.status !== item.status) struttura = true;
+        }
+      }
+
       items.forEach(item => {
         const id = item.id || item._id || `${n._id}-${item.startedAt || item.createdAt}`;
-
-        // WarEra+: il ticker guarda solo la finestra di ritenzione. Prima
-        // `items` erano le ultime 10 e la questione non si poneva; ora sono
-        // tutte, e senza questo filtro ogni giro riproporrebbe come "nuove"
-        // centinaia di elezioni vecchie che trimTickerHistory butterebbe
-        // comunque subito dopo.
-        const ts = Date.parse(item.startedAt || item.createdAt || 0);
-        const recente = !Number.isFinite(ts) || ts >= (Date.now() - TICKER_RETENTION_MS);
-
-        if (recente && !idEsistenti.has(id)) {
-          nuoviTicker.push({
-            id, category: 'election', // retrocompatibile: voci vecchie senza `category` restano implicitamente elezioni
-            timestamp: item.startedAt || item.createdAt || Date.now(),
-            countryId: n._id, raw: item,
-          });
-        }
 
         if (isElectionDetailResolved(id)) return; // chiusa e già su disco: non si tocca più
 
@@ -1648,14 +1688,22 @@ async function pollElections() {
       });
     });
 
-    // `compact: true` (WarEra+): con lo storico completo il file passa da
-    // ~1,6 MB a ~4,5 MB e viene riscritto ogni 3 minuti — l'indentazione
-    // sarebbe un terzo di quel peso, su un file che non legge nessun umano.
-    writeCache('elections-by-country', { fetchedAt: Date.now(), data: byCountry }, { compact: true });
-
-    const aggiornatoTicker = trimTickerHistory([...storico, ...nuoviTicker]);
-    writeCache('ticker-history', aggiornatoTicker, { compact: true });
-    console.log(`[poll] elections/ticker aggiornato (limit ${listLimit}${fullSweep ? ', passata completa' : ''}, +${nuoviTicker.length} nuove, ${dettagliDaLista} dettagli dalla lista, ${needsDetail.length} da scaricare)`);
+    // WarEra+ (2026-12-23): la lista (7 MB) si riscriveva ogni 3 minuti anche
+    // identica. Ora la versione fresca sta in memoria (chi legge vede sempre
+    // questa) e il file si riscrive quando c'e' un'elezione nuova o cambiata di
+    // stato, oppure al massimo ogni ELECTIONS_SCRITTURA_MS se e' cambiato altro
+    // (voti in corso). Un arresto in mezzo non perde niente: all'avvio parte la
+    // passata completa, che rilegge tutto da WarEra.
+    const lista = { fetchedAt: Date.now(), data: byCountry };
+    if (cambiate) _electionsDaScrivere = true;
+    const scrivi = struttura || (_electionsDaScrivere && Date.now() - _electionsScritteAlle > ELECTIONS_SCRITTURA_MS);
+    if (scrivi || !shareCache('elections-by-country', lista)) {
+      writeCache('elections-by-country', lista);
+      shareCache('elections-by-country', lista);
+      _electionsScritteAlle = Date.now();
+      _electionsDaScrivere = false;
+    }
+    console.log(`[poll] elections aggiornato (limit ${listLimit}${fullSweep ? ', passata completa' : ''}, ${cambiate} cambiate${scrivi ? ', file scritto' : ''}, ${dettagliDaLista} dettagli dalla lista, ${needsDetail.length} da scaricare)`);
 
     // ── dettaglio: batch separato, solo per candidatura/voto ancora aperti
     //    o mai scaricati — le elezioni già chiuse non arrivano mai qui ──
@@ -3080,7 +3128,6 @@ function playstyleIndex() {
 // browser ne farebbe 300-400 pagine da solo; qui sono gia' in memoria
 // (server/fullRanking.js). 503 finche' il primo giro non e' finito: il client
 // ripiega sui primi 100 e lo dichiara.
-const _fullRankingGz = new Map(); // type -> { at, gz }
 app.get('/ranking-full', (req, res) => {
   const type = String(req.query.type || '');
   if (!FULL_RANKING_TYPES.includes(type)) return res.status(400).json({ error: 'tipo non previsto' });
@@ -3089,18 +3136,13 @@ app.get('/ranking-full', (req, res) => {
     getFullRanking(type).catch(() => {});
     return res.status(503).json({ error: 'classifica in preparazione' });
   }
-  // Il corpo e' gia' JSON: si comprime una volta per versione, non a richiesta.
+  // Il corpo e' gia' compresso, uno per versione (vedi fullRanking.js).
   res.set('Content-Type', 'application/json; charset=utf-8');
   res.set('Vary', 'Accept-Encoding');
   res.set('Cache-Control', 'public, max-age=300');
-  if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.send(e.body);
-  let z = _fullRankingGz.get(type);
-  if (!z || z.at !== e.at) {
-    z = { at: e.at, gz: zlib.gzipSync(Buffer.from(e.body, 'utf-8')) };
-    _fullRankingGz.set(type, z);
-  }
+  if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.send(zlib.gunzipSync(e.gz));
   res.set('Content-Encoding', 'gzip');
-  return res.send(z.gz);
+  return res.send(e.gz);
 });
 
 app.get('/users-lite', async (req, res) => {

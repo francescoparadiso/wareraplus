@@ -213,7 +213,9 @@ function _overviewOf(list, now) {
 
 function refreshElections(force = false) {
   if (!deps) return null;
-  const cache = readCache('elections-by-country', { fetchedAt: null, data: {} });
+  // Condivisa e in sola lettura: la lista piu' fresca sta in memoria, il file la
+  // segue con calma (vedi pollElections).
+  const cache = (deps.readCacheShared || deps.readCache)('elections-by-country', { fetchedAt: null, data: {} });
   if (!force && _el && _el.fetchedAt === cache.fetchedAt) return _el;
   const now = Date.now();
   const byCountry = {};

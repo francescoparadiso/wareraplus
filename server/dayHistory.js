@@ -44,21 +44,19 @@
    una seconda contabilita'.
    ═══════════════════════════════════════════════════════════════════════ */
 
+const { q, tx, getMeta, setMeta, scriviGiorno } = require('./archivio');
+
 let deps = null;
 
 const FILE_DIPL = 'day-history-diplomacy';
 const FILE_BATT = 'day-history-battles';
 const TZ = 'Europe/Rome';
 
-// Poco più di un anno: la serie importata parte dal 13 aprile 2026 e da lì
-// cresce di ~180 righe di diplomazia e ~50 di battaglie al giorno.
-const RETENTION_GIORNI = 400;
-
-// I due file si rileggono ad ogni richiesta del client, e sono di qualche
-// megabyte: la copia in memoria evita di riparsarli ogni volta. È sicuro
-// perché l'unico che li scrive è questo processo, e la scrittura passa
-// sempre da _write().
-const _mem = new Map(); // nome file → oggetto
+// Finestra predefinita delle serie del tesoro. NON è una potatura: fino al
+// 2026-12-23 i giorni oltre i 400 si buttavano, perché l'archivio stava
+// tutto in memoria. Da allora sta in sqlite (server/archivio.js), si legge
+// un giorno alla volta, e non si butta più niente.
+const FINESTRA_GIORNI = 400;
 
 function initDayHistory(tools) {
   deps = tools;
@@ -72,34 +70,26 @@ function initDayHistory(tools) {
 // anche i giorni già salvati male si sistemano da soli.
 const idPatto = (p) => (typeof p === 'string' ? p : p?.partner || null);
 
-function _read(nome) {
-  if (_mem.has(nome)) return _mem.get(nome);
-  const store = deps.readCache(nome, { fetchedAt: null, startedAt: null, days: {} });
-  if (!store.days) store.days = {};
-  _mem.set(nome, store);
-  if (nome === FILE_DIPL && _riparaPatti(store)) _write(nome, store);
-  return store;
-}
-
-/** Riscrive a id i patti salvati come oggetti. true se ha cambiato qualcosa. */
-function _riparaPatti(store) {
-  let giorni = 0;
-  for (const righe of Object.values(store.days)) {
-    let toccato = false;
-    for (const r of righe || []) {
-      if (!Array.isArray(r?.[2]) || r[2].every((p) => typeof p === 'string')) continue;
-      r[2] = r[2].map(idPatto).filter(Boolean).sort();
-      toccato = true;
-    }
-    if (toccato) giorni += 1;
+/** I patti salvati come oggetti tornano id (vedi sopra). Cambia `righe` sul posto. */
+function _riparaPatti(righe) {
+  for (const r of righe || []) {
+    if (Array.isArray(r?.[2]) && r[2].some((p) => typeof p !== 'string')) r[2] = r[2].map(idPatto).filter(Boolean).sort();
   }
-  if (giorni) console.log(`[day-history] patti riportati a id in ${giorni} giorni`);
-  return giorni > 0;
+  return righe;
 }
 
-function _write(nome, store) {
-  _mem.set(nome, store);
-  deps.writeCache(nome, store, { compact: true });
+/** Un giorno dell'archivio, o null. */
+function _leggi(nome, giorno) {
+  const r = q('SELECT json FROM day_history WHERE kind = ? AND day = ?').get(nome, giorno);
+  return r ? JSON.parse(r.json) : null;
+}
+
+function _scrivi(nome, giorno, righe) {
+  tx(() => {
+    scriviGiorno(nome, giorno, righe);
+    setMeta(`${nome}:fetchedAt`, Date.now());
+    if (!getMeta(`${nome}:startedAt`)) setMeta(`${nome}:startedAt`, Date.now());
+  });
 }
 
 /** Il giorno italiano, come `/daily-damage` e lo scatto della ricchezza. */
@@ -112,11 +102,6 @@ function giornoMeno(giorno, quanti) {
   const d = new Date(`${giorno}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - quanti);
   return d.toISOString().slice(0, 10);
-}
-
-function _pota(store, oggi) {
-  const taglio = giornoMeno(oggi, RETENTION_GIORNI);
-  for (const giorno of Object.keys(store.days)) if (giorno < taglio) delete store.days[giorno];
 }
 
 /**
@@ -150,12 +135,7 @@ function snapshotDay() {
     n?.rankings?.countryWealth?.value ?? null,
   ]);
 
-  const storeD = _read(FILE_DIPL);
-  storeD.days[oggi] = righeDipl;
-  storeD.fetchedAt = Date.now();
-  if (!storeD.startedAt) storeD.startedAt = Date.now();
-  _pota(storeD, oggi);
-  _write(FILE_DIPL, storeD);
+  _scrivi(FILE_DIPL, oggi, righeDipl);
 
   // ── battaglie aperte ────────────────────────────────────────────────
   // Schema della riga, valido anche per l'import (import/battaglie.js):
@@ -188,21 +168,14 @@ function snapshotDay() {
     ];
   });
 
-  const storeB = _read(FILE_BATT);
-  storeB.days[oggi] = righeBatt;
-  storeB.fetchedAt = Date.now();
-  if (!storeB.startedAt) storeB.startedAt = Date.now();
-  _pota(storeB, oggi);
-  _write(FILE_BATT, storeB);
+  _scrivi(FILE_BATT, oggi, righeBatt);
 
   console.log(`[day-history] scatto ${oggi}: ${righeDipl.length} nazioni, ${righeBatt.length} battaglie aperte`);
 }
 
 /** Il giorno più vecchio presente, o null. */
-function _primoGiorno(store) {
-  let primo = null;
-  for (const giorno of Object.keys(store.days)) if (!primo || giorno < primo) primo = giorno;
-  return primo;
+function _primoGiorno(nome) {
+  return q('SELECT MIN(day) AS d FROM day_history WHERE kind = ?').get(nome).d ?? null;
 }
 
 /* WarEra+ (2026-10-11) — la REGIONE di ogni battaglia, per le frecce
@@ -236,17 +209,16 @@ function _regionOf(battleId) {
  * e non un blocco unico da tre mesi.
  */
 function readDay(giorno) {
-  const storeD = _read(FILE_DIPL);
-  const storeB = _read(FILE_BATT);
   const chiesto = /^\d{4}-\d{2}-\d{2}$/.test(giorno || '') ? giorno : giornoDi();
+  const battaglie = _leggi(FILE_BATT, chiesto);
   return {
     day: chiesto,
-    diplomacy: storeD.days[chiesto] || null,
-    battles: storeB.days[chiesto] ? storeB.days[chiesto].map(r => [...r.slice(0, 12), _regionOf(r[0])]) : null,
+    diplomacy: _riparaPatti(_leggi(FILE_DIPL, chiesto)),
+    battles: battaglie ? battaglie.map(r => [...r.slice(0, 12), _regionOf(r[0])]) : null,
     // Da quando in qua c'è qualcosa: prima di questo giorno una risposta
     // vuota significa "non stavo guardando", e il client lo dice invece di
     // mostrare una nazione senza né guerre né patti.
-    coverageFrom: { diplomacy: _primoGiorno(storeD), battles: _primoGiorno(storeB) },
+    coverageFrom: { diplomacy: _primoGiorno(FILE_DIPL), battles: _primoGiorno(FILE_BATT) },
   };
 }
 
@@ -259,20 +231,9 @@ function readDay(giorno) {
  * un crollo.
  */
 function treasuryByDay(giorni = 90) {
-  const store = _read(FILE_DIPL);
   const da = giornoMeno(giornoDi(), Math.max(1, giorni));
-  const out = [];
-  for (const [giorno, righe] of Object.entries(store.days)) {
-    if (giorno < da) continue;
-    let somma = 0;
-    let n = 0;
-    for (const r of righe || []) {
-      const v = r?.[4];
-      if (Number.isFinite(v)) { somma += v; n++; }
-    }
-    if (n) out.push([giorno, Math.round(somma), n]);
-  }
-  return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return q('SELECT day, SUM(v) AS s, COUNT(v) AS n FROM day_treasury WHERE day >= ? GROUP BY day HAVING n > 0 ORDER BY day').all(da)
+    .map((r) => [r.day, Math.round(r.s), r.n]);
 }
 
 /**
@@ -282,16 +243,9 @@ function treasuryByDay(giorni = 90) {
  * in cui la nazione non c'è o non ha il valore semplicemente non compare.
  */
 function treasuryOfCountry(countryId, giorni = 90) {
-  const store = _read(FILE_DIPL);
   const da = giornoMeno(giornoDi(), Math.max(1, giorni));
-  const out = [];
-  for (const [giorno, righe] of Object.entries(store.days)) {
-    if (giorno < da) continue;
-    const r = (righe || []).find(x => x?.[0] === countryId);
-    const v = r?.[4];
-    if (Number.isFinite(v)) out.push([giorno, Math.round(v)]);
-  }
-  return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return q('SELECT day, v FROM day_treasury WHERE cid = ? AND day >= ? AND v IS NOT NULL ORDER BY day').all(countryId || '', da)
+    .map((r) => [r.day, Math.round(r.v)]);
 }
 
 /* WarEra+ (2026-11-22) — il tesoro giorno per giorno di un GRUPPO di
@@ -314,27 +268,22 @@ function treasuryOfCountry(countryId, giorni = 90) {
    Risposta: { countryIds, days: ['YYYY-MM-DD'…], series: { id: [v|null…] },
    coverageFrom }. `countryIds` ripetuto, come /damage-timeline: è come il
    client riconosce una risposta vera. */
-function treasuryHistory(ids, giorni = RETENTION_GIORNI) {
-  const store = _read(FILE_DIPL);
+function treasuryHistory(ids, giorni = FINESTRA_GIORNI) {
   const voluti = [...new Set((ids || []).filter(Boolean))];
   const da = giornoMeno(giornoDi(), Math.max(1, giorni));
+  const coverageFrom = q('SELECT MIN(day) AS d FROM day_treasury WHERE v IS NOT NULL').get().d ?? null;
 
-  let coverageFrom = null;
-  for (const [giorno, righe] of Object.entries(store.days)) {
-    if ((righe || []).some(r => Number.isFinite(r?.[4])) && (!coverageFrom || giorno < coverageFrom)) coverageFrom = giorno;
-  }
-
-  const days = Object.keys(store.days)
-    .filter(g => g >= da && coverageFrom && g >= coverageFrom && (store.days[g] || []).length)
-    .sort();
-  const series = Object.fromEntries(voluti.map(id => [id, []]));
-  for (const giorno of days) {
-    const perId = new Map();
-    for (const r of store.days[giorno]) if (r?.[0]) perId.set(r[0], r[4]);
-    for (const id of voluti) {
-      if (!perId.has(id)) { series[id].push(0); continue; }
-      const v = perId.get(id);
-      series[id].push(Number.isFinite(v) ? Math.round(v) : null);
+  // I giorni con almeno una nazione, dal primo che ha un tesoro in poi.
+  const days = coverageFrom
+    ? q('SELECT DISTINCT day FROM day_treasury WHERE day >= ? ORDER BY day').all(da > coverageFrom ? da : coverageFrom).map((r) => r.day)
+    : [];
+  const posto = new Map(days.map((g, i) => [g, i]));
+  const series = {};
+  for (const id of voluti) {
+    const s = series[id] = new Array(days.length).fill(0);   // assente quel giorno = 0, vedi sopra
+    if (!days.length) continue;
+    for (const r of q('SELECT day, v FROM day_treasury WHERE cid = ? AND day >= ?').all(id, days[0])) {
+      s[posto.get(r.day)] = r.v == null ? null : Math.round(r.v);
     }
   }
   return { countryIds: voluti, days, series, coverageFrom };
@@ -342,33 +291,14 @@ function treasuryHistory(ids, giorni = RETENTION_GIORNI) {
 
 /** Per /health. */
 function statoDayHistory() {
-  const storeD = _read(FILE_DIPL);
-  const storeB = _read(FILE_BATT);
-  const giorniD = Object.keys(storeD.days);
-  const giorniB = Object.keys(storeB.days);
+  const di = (nome) => q('SELECT COUNT(*) AS giorni, MIN(day) AS primo, MAX(day) AS ultimo FROM day_history WHERE kind = ?').get(nome);
+  const scatto = getMeta(`${FILE_DIPL}:fetchedAt`);
   return {
-    diplomazia: {
-      giorni: giorniD.length,
-      primo: _primoGiorno(storeD),
-      ultimo: giorniD.length ? giorniD.sort().at(-1) : null,
-    },
-    battaglie: {
-      giorni: giorniB.length,
-      primo: _primoGiorno(storeB),
-      ultimo: giorniB.length ? giorniB.sort().at(-1) : null,
-    },
-    ultimoScatto: storeD.fetchedAt ? new Date(storeD.fetchedAt).toISOString() : null,
-    retentionDays: RETENTION_GIORNI,
+    diplomazia: { ...di(FILE_DIPL) },
+    battaglie: { ...di(FILE_BATT) },
+    ultimoScatto: scatto ? new Date(scatto).toISOString() : null,
+    retentionDays: null,   // non si pota
   };
-}
-
-/** Serve agli script di import: dopo aver scritto i file da fuori, la
- *  copia in memoria di questo processo è vecchia. In pratica non capita
- *  (l'import gira mentre il server è su, ma i file li rilegge al riavvio),
- *  ed è qui perché il giorno che capita il sintomo sarebbe "ho importato e
- *  non si vede niente". */
-function forgetDayHistoryCache() {
-  _mem.clear();
 }
 
 module.exports = {
@@ -379,5 +309,4 @@ module.exports = {
   treasuryByDay,
   treasuryOfCountry,
   treasuryHistory,
-  forgetDayHistoryCache,
 };

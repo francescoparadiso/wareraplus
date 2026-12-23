@@ -101,6 +101,7 @@ if [ -d "$CACHE_DIR" ]; then
       --exclude='gear-market.sqlite*' \
       --exclude='player-parts.sqlite*' \
       --exclude='donations.sqlite*' \
+      --exclude='archivio.sqlite*' \
       --exclude='battle-timeline' \
       -C "$(dirname "$CACHE_DIR")" "$(basename "$CACHE_DIR")" \
     | "${ZSTD[@]}" -o "$WORK/cache.tar.zst"
@@ -162,6 +163,9 @@ fi
 # prenderebbe a metà.
 salva_sqlite "$CACHE_DIR" player-parts player-parts.sqlite
 salva_sqlite "$CACHE_DIR" donations donations.sqlite
+# Gli archivi che stavano nei JSON (server/archivio.js): diplomazia e battaglie
+# giorno per giorno, danni, ticker, spostamenti. NON si rifanno.
+salva_sqlite "$CACHE_DIR" archivio archivio.sqlite
 
 # ── 3. Cosa c'era dentro, in chiaro ────────────────────────────────────
 # Un backup che non dice cosa contiene si scopre incompleto il giorno in
@@ -177,7 +181,7 @@ salva_sqlite "$CACHE_DIR" donations donations.sqlite
   [ "$PER_BUCKET" = 1 ] && echo "  battle-timeline/ non è qui: sta nella cartella battle-timeline/ del bucket."
   echo
   echo "## righe negli archivi che non si rifanno"
-  for f in money-transfers price-history order-money player-money-days day-history-diplomacy day-history-battles labour-history; do
+  for f in money-transfers price-history order-money player-money-days labour-history; do
     [ -f "$CACHE_DIR/$f.json" ] && echo "  $f.json  $(du -h "$CACHE_DIR/$f.json" | cut -f1)"
   done
   [ -d "$CACHE_DIR/battle-timeline" ] && echo "  battle-timeline/  $(ls "$CACHE_DIR/battle-timeline" | wc -l) battaglie"

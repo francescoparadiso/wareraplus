@@ -45,8 +45,16 @@ const TTL_MS = {
 };
 const TYPES = Object.keys(TTL_MS);
 
+const zlib = require('zlib');
+
 let deps = null;                 // { trpcBatch }
-const _cache = new Map();        // type -> { at, count, complete, items, body }
+// WarEra+ (2026-12-23): in memoria resta SOLO il corpo gia' compresso che va
+// al browser (~1 MB a classifica). Prima c'erano anche le righe come oggetti,
+// il JSON in chiaro e un secondo gzip nella rotta: ~32 MB fissi per dati che
+// il server rilegge ogni mezz'ora (tornei) o una volta al giorno. Chi vuole
+// le righe chiama `e.items`, che le ricava ogni volta: si legge UNA volta e
+// si tiene la variabile, non si chiama in un ciclo.
+const _cache = new Map();        // type -> { at, count, complete, n, gz, get items() }
 const _inflight = new Map();     // type -> Promise
 let _lastError = null;
 
@@ -94,7 +102,13 @@ async function fetchAll(type) {
     rows: items.map(x => ({ u: x.user, c: x.country, m: x.mu, v: x.value, r: x.rank })),
   });
   console.log(`[full-ranking] ${type}: ${items.length}/${count ?? '?'} righe in ${Math.round((at - t0) / 1000)} s${complete ? '' : ' (INCOMPLETA)'}`);
-  return { at, count, complete, items, body };
+  return {
+    at, count, complete, n: items.length, gz: zlib.gzipSync(body),
+    get items() {
+      return JSON.parse(zlib.gunzipSync(this.gz)).rows
+        .map(x => ({ user: x.u, country: x.c, mu: x.m, value: x.v, rank: x.r }));
+    },
+  };
 }
 
 /**
@@ -146,7 +160,7 @@ function fullRankingHealth() {
   const out = {};
   for (const type of TYPES) {
     const e = _cache.get(type);
-    out[type] = e ? { righe: e.items.length, count: e.count, complete: e.complete, at: new Date(e.at).toISOString() } : null;
+    out[type] = e ? { righe: e.n, count: e.count, complete: e.complete, at: new Date(e.at).toISOString() } : null;
   }
   return { ...out, inCorso: [..._inflight.keys()], ultimoErrore: _lastError };
 }

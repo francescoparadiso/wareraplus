@@ -111,10 +111,10 @@ async function one(proc, input) {
 async function refreshWeekly(force = false) {
   if (!force && _weekly && Date.now() - _weeklyAt < WEEKLY_TTL_MS) return false;
   const e = await deps.fullRanking('weeklyUserDamages', force ? { maxAgeMs: 5 * 60 * 1000 } : undefined);
-  const items = e?.items;
-  if (!Array.isArray(items) || !items.length) throw new Error('classifica settimanale vuota');
-  if (!e.complete) throw new Error(`classifica settimanale incompleta (${items.length})`);
+  if (!e?.n) throw new Error('classifica settimanale vuota');
+  if (!e.complete) throw new Error(`classifica settimanale incompleta (${e.n})`);
   if (_weekly && e.at === _weeklyAt) return false;
+  const items = e.items;   // si ricava adesso (vedi fullRanking.js): dopo i controlli, una volta
   _weekly = new Map(items.filter(x => x.user).map(x => [x.user, Number(x.value) || 0]));
   _weeklyAt = e.at;
   _rolling = null;
