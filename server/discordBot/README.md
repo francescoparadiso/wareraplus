@@ -287,7 +287,7 @@ il bot del live e quello del dev sono due applicazioni diverse.
 
 ## 2. Sul VPS 1 — attivare le rotte `/bot`
 
-Un segreto casuale in `ecosystem.config.js` **sul VPS** (mai nel repo), uno per
+Un segreto casuale in `/etc/warera/` **sul VPS** (mai nel repo), uno per
 istanza di plusApi (live e dev):
 
 ```bash

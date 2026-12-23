@@ -23,8 +23,8 @@ ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
    && cd ~/warera-plus-api && npm init -y && npm i express cors"
 ```
 
-Poi `~/warera-plus-api/ecosystem.config.js` **sul VPS**, mai nel repo — è
-l'unico file che contiene segreti:
+Poi i servizi e il loro ambiente, che contiene i segreti: solo **sul VPS**, mai
+nel repo.
 
 Dal 2026-12-23 sono due servizi systemd (`warera-plus-api` sulla 3002,
 `warera-plus-api-dev` sulla 3003; prima li teneva pm2, e `ecosystem.config.js` non lo
@@ -261,7 +261,7 @@ schede segrete da lì esistono solo rimescolate dentro `votazione.result`.
 Porta server-a-server per il bot che gira sul **secondo VPS**
 (`server/discordBot/`, che ha il suo README). Autenticata da un segreto
 condiviso, **`BOT_TOKEN`**, nell'`env` di ogni istanza in
-`ecosystem.config.js` (uno per live, uno per dev: `openssl rand -hex 32`).
+`/etc/warera/<servizio>.env` (uno per live, uno per dev: `openssl rand -hex 32`).
 Senza `BOT_TOKEN` tutte le rotte `/bot/*` rispondono 503 e il tool funziona
 come prima, con i webhook.
 
