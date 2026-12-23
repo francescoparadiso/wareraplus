@@ -6,6 +6,9 @@ testa a `index.js`; qui c'è solo come si mette in piedi e come si aggiorna.
 
 | | live | dev |
 |---|---|---|
+| macchina | VPS 1 (`79.72.45.17`) | **VPS 2** (`10.0.0.10`), dal 2026-12-23 |
+| cartella | `~/warera-plus-api` | `/opt/warera-plus-api-dev` |
+| ambiente | `/etc/warera/warera-plus-api.env` | `/etc/warera-plus-api-dev.env` |
 | porta (solo `127.0.0.1`) | 3002 | 3003 |
 | cartella dati | `data/` | `data-dev/` |
 | percorso pubblico | `/warera-plus-api/` | `/warera-plus-api-dev/` |
@@ -14,6 +17,14 @@ testa a `index.js`; qui c'è solo come si mette in piedi e come si aggiorna.
 
 ⚠️ Come il cache-server, **non si deploya da Vercel**: il push su `dev` o
 `main` pubblica solo il client. Questo va copiato a mano sul VPS.
+
+**Il dev sta sul VPS 2** (sul VPS 1 la memoria serve al cache-server). L'indirizzo
+pubblico è lo stesso di prima: nginx del VPS 1 inoltra `/warera-plus-api-dev/` in
+rete privata a Caddy del VPS 2 (`plus-dev.129-152-5-28.sslip.io`, che accetta solo
+`10.0.0.149`), e Caddy alla 3003. La 3003 in rete privata è chiusa dalle regole di
+Oracle, per questo passa da Caddy. Il dev legge il cache-server dall'indirizzo
+pubblico (`CACHE_BASE`), non dalla loopback. I dati di prima dello spostamento sono
+rimasti sul VPS 1 in `~/warera-plus-api/data-dev.spostato-20261223`.
 
 ## Primo impianto (una volta sola)
 
@@ -26,9 +37,9 @@ ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
 Poi i servizi e il loro ambiente, che contiene i segreti: solo **sul VPS**, mai
 nel repo.
 
-Dal 2026-12-23 sono due servizi systemd (`warera-plus-api` sulla 3002,
-`warera-plus-api-dev` sulla 3003; prima li teneva pm2, e `ecosystem.config.js` non lo
-legge più nessuno). L'ambiente sta in `/etc/warera/<servizio>.env`, di root, 600:
+Dal 2026-12-23 sono due servizi systemd (`warera-plus-api` sulla 3002 del VPS 1,
+`warera-plus-api-dev` sulla 3003 del VPS 2; prima li teneva pm2, e `ecosystem.config.js` non lo
+legge più nessuno). L'ambiente sta nei file della tabella qui sopra, di root, 600:
 
 ```ini
 WP_ENV="live"
@@ -68,7 +79,19 @@ location /warera-plus-api/ {
 }
 ```
 
-piu' la gemella `/warera-plus-api-dev/` verso la 3003. Prima di ricaricare,
+e la gemella per il dev, verso Caddy del VPS 2:
+
+```nginx
+location /warera-plus-api-dev/ {
+    proxy_pass https://10.0.0.10/;
+    proxy_ssl_server_name on;
+    proxy_ssl_name plus-dev.129-152-5-28.sslip.io;
+    proxy_set_header Host plus-dev.129-152-5-28.sslip.io;
+    # … X-Real-IP, X-Forwarded-*, proxy_buffering e proxy_read_timeout come sopra
+}
+```
+
+Prima di ricaricare,
 sempre `sudo nginx -t`: una config rotta porterebbe giu' anche il
 cache-server, che sta nello stesso file.
 
@@ -245,8 +268,8 @@ segreta, voti finti dei membri veri del congresso, scrutinio fra pochi
 minuti). Solo sul dev: con `WP_ENV=live` o `DATA_DIR=./data` si rifiuta.
 
 ```bash
-ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
-  "cd warera-plus-api && DATA_DIR=./data-dev WP_ENV=dev node --disable-warning=ExperimentalWarning votazioniFinte.js --tra 3"
+# sul VPS 2
+cd /opt/warera-plus-api-dev && sudo -u warera-dev DATA_DIR=./data-dev WP_ENV=dev node --disable-warning=ExperimentalWarning votazioniFinte.js --tra 3
 ```
 
 Cinque tabelle nuove dalla `CREATE TABLE IF NOT EXISTS`, nessuna migrazione.
@@ -347,8 +370,20 @@ ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
 
 ```bash
 ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
-  "sudo systemctl restart warera-plus-api warera-plus-api-dev && sleep 5 && journalctl -u warera-plus-api-dev -n 20 --no-pager"
+  "sudo systemctl restart warera-plus-api && sleep 5 && journalctl -u warera-plus-api -n 20 --no-pager"
 ```
+
+Il **dev**, che va aggiornato e provato PRIMA, sta sul VPS 2 (dalla cartella
+`../Server`: il percorso della chiave deve essere relativo):
+
+```bash
+K=ssh-key-2026-08-18.key; P="ssh -i $K -W %h:%p ubuntu@79.72.45.17"
+tar -C ../wareraplus/server/plusApi -czf - --exclude=node_modules --exclude='*.md' . | ssh -i $K -o "ProxyCommand=$P" ubuntu@10.0.0.10 \
+  "sudo tar -xzf - --no-same-owner -C /opt/warera-plus-api-dev && cd /opt/warera-plus-api-dev && for f in *.js; do node --check \$f || exit 1; done && sudo systemctl restart warera-plus-api-dev && sleep 5 && sudo journalctl -u warera-plus-api-dev -n 20 --no-pager"
+```
+
+Backup del dev: `backup-dev.sh` ogni notte sul VPS 2 (`data-dev/backup/`, 14 copie),
+senza la classifica della ricchezza, che è la stessa del live.
 
 I segreti e gli origin si cambiano in `/etc/warera/<servizio>.env`
 (`sudo nano …`) e valgono dal riavvio: lo stesso comando qui sopra.

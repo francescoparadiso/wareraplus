@@ -68,7 +68,8 @@ su un VPS che ne ha 954, per fare quello che systemd fa già.
 |---|---|---|---|
 | `warera-cache` | `~/warera-cache-server` | 3001 | `/etc/warera/warera-cache.env` |
 | `warera-plus-api` | `~/warera-plus-api` | 3002 | `/etc/warera/warera-plus-api.env` |
-| `warera-plus-api-dev` | `~/warera-plus-api` | 3003 | `/etc/warera/warera-plus-api-dev.env` |
+
+`warera-plus-api-dev` dal 2026-12-23 sta sul **VPS 2**: vedi `plusApi/README.md`.
 
 ```bash
 systemctl status warera-cache                  # vivo? da quando? quanta memoria?

@@ -19,7 +19,8 @@
 #                         .json.gz e non cambiano più (uno per battaglia
 #                         chiusa), quindi nel bucket si caricano una volta
 #                         sola e qui il tar non li ricomprime
-#    plus / plus-dev      i due database di plusApi (live e dev)
+#    plus                 il database di plusApi live. Quello dev dal 2026-12-23
+#                         sta sul VPS 2 e si copia da sé (plusApi/backup-dev.sh)
 #    donations, player-parts   i due sqlite della cache
 #  NON salva `bootstrap-raw-battles.json` (244 MB di risposte grezze che il
 #  bootstrap notturno riscarica da solo, vedi battleArchive.js) né
@@ -47,12 +48,7 @@
 #
 #  ── PER_BUCKET=1 ──────────────────────────────────────────────────────
 #  Lo passa backup-bucket.sh. La copia per il bucket:
-#    · non ha battle-timeline.tar (la carica a parte, una volta per file);
-#    · ha il database dev SENZA le righe di wealth_snapshot: è la stessa
-#      classifica mondiale che il live fotografa, presa due volte, e da
-#      sola faceva metà del peso del dev (decisione del 2026-12-04). Un dev
-#      ripristinato se la ricopia dal live. Le copie locali in ~/backup
-#      (cron della domenica) restano intere.
+#    · non ha battle-timeline.tar (la carica a parte, una volta per file).
 #
 #  ── USO ───────────────────────────────────────────────────────────────
 #    ./backup.sh              → una copia in ~/backup/, ruota le vecchie
@@ -72,7 +68,6 @@ COPIE_DA_TENERE="${COPIE_DA_TENERE:-4}"
 PER_BUCKET="${PER_BUCKET:-0}"
 CACHE_DIR="$HOME/warera-cache-server/cache"
 PLUS_DIR="$HOME/warera-plus-api/data"
-PLUS_DEV_DIR="$HOME/warera-plus-api/data-dev"
 # -T1 e finestra 2^25: tetto di ~80 MB di RAM (vedi la testata).
 ZSTD=(nice -n 19 zstd -q -T1 -9 --long=25)
 
@@ -153,11 +148,6 @@ salva_sqlite() {
 # I due indici che plusApi/db.js ricrea all'avvio: 228 MB su 558.
 SENZA_INDICI='DROP INDEX IF EXISTS idx_wealth_mu_slot; DROP INDEX IF EXISTS idx_wealth_user_slot;'
 salva_sqlite "$PLUS_DIR" plus plus.sqlite "$SENZA_INDICI"
-if [ "$PER_BUCKET" = 1 ]; then
-  salva_sqlite "$PLUS_DEV_DIR" plus-dev plus.sqlite "$SENZA_INDICI DELETE FROM wealth_snapshot;"
-else
-  salva_sqlite "$PLUS_DEV_DIR" plus-dev plus.sqlite "$SENZA_INDICI"
-fi
 # Gli sqlite della cache: il giro mattutino della ricchezza per categoria
 # (05:00-07:00 italiane) e le donazioni scrivono a blocchi, il tar li
 # prenderebbe a metà.
@@ -177,7 +167,6 @@ salva_sqlite "$CACHE_DIR" archivio archivio.sqlite
   echo "  tar -I zstd -xf cache.tar.zst        zstd -d plus.sqlite.zst"
   echo "  Nei plus.sqlite mancano idx_wealth_mu_slot e idx_wealth_user_slot:"
   echo "  plusApi li ricrea da solo al primo avvio."
-  [ "$PER_BUCKET" = 1 ] && echo "  plus-dev.sqlite è SENZA le righe di wealth_snapshot (stessa classifica del live)."
   [ "$PER_BUCKET" = 1 ] && echo "  battle-timeline/ non è qui: sta nella cartella battle-timeline/ del bucket."
   echo
   echo "## righe negli archivi che non si rifanno"

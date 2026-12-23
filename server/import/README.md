@@ -55,7 +55,7 @@ scp -i ../serverOracle/ssh-key-2026-08-18.key server/plusApi/wealth.js server/pl
 percorsi di default (`cache/` e `data/plus.sqlite`) sono già giusti.
 
 ```bash
-ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "sudo systemctl restart warera-cache warera-plus-api warera-plus-api-dev"
+ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 "sudo systemctl restart warera-cache warera-plus-api"
 ```
 
 Cosa è cambiato nel codice, e perché:
