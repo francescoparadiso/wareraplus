@@ -125,10 +125,10 @@ body:not(.wp-no-motion) #wp-political-root .sn-in .sn-seat { animation: sn-sit .
 /* ── La barra dei seggi con la maggioranza ── */
 #wp-political-root .sn-bar { grid-column: 1; padding: 14px 24px 16px; }
 #wp-political-root .sn-bar[hidden] { display: none; }
-#wp-political-root .sn-track { position: relative; display: flex; gap: 2px; height: 10px; }
+#wp-political-root .sn-track { position: relative; direction: ltr; display: flex; gap: 2px; height: 10px; }
 #wp-political-root .sn-track i { flex: 0 1 0; min-width: 2px; }
 #wp-political-root .sn-track i:first-child { border-start-start-radius: 5px; border-end-start-radius: 5px; }
-#wp-political-root .sn-maj { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+#wp-political-root .sn-maj { position: absolute; direction: ltr; top: -5px; bottom: -5px; width: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 #wp-political-root .sn-barl { display: flex; justify-content: center; gap: 24px; margin-top: 9px; color: var(--text3); font-size: var(--ins-fs-small); }
 #wp-political-root .sn-barl b { color: var(--text); }
 

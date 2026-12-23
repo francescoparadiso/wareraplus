@@ -150,7 +150,7 @@ function _renderChamber(seats) {
 
   box.innerHTML = `<svg class="sn-arcs" aria-hidden="true"></svg><div class="sn-seats"></div>
     <div class="sn-labels">${groups.map(g => `<button type="button" class="sn-lab" data-lab="${escapeHtml(String(g.key))}" data-party="${escapeHtml(String(g.id || ''))}">
-      <b><i style="background:${g.color}"></i><span>${escapeHtml(g.name)}</span></b>
+      <b><i style="background:${g.color}"></i><span dir="auto">${escapeHtml(g.name)}</span></b>
       <small>${escapeHtml(_plain(t('senate_seats_label')))} ${g.seats.length}${g.votes ? `, ${t('votes_suffix')} ${_fmt(g.votes)}` : ''}</small></button>`).join('')}</div>
     <div class="sn-bench">${_benchHtml()}</div><div class="sn-tip" role="tooltip" hidden></div>`;
 
@@ -347,7 +347,7 @@ function _renderBar(seats) {
   const maj = Math.floor(seats.length / 2) + 1;
   el.hidden = !seats.length;
   el.innerHTML = `<div class="sn-track">${_groups(seats).map(g => `<i style="flex-grow:${g.seats.length};background:${g.color}" title="${escapeHtml(`${g.name}: ${g.seats.length}`)}"></i>`).join('')}
-      <span class="sn-maj" style="inset-inline-start:${maj / Math.max(1, seats.length) * 100}%"></span></div>
+      <span class="sn-maj" style="left:${maj / Math.max(1, seats.length) * 100}%"></span></div>
     <div class="sn-barl"><span>${escapeHtml(pT('seats_n', { n: seats.length }))}</span><span>${escapeHtml(_plain(t('stat_majority')))} <b>${maj}</b></span></div>`;
 }
 
