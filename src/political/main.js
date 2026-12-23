@@ -381,7 +381,12 @@ function _wireEventListeners() {
   document.getElementById('parliamentOverlay')?.addEventListener('click', e => {
     if (e.target === document.getElementById('parliamentOverlay')) closeParliamentFullscreen();
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeParliamentFullscreen(); });
+  document.addEventListener('keydown', e => {
+    // In cattura e fermandosi: vedi _pcEscHandler in parliament.js.
+    if (e.key !== 'Escape' || document.querySelector('.pc-modal-overlay') || !document.getElementById('parliamentOverlay')?.classList.contains('active')) return;
+    e.stopImmediatePropagation();
+    closeParliamentFullscreen();
+  }, true);
 
   /* Simulators */
   document.getElementById('simExpectedVotersInput')?.addEventListener('input', onExpectedVotersChange);

@@ -611,35 +611,37 @@ export function getPoliticalTemplate() {
       </div>
     </div>
   </div>
-  <!-- SENATE VIEW — horizontal semicircle + right panel -->
+  <!-- VISTA SENATO: l'aula a schermo intero (senate.js, senateChamber.js, senate.css) -->
   <div id="senateOverlay" class="senate-overlay">
-    <div class="senate-stage">
-      <!-- Header will be built by SenateView -->
-      <div class="senate-header" style="display:none;"></div>
-      <!-- Title and controls are moved by SenateView -->
-      <div class="senate-title-wrap" style="display:none;">
-        <div class="senate-title" id="senateTitle" data-wp-pt="tab_parl">Parliament</div>
-        <div class="senate-subtitle" id="senateSubtitle" data-i18n="senate_subtitle_loading">— loading assembly —</div>
+    <header class="sn-head">
+      <img id="senateFlag" class="sn-flag" alt="" hidden>
+      <div class="sn-title">
+        <select id="senateCountrySelect" class="sn-nation" data-i18n-aria="senate_country_select_aria" aria-label="Filter by country"></select>
+        <div class="sn-sub" id="senateSubtitle" data-i18n="senate_subtitle_loading">— loading assembly —</div>
       </div>
-      <div class="senate-controls" style="display:none;">
-        <select id="senateCountrySelect" data-i18n-aria="senate_country_select_aria" aria-label="Filter by country"></select>
+      <div class="sn-ctl">
         <select id="senateElectionSelect" data-i18n-aria="senate_election_select_aria" aria-label="Filter by election"></select>
-        <input type="text" id="senateSearch" data-i18n-placeholder="senate_search_placeholder"
-          data-i18n-aria="senate_search_aria" placeholder="🔍 Search senator..." aria-label="Search senators">
+        <input type="search" id="senateSearch" data-i18n-placeholder="senate_search_placeholder"
+          data-i18n-aria="senate_search_aria" placeholder="Search senator..." aria-label="Search senators">
         <select id="senatePartyFilter" data-i18n-aria="senate_filter_aria" aria-label="Filter by party">
           <option value="all" data-i18n="all_parties">All parties</option>
         </select>
-        <button id="senateViewToggle" data-i18n="senate_table_toggle">📋 Table</button>
-        <button id="senateCloseBtn" class="senate-close-btn" data-i18n-aria="senate_close_aria"
-          aria-label="Close">✕</button>
+        <button type="button" id="senateViewToggle" class="sn-btn" data-i18n="senate_table_toggle">Table</button>
+        <button type="button" id="senateCloseBtn" class="sn-x" data-i18n-aria="senate_close_aria" aria-label="Close">✕</button>
       </div>
-      <!-- CENTER: semicircle (senators) -->
-      <div id="senateSeats" class="senate-seats"></div>
-      <!-- Empty state -->
-      <div id="senateEmpty" class="senate-empty" style="display:none;">
-        <span data-i18n="senate_empty_title">No elected assembly loaded yet.</span><br>
-        <span data-i18n="senate_empty_body">Load a congress election first, then reopen Senate View.</span>
+    </header>
+    <dl id="senateFacts" class="sn-facts"></dl>
+    <div class="sn-main">
+      <div class="sn-hall">
+        <div id="senateSeats" class="sn-chamber"></div>
+        <div id="senateGov" class="sn-govpanel" hidden></div>
+        <div id="senateEmpty" class="sn-empty" style="display:none;">
+          <b data-i18n="senate_empty_title">No elected assembly loaded yet.</b>
+          <span data-i18n="senate_empty_body">Load a congress election first, then reopen Senate View.</span>
+        </div>
       </div>
+      <div id="senateBar" class="sn-bar" hidden></div>
+      <aside id="senateAside" class="sn-aside"></aside>
     </div>
   </div>
 

@@ -516,7 +516,7 @@ export function openPlayerCard(d) {
   const close = () => closePlayerCard();
   overlay.querySelector('.pc-modal-close').addEventListener('click', close);
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-  document.addEventListener('keydown', _pcEscHandler);
+  document.addEventListener('keydown', _pcEscHandler, true);
   pushBack('political/card', closePlayerCard, () => !!document.querySelector('.pc-modal-overlay'));
 }
 
@@ -534,10 +534,12 @@ function _animateCount(el, from, to, duration) {
 export function closePlayerCard() {
   document.querySelectorAll('.pc-modal-overlay').forEach(el => el.remove());
   document.body.style.overflow = '';
-  document.removeEventListener('keydown', _pcEscHandler);
+  document.removeEventListener('keydown', _pcEscHandler, true);
   dropBack('political/card');
 }
 
 function _pcEscHandler(e) {
-  if (e.key === 'Escape') closePlayerCard();
+  // WarEra+: in cattura e fermandosi qui. Senza, lo stesso Esc arrivava anche a
+  // politicalOverlay.js e con la scheda si chiudeva l'intera sezione.
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); closePlayerCard(); }
 }

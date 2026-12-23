@@ -513,6 +513,9 @@ wareraPlus/
     │   ├── config.js            ← stato condiviso (export let + setter), tema, cache TTL
     │   ├── api.js               ← localFetch, adapter su shared/trpcClient.js
     │   ├── loading.js, i18n.js, ui.js, ticker.js, domTemplate.js, backgroundCanvas.js
+    │   ├── senateChamber.js     ← Vista Senato: geometria dell'aula (seggi, spicchi, etichette);
+    │   │                         il governo sta nel centro e decide il primo raggio.
+    │   │                         Stile in src/styles/senate.css, il resto in senate.js
     │   ├── parliament.js, senate.js, congress.js, presidential.js, party.js,
     │   │   organizer.js, panels.js
     │   ├── (nessun equivalente di embed.js — era dead code nell'originale, non portato)
