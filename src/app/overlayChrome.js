@@ -97,5 +97,13 @@ export function leaveOverlay(overlayEl) {
   if (!stop) return;   // non era aperto: niente da fermare
   stop();
   _stoppers.delete(overlayEl);
+  // Il canvas resterebbe grande come lo schermo anche a sezione chiusa,
+  // uno per ogni sezione aperta nella sessione: si restituisce la memoria.
+  // Dopo la dissolvenza, e solo se nel frattempo non è stata riaperta
+  // (startParticles rimisura il canvas da sé).
+  setTimeout(() => {
+    const canvas = overlayEl.querySelector('.wp-overlay-bg');
+    if (canvas && !_stoppers.has(overlayEl)) canvas.width = canvas.height = 1;
+  }, 600);
   resumeMapBackgroundWork();
 }

@@ -8,10 +8,15 @@
    verde volevano dire una cosa diversa a ogni vista.
 
    Le regole, adesso:
-   · SEI FASCE con dentro circa lo stesso numero di nazioni (o regioni).
+   · OTTO FASCE. Le prime quattro hanno dentro circa lo stesso numero di
+     nazioni (o regioni), così si distinguono anche le piccole. Il quinto
+     più alto si divide invece in quattro fasce per RAPPORTO fra i valori:
+     con le sole fasce uguali l'ultima teneva insieme 136 e 2.700
+     giocatori, tutti dello stesso colore (segnalato il 2026-12-23).
      I confini sono arrotondati a due cifre PRIMA di colorare, così la
      legenda scrive esattamente i numeri con cui è dipinta la mappa.
-   · un argomento = una tinta sola, da tenue a piena;
+   · un argomento = una tinta sola, da tenue a piena; solo in cima la tinta
+     scivola un po' (il rosso verso l'arancio), per staccare le fasce alte;
    · due tinte opposte SOLO dove c'è un saldo con uno zero in mezzo:
      arancio/azzurro le migrazioni, viola/oro i finanziamenti, verde/rosso
      guerra contro economia (qui i due colori hanno già un significato);
@@ -28,26 +33,44 @@ import { state } from './state.js';
 
 const RAMPS = {
   dark: {
-    weeklyDamage: ['#632d28', '#8c352f', '#b43e37', '#da4b43', '#f7665b', '#fe978b'],
-    warIntensity: ['#603212', '#834002', '#a35300', '#c36700', '#e47d02', '#fc9e47'],
-    contested:    ['#5d2d49', '#823564', '#a73f80', '#ca4d9b', '#e666b4', '#fa8ecd'],
-    population:   ['#204069', '#195695', '#006dc1', '#0187e2', '#20a1ff', '#73bffe'],
-    production:   ['#074c31', '#00663f', '#04804f', '#069c5f', '#12b86f', '#59d38c'],
+    weeklyDamage: ['#662f30', '#8a3637', '#af3d35', '#d24828', '#f0631b', '#fe8b3a', '#ffba7c', '#fee8ca'],
+    warIntensity: ['#65331b', '#873d0e', '#a24e00', '#b86500', '#cf8107', '#e49f11', '#f1c551', '#f9eda7'],
+    contested:    ['#5c3153', '#7b396e', '#9c4088', '#be49a0', '#df5db7', '#f67dc9', '#ffaed9', '#fee2ee'],
+    population:   ['#2a416d', '#2c5494', '#1b69bc', '#0182d4', '#01a0e6', '#0cbef7', '#5eddfe', '#bbf8ff'],
+    production:   ['#004f38', '#076546', '#087d4f', '#01964f', '#29b243', '#75c654', '#afdc75', '#e5f4af'],
     politics:     ['#453564', '#5f438e', '#7952b8', '#9464de', '#ad7df9', '#c4a4fe'],
-    playstyle: { neg: ['#508165', '#4ab67f', '#3ded9c'], zero: '#565c69', pos: ['#804039', '#b24039', '#ea3d38'] },
-    migration: { neg: ['#845738', '#bd7138', '#f98f3a'], zero: '#6b7280', pos: ['#3f678c', '#448bcb', '#63b4fe'] },
-    funding:   { neg: ['#6a5988', '#9274c3', '#bd97fd'], zero: '#6b7280', pos: ['#77602d', '#a77f19', '#daa400'] },
+    playstyle: {
+      neg: ['#577b69', '#5ba07b', '#56c888', '#5bef93', '#baffc7'], zero: '#565c69',
+      pos: ['#733a35', '#9e4238', '#cb4838', '#f05941', '#fa8f78'],
+    },
+    migration: {
+      neg: ['#76513c', '#9f6533', '#cc7e00', '#eaa52a', '#f9d68c'], zero: '#6b7280',
+      pos: ['#445c7c', '#3c7aab', '#0c9eda', '#00c6fa', '#98eafe'],
+    },
+    funding: {
+      neg: ['#5d5479', '#7c67a7', '#a479dd', '#cc9afd', '#e9ceff'], zero: '#6b7280',
+      pos: ['#6d5732', '#8f6f23', '#b28d04', '#d2b223', '#eadd8e'],
+    },
   },
   light: {
-    weeklyDamage: ['#fed2cc', '#f6aba2', '#e77f75', '#ce5249', '#a52a26', '#721212'],
-    warIntensity: ['#fad6c0', '#efb18a', '#df8a4b', '#bf6505', '#8b4b05', '#5d3000'],
-    contested:    ['#f8d1e6', '#ecaace', '#da7fb4', '#c05296', '#982c72', '#68154c'],
-    population:   ['#cae0fd', '#97c5fa', '#5fa6f0', '#1284da', '#05619f', '#014069'],
-    production:   ['#c2e9d3', '#8dd3ac', '#4dba82', '#0d985d', '#017041', '#004a27'],
+    weeklyDamage: ['#fedcd0', '#fdbca9', '#f49885', '#e47162', '#c74b46', '#a32c33', '#751423', '#460915'],
+    warIntensity: ['#f7e1c4', '#f0c594', '#e6a560', '#d68122', '#b66100', '#8f4704', '#672c01', '#411400'],
+    contested:    ['#fdd9e9', '#f6b9d8', '#e896c6', '#d371b2', '#b44e9a', '#90327e', '#651d5d', '#3a0f38'],
+    population:   ['#c6ecfb', '#97d8f8', '#63c0f3', '#29a2e8', '#067fcc', '#055fa8', '#003d82', '#09214f'],
+    production:   ['#d8ecce', '#b3dba9', '#87c784', '#50b062', '#00934a', '#017041', '#014d31', '#012c1d'],
     politics:     ['#e2d8fc', '#c8b5f4', '#ad8ee7', '#8f66d1', '#6d41a9', '#492676'],
-    playstyle: { neg: ['#a6e1bb', '#4bbe7f', '#0d8750'], zero: '#f4efe2', pos: ['#e47c72', '#ba2b28', '#76080c'] },
-    migration: { neg: ['#e7b18c', '#c16e2d', '#7b3d01'], zero: '#f4efe2', pos: ['#95c3ef', '#3c8bd0', '#00528b'] },
-    funding:   { neg: ['#c5b3ea', '#9372c8', '#5e3594'], zero: '#f4efe2', pos: ['#d5ba82', '#a97f05', '#664b00'] },
+    playstyle: {
+      neg: ['#b8e4c7', '#87d1a3', '#47bb7c', '#1c9b5e', '#047745'], zero: '#f4efe2',
+      pos: ['#eca198', '#de7065', '#c53732', '#941617', '#5f0608'],
+    },
+    migration: {
+      neg: ['#e8c2a3', '#d79867', '#c26820', '#944304', '#5f2200'], zero: '#f4efe2',
+      pos: ['#abcff0', '#73ade4', '#3587d3', '#005eac', '#02376f'],
+    },
+    funding: {
+      neg: ['#d0c2ed', '#b09ade', '#8d6ecc', '#6746a7', '#3d286a'], zero: '#f4efe2',
+      pos: ['#dbc99e', '#c4a35a', '#a67b05', '#795702', '#4b3301'],
+    },
   },
 };
 const NO_DATA = { dark: '#2f333c', light: '#c9c4b4' };
@@ -70,6 +93,22 @@ function quantileBreaks(values, n) {
   for (let i = 1; i < n; i++) {
     const b = tidy(s[Math.floor((s.length * i) / n)]);
     if (b > s[0] && b <= s[s.length - 1] && b !== out[out.length - 1]) out.push(b);
+  }
+  return out;
+}
+
+/** I confini: `low` gruppi grandi uguali, poi quello che resta in cima
+ *  (una quota 1/(low+1)) diviso in `high` fasce per rapporto costante. Una
+ *  fascia in cui non cadrebbe nessuno si salta. */
+function scaleBreaks(values, low, high) {
+  const s = [...values].sort((a, b) => a - b);
+  const out = quantileBreaks(s, low + 1);
+  const from = out[out.length - 1], max = s[s.length - 1];
+  if (!(from > 0) || !(max > from)) return out;
+  const step = (max / from) ** (1 / high);
+  for (let i = 1; i < high; i++) {
+    const b = tidy(from * step ** i), prev = out[out.length - 1];
+    if (b > prev && b <= max && s.some(v => v >= prev && v < b)) out.push(b);
   }
   return out;
 }
@@ -109,7 +148,7 @@ function fill(bands, entries, indexOf) {
 /** Scala a una tinta. `entries` = [[id, valore], …]; `breaks` fissi per le
  *  misure che hanno già un senso assoluto (l'affluenza). */
 export function sequentialScale(key, entries, breaks = null) {
-  const br = breaks || quantileBreaks(entries.map(e => e[1]), 6);
+  const br = breaks || scaleBreaks(entries.map(e => e[1]), 4, 4);
   const colors = spread(rampOf(key), br.length + 1);
   const bands = colors.map(color => ({ color, ids: [], min: null, max: null }));
   const indexOf = (v) => bandIndex(v, br);
@@ -117,13 +156,13 @@ export function sequentialScale(key, entries, breaks = null) {
   return finish(bands, indexOf, { breaks: br, total: entries.length, diverging: false });
 }
 
-/** Scala a due versi: tre fasce per parte e lo zero in mezzo. I confini
+/** Scala a due versi: cinque fasce per parte e lo zero in mezzo. I confini
  *  sono gli STESSI sui due lati, quindi due colori ugualmente pieni sono
  *  due saldi ugualmente grandi. `zeroUpTo`: sotto questa distanza si conta
  *  come pari. */
 export function divergingScale(key, entries, breaks = null, zeroUpTo = 0) {
   const ramp = rampOf(key);
-  const br = breaks || quantileBreaks(entries.map(e => Math.abs(e[1])).filter(v => v > 0), 3);
+  const br = breaks || scaleBreaks(entries.map(e => Math.abs(e[1])).filter(v => v > 0), 2, 3);
   const arm = br.length + 1;
   const colors = [...spread(ramp.neg, arm).reverse(), ramp.zero, ...spread(ramp.pos, arm)];
   const bands = colors.map(color => ({ color, ids: [], min: null, max: null }));

@@ -215,7 +215,10 @@ function ticksHtml(def) {
   const at = scale.diverging
     ? [...[...scale.breaks].reverse().map((b, i) => [i + 1, -b]), ...scale.breaks.map((b, i) => [scale.zeroBand + 2 + i, b])]
     : scale.breaks.map((b, i) => [i + 1, b]);
-  return `<div class="lg-ticks">${at.map(([i, v]) => `<span style="left:${((i / n) * 100).toFixed(2)}%">${escapeHtml(f(v))}</span>`).join('')}</div>`;
+  // Con cinque fasce per parte i numeri si toccherebbero: uno sì e uno no,
+  // contando dall'esterno, così il confine più alto c'è sempre.
+  const shown = n <= 8 ? at : at.filter(([i]) => (Math.min(i, n - i) % 2) === 1);
+  return `<div class="lg-ticks">${shown.map(([i, v]) => `<span style="left:${((i / n) * 100).toFixed(2)}%">${escapeHtml(f(v))}</span>`).join('')}</div>`;
 }
 
 function html(def) {

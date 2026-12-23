@@ -35,7 +35,7 @@ body.light-theme #legend-container {
 }
 #dynamic-legend.legend-content {
   position: relative;
-  width: 304px;
+  width: 332px;
   max-width: calc(100vw - 32px);
   margin: 0;
   padding: 12px 14px;
@@ -142,7 +142,7 @@ body.wp-no-motion .lg-band { transition: none; }
 
 @media (max-width: 768px) {
   #legend-container { left: 10px; top: calc(var(--wp-mbar-h, 52px) + 34px); bottom: auto; flex-direction: column-reverse; }
-  #dynamic-legend.legend-content { width: min(330px, calc(100vw - 20px)); }
+  #dynamic-legend.legend-content { width: min(332px, calc(100vw - 20px)); }
   #legend-container .legend-toggle-btn { width: 40px; height: 40px; }
   .legend-item { min-height: 36px; }
   .lg-band { height: 24px; }

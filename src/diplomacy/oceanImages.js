@@ -91,14 +91,18 @@ function keyOutWhiteBackground(ctx, w, h) {
 // getImageData e tenuti in memoria da maplibre. Su un telefono è un costo
 // sproporzionato per una decorazione.
 //
-// Su schermi piccoli si dimezza il lato in fase di caricamento (un quarto
-// dei pixel). La dimensione a schermo NON cambia: maplibre calcola il lato
-// visibile come larghezza/pixelRatio, quindi dimezzando la larghezza si
-// dimezza anche il pixelRatio dichiarato più sotto. L'unica differenza è
-// la nitidezza allo zoom massimo su un'icona che, di suo, a quel punto
-// occupa già più dell'intero schermo.
-const MOBILE_MAX_WIDTH = 768;
-const isSmallScreen = () => window.innerWidth <= MOBILE_MAX_WIDTH;
+// Il lato si dimezza in fase di caricamento (un quarto dei pixel). La
+// dimensione a schermo NON cambia: maplibre calcola il lato visibile come
+// larghezza/pixelRatio, quindi dimezzando la larghezza si dimezza anche il
+// pixelRatio dichiarato più sotto. L'unica differenza è la nitidezza da
+// vicino.
+//
+// Dal 2026-12-23 vale OVUNQUE, non più solo sotto i 768 px. Il costo vero non
+// sono i 6 MB a immagine: maplibre ricopia i disegni nell'atlante di OGNI
+// tile che li contiene, nel worker, nella pagina e sulla scheda grafica.
+// Misurato a 1440×900: pagina 750 → 460 MB, grafica 460 → 320 MB. Scendere a
+// un terzo non toglieva altro.
+const SHRINK = 0.5;
 
 function loadOneImage(map, id, url) {
   return new Promise(resolve => {
@@ -107,7 +111,7 @@ function loadOneImage(map, id, url) {
     el.crossOrigin = 'anonymous';
     el.onload = () => {
       try {
-        const shrink = isSmallScreen() ? 0.5 : 1;
+        const shrink = SHRINK;
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(el.naturalWidth * shrink));
         canvas.height = Math.max(1, Math.round(el.naturalHeight * shrink));

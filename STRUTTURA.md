@@ -316,8 +316,9 @@ wareraPlus/
     │   │                          ECO_PROXY_BASE, COLORS, THEMES, LAYER_IDS
     │   ├── map.js                ← MapLibre: layer, sorgenti, rendering
     │   ├── ui.js, diplomacy.js, labels.js, patterns.js
-    │   ├── viewScale.js         ← NUOVO (2026-12-23) — la SCALA delle viste tematiche: sei fasce
-    │   │                          con circa lo stesso numero di nazioni, un colore per
+    │   ├── viewScale.js         ← NUOVO (2026-12-23) — la SCALA delle viste tematiche: otto fasce,
+    │   │                          quattro con circa lo stesso numero di nazioni e quattro che
+    │   │                          dividono per grandezza il quinto più alto; un colore per
     │   │                          argomento (RAMPS, scuro e chiaro), due colori opposti solo
     │   │                          dove c'è un saldo. Mappa, legenda e barre del pannello
     │   │                          leggono la stessa scala: un colore nuovo si mette lì, non

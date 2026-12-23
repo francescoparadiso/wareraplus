@@ -192,8 +192,8 @@ export function buildFundingColorExpression(isOriginal = false) {
     ins.forEach(id => seen.add(id));
     const outs = f.out.map(r => r.id).filter(id => !seen.has(id) && !both.has(id));
     outs.forEach(id => seen.add(id));
-    if (ins.length) expr.push(ins, rampOf('funding').pos[1]);
-    if (outs.length) expr.push(outs, rampOf('funding').neg[1]);
+    if (ins.length) expr.push(ins, rampOf('funding').pos[2]);
+    if (outs.length) expr.push(outs, rampOf('funding').neg[2]);
     if (both.size) expr.push([...both], '#c89be0');
     expr.push(noDataColor());
     return expr;

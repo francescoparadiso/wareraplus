@@ -206,6 +206,12 @@ function _refreshVerticalPanLimit() {
 }
 
 // ==================== SETUP LAYER ====================
+// WarEra+ — quanta geometria oltre il bordo si tiene in ogni tile (su 512).
+// Il default, 128, ricopia nei vicini una fascia larga un quarto di tile:
+// serve a etichette e cerchi grandi, qui ci sono solo campiture e linee di
+// pochi pixel. Meno copie = meno memoria.
+const TILE_BUFFER = 32;
+
 export async function setupMapLayers() {
   const topoData = state.mapDataGlobal.map;
   state.baseGeoJSON = topojson.feature(topoData, topoData.objects.regions);
@@ -214,7 +220,7 @@ export async function setupMapLayers() {
   computeCentroids();
   invalidateLabelCache();
 
-  _addOrUpdateSource(SRC_REGIONS, { type: 'geojson', data: state.baseGeoJSON });
+  _addOrUpdateSource(SRC_REGIONS, { type: 'geojson', data: state.baseGeoJSON, buffer: TILE_BUFFER });
 
   const bordersMesh = topojson.mesh(topoData, topoData.objects.regions, (a, b) => a !== b && a.properties.countryId !== b.properties.countryId);
   const coastMesh = topojson.mesh(topoData, topoData.objects.regions, (a, b) => a === b);
@@ -222,6 +228,7 @@ export async function setupMapLayers() {
 
   _addOrUpdateSource(SRC_BORDERS, {
     type: 'geojson',
+    buffer: TILE_BUFFER,
     data: {
       type: 'FeatureCollection',
       features: [
@@ -235,7 +242,7 @@ export async function setupMapLayers() {
   // WarEra+ — confini "come nel gioco": stessa geometria delle mesh qui
   // sopra, ma spezzata in feature con addosso countryId / pairKey, così
   // ogni tratto può avere il suo colore (vedi borderStyle.js).
-  _addOrUpdateSource(SRC_BORDER_STYLED, { type: 'geojson', data: buildBorderFeatures(topoData) });
+  _addOrUpdateSource(SRC_BORDER_STYLED, { type: 'geojson', data: buildBorderFeatures(topoData), buffer: TILE_BUFFER });
 
   if (!state.map.getLayer(LYR_FILL)) {
     state.map.addLayer({ id: LYR_FILL, type: 'fill', source: SRC_REGIONS, paint: { 'fill-color': COLORS.NEUTRAL_UNSELECTED, 'fill-opacity': 0.9 } });

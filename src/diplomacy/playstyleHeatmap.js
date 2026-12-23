@@ -140,7 +140,7 @@ export function buildPlaystyleScale(byCountry) {
  *  acqua l'economia, rosso la guerra — vedi viewScale.js. La usa anche la
  *  lettura "nel tempo" (playstyleTrendHeatmap.js). */
 export function balanceScale(entries = []) {
-  return divergingScale('playstyle', entries, [0.5, 0.75], 0.25);
+  return divergingScale('playstyle', entries, [0.4, 0.55, 0.7, 0.85], 0.25);
 }
 
 export function getBalanceColor(balance) {
