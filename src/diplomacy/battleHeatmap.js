@@ -4,10 +4,12 @@ import { workerGet } from '../shared/trpcProxy.js'; // WarEra+: VPS prima del Wo
 import { showRateLimitTooltip, trpcBatch } from './utils.js';
 import { renderMap, captureHeatmapFadeFrom, startHeatmapFadeIn, clearHeatmapFade } from './map.js';
 import { updateDynamicLegend } from './ui.js';
-import { fetchActiveBattlesViaCache } from './cacheClient.js';
+import { fetchActiveBattlesViaCache, fetchBattleNationsViaCache } from './cacheClient.js';
+import { fillMissingNations } from '../shared/battleNations.js';
 import { trackEvent } from '../shared/analytics.js';
 // WarEra+: tasto Indietro (vedi src/app/backNav.js)
 import { pushBack, dropBack } from '../app/backNav.js';
+import { sideTint } from './sideColors.js';
 
 const BATTLE_NEUTRAL = '#2a2d33';
 
@@ -230,6 +232,37 @@ function buildNationRankingSafe(attackerRanking, defenderRanking, where) {
   return buildNationRanking(attackerRanking, defenderRanking);
 }
 
+/* WarEra+ 2026-12-24 — le cittadinanze che la classifica del gioco perde.
+   Su Central Gabon la difesa aveva fatto 124,6M nel solo round in corso, ma
+   la somma delle nazioni di TUTTA la battaglia diceva 99,2M: era il motivo
+   per cui i totali della vecchia scheda e della legenda non tornavano. Il
+   server rifà il conto dai giocatori (/battle-nations) e qui si aggiunge solo
+   quello che manca, come già fanno le spese e l'archivio. Mappa, etichette e
+   pannello passano tutti di qui. Senza server resta la classifica del gioco.
+   Si richiede ogni tre minuti: sul server costa una ventina di pagine. */
+const COMPLETE_MS = 180000;
+let _full = { id: null, at: 0, sides: null };
+
+export function completeNations(battleId, nations) {
+  if (!battleId || !nations?.length) return nations;
+  if (_full.id !== battleId) _full = { id: battleId, at: 0, sides: null };
+  if (Date.now() - _full.at > COMPLETE_MS) {
+    const slot = _full;
+    slot.at = Date.now();
+    fetchBattleNationsViaCache(battleId, { live: true }).then(r => { if (r) slot.sides = r.sides; });
+  }
+  if (!_full.sides) return nations;
+  const fill = (key, side) => {
+    const s = _full.sides[side];
+    const rows = nations.filter(n => n[key] > 0).map(n => ({ id: n.countryId, damage: n[key], money: 0 }));
+    return fillMissingNations(rows, { totals: { d: s.totals.d, m: 0 }, countries: s.countries });
+  };
+  const atk = fill('damageToDefenders', 'attacker'), def = fill('damageToAttackers', 'defender');
+  if (!atk.fix && !def.fix) return nations;
+  const row = r => ({ country: r.id, value: r.damage });
+  return buildNationRanking(atk.rows.map(row), def.rows.map(row));
+}
+
 // battle.getLiveBattleData: dati "ufficiali" del round corrente (danni,
 // punti tick, isActive). Più precisi/aggiornati della somma dei ranking
 // per-nazione, usati da battleFront per i totali mostrati nell'HUD.
@@ -260,7 +293,7 @@ export async function fetchBattleWallData(battleId) {
     const [details, attackerRes, defenderRes, liveRes] = await trpcBatch(calls, { useWorker: true });
     const attackerRanking = extractRankingItems(attackerRes);
     const defenderRanking = extractRankingItems(defenderRes);
-    const nations = buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleWallData');
+    const nations = completeNations(battleId, buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleWallData'));
     const live = extractLiveData(liveRes);
     return { details, nations, live };
   } catch (err) {
@@ -305,7 +338,7 @@ export async function fetchBattleWallPoll(battleId, { includeRanking = true } = 
     if (!includeRanking) return { nations: null, live };
     const attackerRanking = extractRankingItems(res[0]);
     const defenderRanking = extractRankingItems(res[1]);
-    const nations = buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleWallPoll');
+    const nations = completeNations(battleId, buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleWallPoll'));
     return { nations, live };
   } catch (err) {
     console.error('fetchBattleWallPoll error:', err);
@@ -330,7 +363,7 @@ export async function fetchBattleRanking(battleId) {
     console.log('Attacker rankings:', attackerRanking);
     console.log('Defender rankings:', defenderRanking);
 
-    return buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleRanking');
+    return completeNations(battleId, buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleRanking'));
   } catch (err) {
     console.error('fetchBattleRanking error:', err);
     return [];
@@ -350,7 +383,7 @@ export async function fetchBattleFullData(battleId) {
     const [details, attackerRes, defenderRes] = await trpcBatch(calls, { useWorker: true });
     const attackerRanking = extractRankingItems(attackerRes);
     const defenderRanking = extractRankingItems(defenderRes);
-    const nations = buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleFullData');
+    const nations = completeNations(battleId, buildNationRankingSafe(attackerRanking, defenderRanking, 'fetchBattleFullData'));
     return { details, nations };
   } catch (err) {
     console.error('fetchBattleFullData error:', err);
@@ -645,19 +678,11 @@ export function buildBattleHeatmapColorExpression(isOriginal = false) {
     }
     pct = Math.min(1, Math.max(0, pct));
     
-    let color;
-    if (item.side === 'attacker') {
-      const r = Math.round(214 - 214 * pct);
-      const g = Math.round(232 - 197 * pct);
-      const b = 255;
-      color = `rgb(${Math.max(0,r)},${Math.max(0,g)},${b})`;
-    } else {
-      const r = 255;
-      const g = Math.round(217 - 217 * pct);
-      const b = Math.round(217 - 217 * pct);
-      color = `rgb(${r},${Math.max(0,g)},${Math.max(0,b)})`;
-    }
-    
+    // WarEra+: azzurro chi difende, arancio chi attacca, come tutto il resto
+    // della battaglia (sideColors.js). Radice, non lineare: con una nazione
+    // che fa il 60% del lato le altre resterebbero tutte grigie.
+    const color = sideTint(item.side, 0.22 + 0.78 * Math.sqrt(pct), BATTLE_NEUTRAL);
+
     // (Il vecchio caso speciale "totalDamage === 0 → colore più chiaro" è
     // stato rimosso: con il cutoff sopra una nazione a 0 danni ha sempre
     // share 0%, quindi esce già dal `return` prima di arrivare qui.)

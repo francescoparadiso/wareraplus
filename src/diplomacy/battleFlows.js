@@ -40,11 +40,11 @@ import { state } from './state.js';
 import { countryAnchor, arc } from './flowGeometry.js';
 import { animationsOn } from '../shared/motion.js';
 import { setFx } from './fxCanvas.js';
+import { ATTACKER_COLOR, DEFENDER_COLOR } from './sideColors.js';
 
 // Le stesse due famiglie della heatmap e della sua legenda (ui.js):
-// attaccanti blu, difensori rossi.
-export const ATTACKER_COLOR = '#4d8dff';
-export const DEFENDER_COLOR = '#ff4d4d';
+// difensori azzurri, attaccanti arancio (sideColors.js).
+export { ATTACKER_COLOR, DEFENDER_COLOR };
 const MAX_PER_SIDE = 5;
 const MIN_SIDE_SHARE = 0.05;
 // Sotto questa distanza (gradi) la capitale è praticamente sulla regione
@@ -99,7 +99,7 @@ function overlayFeatures() {
   for (const r of rows) {
     const from = countryAnchor(r.countryId);
     if (!from || Math.hypot(from[0] - target[0], from[1] - target[1]) < MIN_ARC_DEG) continue;
-    const props = { side: r.side, w: Math.sqrt(r.totalDamage / maxDmg) };
+    const props = { id: r.countryId, side: r.side, w: Math.sqrt(r.totalDamage / maxDmg) };
     const { coords } = arc(from, target);
     feats.push({ type: 'Feature', properties: { ...props, role: 'ground' }, geometry: { type: 'LineString', coordinates: [from, target] } });
     feats.push({ type: 'Feature', properties: { ...props, role: 'arc' }, geometry: { type: 'LineString', coordinates: coords } });
@@ -199,6 +199,23 @@ function stop() {
   if (_raf) cancelAnimationFrame(_raf);
   _raf = null;
   setFx(FX, []);
+}
+
+/** Da dove partono le frecce accese adesso: il pannello della battaglia
+ *  (battlePanel.js) ci inquadra la mappa. [lon, lat][] */
+export function battleFlowPoints() {
+  return overlayFeatures().filter(f => f.properties.role === 'origin').map(f => f.geometry.coordinates);
+}
+
+/** Tiene accesa la freccia di UNA nazione e spegne le altre (elenco "Chi
+ *  combatte" del pannello). null = tutte come prima. */
+export function focusBattleFlow(countryId) {
+  const map = state.map;
+  if (!map?.getLayer(LYR_DASH)) return;
+  const on = countryId && overlayFeatures().some(f => f.properties.id === countryId);
+  const pick = (full, dim) => (on ? ['case', ['==', ['get', 'id'], countryId], full, dim] : full);
+  map.setPaintProperty(LYR_BASE, 'line-opacity', on ? pick(0.45, 0.05) : 0.22);
+  map.setPaintProperty(LYR_DASH, 'line-opacity', on ? pick(1, 0.08) : 0.9);
 }
 
 /** Overlay a tutto schermo aperto sopra la mappa (src/app/mapIdle.js). */

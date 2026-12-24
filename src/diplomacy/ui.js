@@ -10,6 +10,7 @@ import { renderViewLegend } from './viewLegend.js';
 import { lT } from './legendI18n.js';
 import { mergedSphereGroups } from '../proxy/radar.js';
 import { flagImgHtml } from '../panel/nationFlag.js';
+import { sideTint, sideColor } from './sideColors.js';
 
 function _fmtDmg(n) {
   if (!n) return '0';
@@ -257,8 +258,8 @@ export function updateDynamicLegend() {
     const side = (name, from, to, total) => `
       <div class="lg-side"><span>${escapeHtml(name)}</span><i style="background:linear-gradient(to right, ${from}, ${to})"></i><b>${fmtNumber(total)}</b></div>`;
     box.innerHTML = legendHead(lT('bhTitle'), data.battleName)
-      + side(lT('attack'), '#B0D4FF', '#0044FF', totalAttackerDmg)
-      + side(lT('defend'), '#FFB0B0', '#FF0000', totalDefenderDmg)
+      + side(lT('attack'), sideTint('attacker', 0.25), sideColor('attacker'), totalAttackerDmg)
+      + side(lT('defend'), sideTint('defender', 0.25), sideColor('defender'), totalDefenderDmg)
       + `<p class="lg-note">${escapeHtml(lT('bhNote'))}</p>
       <button type="button" id="exit-heatmap-btn" class="lg-exit">${escapeHtml(lT('bhExit'))}</button>`;
     

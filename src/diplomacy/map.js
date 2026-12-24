@@ -31,6 +31,7 @@ import { buildMigrationColorExpression, syncMigrationOverlay, onMigrationCountry
 import { buildFundingColorExpression, syncFundingOverlay, onFundingCountryClick, clearFundingFocus } from './fundingFlows.js';
 // WarEra+ frecce del danno sulla battaglia aperta (heatmap battaglia)
 import { syncBattleFlowOverlay } from './battleFlows.js';
+import { ATTACKER_COLOR, DEFENDER_COLOR } from './sideColors.js'; // WarEra+
 // WarEra+ replay della battaglia aperta (/battle-timeline)
 import { syncBattleReplay } from './battleReplay.js';
 // WarEra+ fili potenza → proxy in vista Sfera d'influenza
@@ -365,7 +366,11 @@ export async function setupMapLayers() {
     // essere coperto dal riempimento.
     state.map.addLayer({
       id: LYR_BATTLE_REGION_FILL, type: 'fill', source: SRC_BATTLE_REGION,
-      paint: { 'fill-color': '#ffee00', 'fill-opacity': 0.45 },
+      filter: ['!=', ['get', 'part'], 'line'],
+      paint: {
+        'fill-color': ['match', ['get', 'part'], 'def', DEFENDER_COLOR, 'atk', ATTACKER_COLOR, '#ffee00'],
+        'fill-opacity': ['match', ['get', 'part'], 'all', 0.45, 0.95],
+      },
     });
   }
   if (!state.map.getLayer(LYR_BATTLE_REGION)) {
@@ -377,7 +382,8 @@ export async function setupMapLayers() {
     // usati dalla heatmap.
     state.map.addLayer({
       id: LYR_BATTLE_REGION, type: 'line', source: SRC_BATTLE_REGION,
-      paint: { 'line-color': '#ffee00', 'line-width': 3.5, 'line-opacity': 1 },
+      filter: ['==', ['get', 'part'], 'line'],
+      paint: { 'line-color': '#ffd668', 'line-width': 3, 'line-opacity': 1 },
     });
   }
 
@@ -1047,8 +1053,53 @@ function _lngLatBboxOf(geometry) {
   return minX === Infinity ? null : [minX, minY, maxX, maxY];
 }
 
-export function highlightBattleRegion(position) {
+/* WarEra+ 2026-12-24 — la regione contesa divisa fra i due lati.
+   Con una battaglia aperta la regione si riempie da sinistra di azzurro (chi
+   difende) e da destra d'arancio (chi attacca), secondo la quota di danno del
+   round: è lo stesso muro del pannello, sul posto. MapLibre non sa sfumare un
+   riempimento a metà, quindi il poligono si taglia con una retta verticale
+   (Sutherland-Hodgman, un semipiano solo). share null = tutta gialla, come
+   nella vista Bonus battaglia. */
+let _battleGeom = null;
+
+function _clipRing(ring, x, keepLeft) {
+  const inside = p => (keepLeft ? p[0] <= x : p[0] >= x);
+  const out = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    if (inside(a)) out.push(a);
+    if (inside(a) !== inside(b)) out.push([x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])]);
+  }
+  if (out.length < 3) return null;
+  out.push(out[0]);
+  return out;
+}
+
+function _clipPolygons(geometry, x, keepLeft) {
+  const polys = geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates];
+  const coordinates = polys.map(p => p.map(r => _clipRing(r, x, keepLeft)).filter(Boolean)).filter(p => p.length);
+  return { type: 'MultiPolygon', coordinates };
+}
+
+export function setBattleRegionShare(share) {
+  const source = state.map?.getSource(SRC_BATTLE_REGION);
+  if (!source || !_battleGeom) return;
+  const f = (part, geometry) => ({ type: 'Feature', properties: { part }, geometry });
+  const features = [f('line', _battleGeom)];
+  const b = share == null ? null : _lngLatBboxOf(_battleGeom);
+  if (b) {
+    const x = b[0] + (b[2] - b[0]) * Math.min(0.96, Math.max(0.04, share));
+    features.push(f('def', _clipPolygons(_battleGeom, x, true)), f('atk', _clipPolygons(_battleGeom, x, false)));
+  } else features.push(f('all', _battleGeom));
+  source.setData({ type: 'FeatureCollection', features });
+}
+
+export function highlightBattleRegion(position, regionId = null, share = null) {
   if (!state.map || !position) return;
+  // WarEra+: con l'id la geometria è quella intera della mappa, non il pezzo
+  // che capita di essere disegnato sotto il punto (vedi sotto).
+  const known = regionId && state.baseGeoJSON?.features.find(g => g.properties.regionId === regionId);
+  if (known) { _battleGeom = known.geometry; setBattleRegionShare(share); return; }
   let lngLat;
   if (Array.isArray(position)) lngLat = position;
   else if (position.lng != null && position.lat != null) lngLat = [position.lng, position.lat];
@@ -1097,16 +1148,15 @@ export function highlightBattleRegion(position) {
       }
       features = [best];
     }
-    source.setData({
-      type: 'FeatureCollection',
-      features: [{ type: 'Feature', properties: {}, geometry: features[0].geometry }],
-    });
+    _battleGeom = features[0].geometry;
+    setBattleRegionShare(share);
   } catch (err) {
     console.warn('WarEra+ highlightBattleRegion: errore nel localizzare la regione', err);
   }
 }
 
 export function clearBattleRegionHighlight() {
+  _battleGeom = null;
   const source = state.map?.getSource(SRC_BATTLE_REGION);
   if (source) source.setData({ type: 'FeatureCollection', features: [] });
 }

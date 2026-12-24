@@ -354,8 +354,24 @@ wareraPlus/
     │   │                        (battleMarkers: WarEra+ il marcatore LAMPEGGIA nel
     │   │                        colore del lato che passa avanti nel round in corso —
     │   │                        stesso round, mai al cambio round; CSS in shell.css.
-    │   │                        Fuori da Diplomazia e Bonus battaglia è un PUNTO, che al
-    │   │                        clic apre la scheda: syncMarkerStyle)
+    │   │                        Dal 2026-12-24 il segnaposto è due bandiere e la barra
+    │   │                        del fronte, legato al punto da un gambo: ognuno cerca un
+    │   │                        posto libero (_placeMarkers), chi non lo trova è un
+    │   │                        puntino. Passandoci sopra, l'anteprima. Fuori da
+    │   │                        Diplomazia e Bonus battaglia è un PUNTO: syncMarkerStyle.
+    │   │                        battleFront: solo il muro dal vivo, montato nel pannello.
+    │   │                        battleHeatmap: completeNations rimette le cittadinanze
+    │   │                        che la classifica per nazione del gioco perde)
+    │   ├── battlePanel.js, battleTexts.js, sideColors.js ← NUOVI — la battaglia aperta:
+    │   │                        pannello a destra (foglio dal basso sotto i 768 px)
+    │   │                        con tre viste, Fronte (muro + scia nel tempo da
+    │   │                        trascinare, guida battleReplay), Spese (taglia in
+    │   │                        palio, taglie e contratti, bonifici, nazione per
+    │   │                        nazione) e Chi combatte. Inquadra da solo la mappa e
+    │   │                        chiudendo torna dov'era. Testi e formati nelle 9
+    │   │                        lingue in battleTexts.js; i due colori dei lati
+    │   │                        (azzurro difende, arancio attacca) in sideColors.js
+    │   │                        e in cima a styles/battlePanel.css: cambiarli insieme.
     │   ├── battleFlows.js     ← NUOVO — al clic su una battaglia: frecce dalla
     │   │                        CAPITALE delle prime 5 nazioni per lato (sopra il
     │   │                        5% del lato: con tutte le ≥1% era illeggibile) alla
@@ -376,9 +392,10 @@ wareraPlus/
     │   │                        Per rivederla: il riepilogo elenca le "Appena chiuse"
     │   │                        (48 ore, /elections?closed=48) e un clic su una riga
     │   │                        vola sulla nazione e rifà l'onda.
-    │   ├── battleReplay.js    ← NUOVO — replay della battaglia aperta: barra con
-    │   │                        play/pausa/cursore/velocità sopra la scheda della
-    │   │                        battaglia; da /battle-timeline ricostruisce la
+    │   ├── battleReplay.js    ← NUOVO — replay di una battaglia. Con una battaglia
+    │   │                        aperta lo guida il pannello (oggetto `replay`,
+    │   │                        attachBattleReplay); la barra con play/pausa/cursore
+    │   │                        resta per chi arriva dall'archivio (replayOnMap). Da /battle-timeline ricostruisce la
     │   │                        classifica per nazione a ogni tick e la mette AL
     │   │                        POSTO di state.battleHeatmapData.nations finché
     │   │                        dura (heatmap, etichette, legenda e frecce la
@@ -1485,6 +1502,8 @@ wareraPlus/
         │                          radice: le fazioni li ridefiniscono (blu/verde) sul
         │                          loro contenitore. .wp-vs-scope ricolora i selettori.
         ├── mapLegend.css       ← legenda delle viste mappa e punti delle battaglie (2026-12-23)
+        ├── battlePanel.css     ← battaglie sulla mappa: colori dei lati (--wp-def/--wp-atk),
+        │                         segnaposto, anteprima, pannello (2026-12-24)
         ├── insights.css        ← stile COMUNE degli Approfondimenti (dal 2026-12-22): regole in testata,
         │                         token `--ins-*` (sei misure di testo, fili, comandi) e cornice `.wp-ins`.
         │                         Una sezione si converte con la classe `wp-ins` sul suo overlay in

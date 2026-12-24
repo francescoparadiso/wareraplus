@@ -4,6 +4,7 @@ import { flattenCoords } from './utils.js';
 import { getBlocMemberIds } from './diplomacy.js';
 import { lightenForLabel } from './gameColors.js';
 import { layoutLabels, zoomStep } from './labelLayout.js';
+import { sideColor } from './sideColors.js';
 import { animationsOn } from '../shared/motion.js';
 
 // WarEra+: sul tema chiaro ("mappa antica", palette seppia) i nomi
@@ -377,7 +378,8 @@ export function drawLabels() {
         const sameSide = data.nations.filter(n => n.side === nationData.side);
         const totalInSide = sameSide.reduce((sum, n) => sum + n.totalDamage, 0);
         const pct = totalInSide > 0 ? (nationData.totalDamage / totalInSide * 100) : 0;
-        const pctFormatted = pct.toFixed(0);
+        // WarEra+: due decimali come nel pannello, se no mezza mappa dice 1% o 2%.
+        const pctFormatted = pct.toFixed(2);
 
         const pctFontSize = 11;
         ctx.font = `bold ${pctFontSize}px "JetBrains Mono", monospace`;
@@ -388,7 +390,7 @@ export function drawLabels() {
         ctx.lineWidth = 3;
         const pctY = startY - 2;   // sopra la bandiera, non addosso
         ctx.strokeText(`${pctFormatted}%`, pt.x, pctY);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = sideColor(nationData.side); // WarEra+: il lato si legge dal numero
         ctx.fillText(`${pctFormatted}%`, pt.x, pctY);
       }
     }

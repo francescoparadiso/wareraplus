@@ -213,7 +213,59 @@ function roundResult(n) {
   return winner ? { winner, ap: ap ?? 0, dp: dp ?? 0 } : null;
 }
 
+/* ── WarEra+ 2026-12-24 — il pannello della battaglia guida il replay ──
+   Con una battaglia aperta (battlePanel.js) la barra qui sotto non serve: il
+   passato del fronte è disegnato nel pannello, e lì si trascina. Il pannello
+   si iscrive con attachBattleReplay(fn), fn() scatta a ogni cambiamento, e
+   legge/comanda con l'oggetto `replay`. La barra resta per chi arriva
+   dall'archivio battaglie (replayOnMap), dove il pannello non c'è. */
+let _listener = null;
+
+export function attachBattleReplay(fn) {
+  _listener = fn;
+  if (fn && _hud) _hud.hidden = true;
+}
+
+export const replay = {
+  /** null finché l'andamento non è arrivato (o non esiste). */
+  data: () => (_range ? { tl: _tl, S: _S, range: _range, result: roundResult } : null),
+  /** true = si sa già che di questa battaglia non c'è l'andamento. */
+  missing: (id) => _missing === id,
+  time: () => (_orig ? _T : null),
+  playing: () => _playing,
+  hold: () => _hold,
+  speed: () => SPEED_LABELS[_speed],
+  nextSpeed() { _speed = (_speed + 1) % DURATIONS.length; renderHud(); },
+  wall: (T) => wallAt(T),
+  toggle() { if (_playing) stopPlay(); else play(); },
+  /** null, o l'ultimo minuto = torna ad adesso. */
+  seek(T) {
+    if (!_range) return;
+    stopPlay();
+    if (T == null || T >= _range.t1 - 30000) { exitReplay(); return; }
+    start();
+    applyAt(T);
+  },
+  /** Il muro dal vivo allunga l'andamento, senza rileggerlo dal server:
+   *  un campione al minuto, l'ultimo sempre fresco. Fermo mentre si guarda
+   *  il passato, se no la scala si muoverebbe sotto il dito. */
+  feed(sample) {
+    if (!_range || _orig || !_S?.length) return false;
+    const last = _S[_S.length - 1];
+    if (sample[0] <= last[0] || sample[1] < last[1]) return false;
+    const prev = _S[_S.length - 2];
+    if (_fed && prev && last[1] === sample[1] && last[0] - prev[0] < 60000) _S[_S.length - 1] = sample;
+    else _S.push(sample);
+    _fed = true;
+    _range.t1 = Math.max(_range.t1, sample[0]);
+    return true;
+  },
+};
+
 /* ── Stato del modulo ── */
+
+let _fed = false;         // l'ultimo campione viene dal muro dal vivo
+let _missing = null;      // battaglia di cui il server non ha l'andamento
 
 let _battleId = null;     // battaglia della heatmap per cui il replay è pronto
 let _tl = null;
@@ -294,9 +346,9 @@ async function prepare(id) {
   } catch (err) {
     console.warn('WarEra+ replay: andamento non disponibile:', err.message);
   }
-  if (_battleId !== id || !tl) return;
-  const snaps = buildSnaps(tl);
-  if (snaps.length < MIN_TICKS) return;
+  if (_battleId !== id) return;
+  const snaps = tl ? buildSnaps(tl) : [];
+  if (snaps.length < MIN_TICKS) { _missing = id; _listener?.(); return; }
   _tl = tl;
   _snaps = snaps;
   _S = (tl.s || []).slice().sort((a, b) => a[0] - b[0]);
@@ -350,10 +402,6 @@ function start() {
     state.battleReplay = { active: true, maxDamage: final[0]?.totalDamage || 1 };
     trackEvent('battle-replay-open');
   }
-  // Con la scheda della battaglia aperta la regione non si vede: si
-  // chiude da sola (resta il suo bottone per riaprirla).
-  const body = document.getElementById('battle-tooltip-body');
-  if (body && body.style.display !== 'none') document.getElementById('battle-tooltip-collapse')?.click();
 }
 
 /** Overlay a tutto schermo sopra la mappa (src/app/mapIdle.js): il
@@ -374,6 +422,8 @@ function teardown({ restore = true } = {}) {
   _orig = null;
   state.battleReplay = null;
   _tl = _snaps = _S = _range = null;
+  _fed = false;
+  _missing = null;
   _marks = [];
   _T = null;
   _shownIdx = -2;
@@ -442,32 +492,35 @@ function tick() {
       _timer = setTimeout(tick, FRAME_MS);
       return;
     }
-    stopPlay();
+    // Nel pannello la fine del passato è adesso.
+    if (_listener) exitReplay(); else stopPlay();
     return;
   }
   _timer = setTimeout(tick, FRAME_MS);
 }
 
 function triggerRoundEnd(n, { final = false } = {}) {
-  const wall = _hud?.querySelector('.wp-replay-wall');
-  if (!wall || wall.hidden) return;
+  const wall = _listener ? null : _hud?.querySelector('.wp-replay-wall');
+  if (!_listener && (!wall || wall.hidden)) return;
   const res = roundResult(n);
   const winner = final ? _tl.wonBy : res?.winner;
   if (winner !== 'attacker' && winner !== 'defender') return;
   _hold = { n, winner, final, ap: res?.ap ?? 0, dp: res?.dp ?? 0 };
-  // Tolte e rimesse con un reflow in mezzo: l'animazione riparte anche
-  // quando due round si chiudono uno dietro l'altro.
-  wall.classList.remove('roundend', 'atk', 'def', 'final');
-  void wall.offsetWidth;
-  wall.classList.add('roundend', winner === 'attacker' ? 'atk' : 'def');
-  if (final) wall.classList.add('final');
   const title = final
     ? rT(winner === 'attacker' ? 'Attackers win the battle' : 'Defenders win the battle')
     : rT(winner === 'attacker' ? 'Round {n}: attackers win' : 'Round {n}: defenders win', { n });
-  const box = wall.querySelector('.wp-replay-roundend');
-  box.querySelector('b').textContent = title;
-  // Difensori–attaccanti, nello stesso ordine della riga "Round · punti".
-  box.querySelector('span').textContent = `${_hold.dp}–${_hold.ap}`;
+  if (wall) {
+    // Tolte e rimesse con un reflow in mezzo: l'animazione riparte anche
+    // quando due round si chiudono uno dietro l'altro.
+    wall.classList.remove('roundend', 'atk', 'def', 'final');
+    void wall.offsetWidth;
+    wall.classList.add('roundend', winner === 'attacker' ? 'atk' : 'def');
+    if (final) wall.classList.add('final');
+    const box = wall.querySelector('.wp-replay-roundend');
+    box.querySelector('b').textContent = title;
+    // Difensori–attaccanti, nello stesso ordine della riga "Round · punti".
+    box.querySelector('span').textContent = `${_hold.dp}–${_hold.ap}`;
+  }
   clearTimeout(_holdTimer);
   _holdTimer = setTimeout(endHold, final ? FINAL_HOLD_MS : ROUND_HOLD_MS);
   mapBurst(winner, final ? title : rT('Round {n}', { n }));
@@ -480,11 +533,11 @@ function endHold() {
   if (!_hold) return;
   _hold = null;
   _hud?.querySelector('.wp-replay-wall')?.classList.remove('roundend', 'atk', 'def', 'final');
-  if (_hud && !_hud.hidden) renderHud();
+  refreshHud();
 }
 
 /** Tre anelli sulla regione contesa, nel colore del vincitore (gli stessi
- *  della mappa: attaccanti blu, difensori rossi, battleFlows.js). */
+ *  della mappa, sideColors.js). */
 function mapBurst(winner, label) {
   if (!animationsOn() || !state.map) return;
   const rid = state.battleHeatmapData?.regionId || _tl?.region;
@@ -514,7 +567,11 @@ function stopPlay() {
   clearTimeout(_timer);
   _timer = null;
   endHold();
-  if (_hud && !_hud.hidden) renderHud();
+  refreshHud();
+}
+
+function refreshHud() {
+  if (_listener || (_hud && !_hud.hidden)) renderHud();
 }
 
 /* ── Barra di controllo ── */
@@ -526,6 +583,7 @@ function fmtElapsed(ms) {
 }
 
 function showHud() {
+  if (_listener) { _listener(); return; }
   if (!_hud) {
     _hud = document.createElement('div');
     _hud.id = 'wp-replay-hud';
@@ -596,65 +654,8 @@ function showHud() {
   renderHud();
 }
 
-/* La barra sta APPENA SOPRA la scheda della battaglia (battleMarkers.js,
-   fissa in basso), centrata sulla scheda e non sullo schermo: chiusa è
-   una striscia, aperta è alta mezzo schermo. Si rimisura a ogni
-   ridisegno della barra e quando la scheda cambia (MutationObserver sul
-   suo stile, più lo scroll interno).
-   Se sopra la scheda non c'è posto — "Battle spending" aperto, finestra
-   bassa, telefono — la barra entra NELLA scheda, sul disegno della
-   battaglia sotto i nomi dei due lati: è l'unico punto che copre una
-   decorazione e non dei numeri. Prima restava a 108px dal fondo, cioè
-   in mezzo alla tabella per nazione. */
-let _tipObserver = null;
-function placeHud() {
-  if (!_hud) return;
-  const tip = document.getElementById('battle-tooltip');
-  const card = document.getElementById('battle-tooltip-main') || tip;
-  // (offsetParent qui non serve: la scheda è position:fixed, e per un
-  // elemento fisso è SEMPRE null, visibile o no.)
-  const r = card ? card.getBoundingClientRect() : null;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const s = _hud.style;
-  if (!r || !r.height) {
-    s.top = ''; s.left = ''; s.transform = '';
-    s.bottom = '';
-    return;
-  }
-  const h = _hud.offsetHeight || 36;
-  const w = _hud.offsetWidth || 160;
-  // TOP_BAR: barra menù + ticker, la stessa riserva della card
-  // (battleMarkers.js, max-height): sopra la card solo se c'è posto SOTTO
-  // la barra, se no il bottone finiva sopra il menù.
-  const GAP = 10, MARGIN = 8, TOP_BAR = 64;
-  let top;
-  if (r.top - GAP - h >= TOP_BAR) {
-    top = r.top - GAP - h;
-  } else {
-    // Sotto la riga coi nomi dei lati (primo figlio del corpo), o sotto
-    // l'intestazione se la scheda è ripiegata.
-    const body = card.querySelector('#battle-tooltip-body');
-    const anchor = (body && body.style.display !== 'none' && body.firstElementChild) || card.firstElementChild;
-    const a = anchor ? anchor.getBoundingClientRect() : r;
-    // Con la card che scorre dentro, la riga dei nomi può essere salita
-    // fuori vista: la barra resta comunque dentro il bordo della card.
-    top = Math.min(Math.max(a.bottom + 6, r.top + 6, MARGIN), vh - h - MARGIN);
-  }
-  const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, MARGIN), vw - w - MARGIN);
-  s.bottom = 'auto';
-  s.transform = 'none';
-  s.top = `${Math.round(top)}px`;
-  s.left = `${Math.round(left)}px`;
-  if (tip && !_tipObserver) {
-    _tipObserver = new MutationObserver(() => requestAnimationFrame(placeHud));
-    _tipObserver.observe(tip, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
-    tip.addEventListener('scroll', () => requestAnimationFrame(placeHud), { capture: true, passive: true });
-    window.addEventListener('resize', () => { if (_hud && !_hud.hidden) placeHud(); });
-  }
-}
-
 function renderHud() {
+  if (_listener) { _listener(); return; }
   if (!_hud || !_range) return;
   const active = Boolean(_orig);
   _hud.classList.toggle('active', active);
@@ -668,9 +669,7 @@ function renderHud() {
   speed.title = rT('Speed');
   const x = _hud.querySelector('[data-replay="close"]');
   x.title = x.ariaLabel = rT('Close replay');
-  // Si misura DOPO aver scritto i testi: la posizione dipende da quanto
-  // è larga e alta la barra in quel momento.
-  if (!active) { placeHud(); return; }
+  if (!active) return;
   const marksEl = _hud.querySelector('.wp-replay-marks');
   if (marksEl && marksEl.dataset.for !== String(_battleId)) {
     marksEl.innerHTML = marksHtml();
@@ -728,5 +727,4 @@ function renderHud() {
     : '';
   _hud.querySelector('.wp-replay-info').innerHTML =
     `<b>${fmtClock(T)}</b> <span>${fmtElapsed(T - _range.t0)}${round}</span>${base}`;
-  placeHud();
 }

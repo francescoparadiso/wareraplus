@@ -1,6 +1,8 @@
 import { state } from './state.js';
 import { escapeHtml, withAlpha } from './utils.js';
 import { getBlocMemberIds } from './diplomacy.js';
+import { sideInk as _sideInk } from './sideColors.js';
+const sideInk = (side) => _sideInk(side, state.theme === 'light');
 import * as topojson from 'topojson-client';
 
 // URL del tool esterno "PoliticalView". Se il formato del parametro cambia,
@@ -274,7 +276,7 @@ if (state.coloringMode === 'battleHeatmap' && state.battleHeatmapData) {
     const totalInSide = sameSide.reduce((sum, n) => sum + n.totalDamage, 0);
     const totalPct = totalInSide > 0 ? (nationData.totalDamage / totalInSide * 100) : 0;
     
-    const sideColor = nationData.side === 'attacker' ? '#58a6ff' : '#ff6b6b';
+    const sideColor = sideInk(nationData.side);
     const sideLabel = nationData.side === 'attacker' ? '⚔️ Attacker' : '🛡️ Defender';
     
     const atkDmg = nationData.damageToAttackers || 0;
@@ -294,8 +296,8 @@ if (state.coloringMode === 'battleHeatmap' && state.battleHeatmapData) {
           <span>Side total: ${fmt(totalInSide)}</span>
           <span>Share: ${totalPct.toFixed(1)}%</span>
         </div>
-        ${defDmg > 0 ? `<div style="color:#58a6ff;">⚔️ As attacker: <strong>${fmt(defDmg)}</strong></div>` : ''}
-        ${atkDmg > 0 ? `<div style="color:#ff6b6b;">🛡️ As defender: <strong>${fmt(atkDmg)}</strong></div>` : ''}
+        ${defDmg > 0 ? `<div style="color:${sideInk('attacker')};">⚔️ As attacker: <strong>${fmt(defDmg)}</strong></div>` : ''}
+        ${atkDmg > 0 ? `<div style="color:${sideInk('defender')};">🛡️ As defender: <strong>${fmt(atkDmg)}</strong></div>` : ''}
       </div>
     `;
   }
@@ -403,7 +405,7 @@ function show(nationId, x, y, pinned = false) {
     // marker battaglia mentre ci si avvicina per cliccarlo. Senza questo, il
     // click colpiva il tooltip nazione invece del marker sottostante: il
     // marker non riceveva mai il click (restava "non pinnato") e il click,
-    // arrivato al document su un target che non e' ne' #battle-tooltip ne'
+    // arrivato al document su un target che non e' ne' il pannello ne'
     // .battle-marker, faceva scattare l'handler "click fuori" di
     // battleMarkers.js chiudendo un eventuale tooltip battaglia gia' aperto —
     // da qui l'effetto "si incastra con la nation tooltip". In hover il
