@@ -1279,27 +1279,26 @@ wareraPlus/
     │   │                         FERMATO, mai una per fotogramma di playback, e
     │   │                         nessun fallback: se il server non ce l'ha, le
     │   │                         sezioni non compaiono.
-    │   ├── timeMachineConquest.js ← NUOVO — conquiste animate nella riproduzione:
-    │   │                         freccia lampo dalla capitale ORIGINARIA del
-    │   │                         conquistatore + onda sulla regione, per gli eventi
-    │   │                         fra un fotogramma e l'altro. Tetti: niente oltre 4
-    │   │                         giorni di salto, 6 per fotogramma, 14 a schermo.
-    │   │                         In più il FRONTE (il contorno delle regioni passate
-    │   │                         di mano brilla nel colore del conquistatore, fino a
-    │   │                         40 per fotogramma) e i lampi delle ALLEANZE (entra /
-    │   │                         esce / espulsa, solo blocchi: le bilaterali sono
-    │   │                         ~250 al giorno). ⚠️ filtro "niente" = ['boolean',
-    │   │                         false]: ['==', 1, 0] MapLibre lo legge come filtro
-    │   │                         legacy e SCARTA il layer senza errori.
+    │   ├── timeMachineFront.js ← NUOVO — il fronte che avanza: in riproduzione la regione
+    │   │                         presa si riempie poco a poco dal confine del conquistatore
+    │   │                         (sbarco = dalla costa più vicina, rivolta = dal centro).
+    │   │                         Custom layer WebGL: la distanza dal confine la calcola lo
+    │   │                         shader, niente geometrie rimandate a ogni fotogramma.
+    │   │                         ⚠️ firma render(gl, matrix) di MapLibre 4, la 5 la cambia.
+    │   │                         Chi parte e quando lo decide timeMachineMap.js (_launch).
+    │   ├── timeMachineFlashes.js ← NUOVO — gli anelli con etichetta quando una nazione
+    │   │                         entra in un'alleanza o ne esce (solo blocchi: le
+    │   │                         bilaterali sono ~250 al giorno).
     │   ├── timeMachineLinks.js ← NUOVO — guerre (rosso, trattini che scorrono),
     │   │                         nemico giurato (più spesso) e patti (viola che
     │   │                         respira) della nazione SELEZIONATA come archi dalla
     │   │                         sua capitale di quel giorno. Solo per la selezione:
     │   │                         il mondo intero sono ~1.200 coppie al giorno.
-    │   ├── timeMachineBattles.js ← NUOVO — le battaglie del giorno come frecce
-    │   │                         dall'attaccante (capitale di quel giorno) alla regione,
-    │   │                         spesse quanto il danno (o la potenza, nei giorni
-    │   │                         importati). La regione la aggiunge /day-history in
+    │   │                         Spenti in riproduzione.
+    │   ├── timeMachineBattles.js ← NUOVO — le battaglie del giorno: si accende il tratto di
+    │   │                         confine fra attaccante e regione, spesso quanto il danno
+    │   │                         (o la potenza, nei giorni importati); un anello se non
+    │   │                         confinano. La regione la aggiunge /day-history in
     │   │                         lettura dall'archivio battaglie: c'è da luglio 2026.
     │   ├── timeMachineMap.js   ← il disegno, sulla mappa principale: un riempimento e un
     │   │                         bordo sopra le regioni, colorati con feature-state (niente

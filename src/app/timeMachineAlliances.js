@@ -46,7 +46,7 @@ export function allianceHistoryReady() {
 }
 
 /** WarEra+ — gli ingressi/uscite dai BLOCCHI caduti in (from, to], per i
- *  lampi della time machine (timeMachineConquest.js). Solo i blocchi: le
+ *  lampi della time machine (timeMachineFlashes.js). Solo i blocchi: le
  *  bilaterali di prima del 10 giugno sono ~250 eventi al giorno, sulla
  *  mappa sarebbero una pioggia. Nome = quello che l'alleanza portava allora.
  *  [] se il registro non è (ancora) caricato. */

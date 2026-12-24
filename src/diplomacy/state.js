@@ -109,7 +109,6 @@ export const state = {
   // rapporti con lei ({ self, near: Set }), e tre agganci: ridipingere
   // l'istante mostrato (renderMap), uscire (cambio vista), selezionare una
   // nazione (ricerca e preferiti). Tutti null a time machine chiusa.
-  timeMachinePlaying: false,  // in riproduzione i trattini delle frecce stanno fermi
   timeMachineLabels: null,
   timeMachineFocus: null,
   timeMachineRender: null,

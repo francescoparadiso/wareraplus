@@ -19,7 +19,7 @@
    _show(ts) è l'unica strada per cambiare istante (riproduzione,
    trascinamento, tasti, date). Subito, a ogni fotogramma: le regioni
    passate di mano, la posizione della barra, l'ora. Il resto (nomi,
-   classifica, frecce) al massimo ogni SIDE_MS mentre ci si muove, e di
+   classifica, battaglie) al massimo ogni SIDE_MS mentre ci si muove, e di
    sicuro quando ci si ferma.
 
    ── ENTRARE E USCIRE ───────────────────────────────────────────────
@@ -49,16 +49,17 @@ import { trackEvent } from '../shared/analytics.js';
 import { t } from '../shared/i18n.js';
 import { pushBack, dropBack } from './backNav.js';
 import {
-  DAY_MS, loadHistory, moveTo, currentOwners, historyRange, historyEvents, eventsPerDay, neighbourEvent, ownedSince, netChange,
+  DAY_MS, loadHistory, moveTo, currentOwners, historyRange, eventsPerDay, neighbourEvent, ownedSince, netChange,
 } from './timeMachineHistory.js';
 import {
   activateTimeMachineMap, deactivateTimeMachineMap, paintOwners, repaintAll, setRelations, setTimeMachineFocus,
-  updateLabels, captureFrame, TM_LYR_FILL,
+  updateLabels, captureFrame, settleFronts, TM_LYR_FILL,
 } from './timeMachineMap.js';
 import { ensurePanel, refreshPanelTexts, renderNation, renderRanking, showPanel, panelIsOpen } from './timeMachinePanel.js';
 import { dayKey, fetchDay, cachedDay, fuoriPortata } from './timeMachineDay.js';
 import { loadAllianceHistory, allianceHistoryReady, alliancesAt, blocIdAt } from './timeMachineAlliances.js';
-import { animateConquests, animateAlliances, clearConquests } from './timeMachineConquest.js';
+import { animateAlliances, clearFlashes, MAX_SPAN_MS } from './timeMachineFlashes.js';
+import { animationsOn } from '../shared/motion.js';
 import { setTimeMachineLinks, clearTimeMachineLinks } from './timeMachineLinks.js';
 import { setTimeMachineBattles, clearTimeMachineBattles } from './timeMachineBattles.js';
 import { tmT } from './timeMachineI18n.js';
@@ -204,7 +205,7 @@ function _close({ restore = true } = {}) {
   cancelAnimationFrame(_dragRaf); _dragRaf = 0;
   _hideTip();
   _focusId = _focusRegion = null;
-  clearConquests();
+  clearFlashes();
   clearTimeMachineLinks();
   clearTimeMachineBattles();
   showPanel(false);
@@ -240,18 +241,22 @@ function _restyle() {
 
 let _sideTimer = null, _sideAt = 0, _labelsAt = 0;
 
+/** Quanto ci mette un fronte ad attraversare una regione: piano quando il
+ *  tempo va piano, più svelto quando corre, o resterebbe indietro. */
+const _frontMs = () => (_playing ? Math.min(3000, Math.max(700, 1100 / Math.sqrt(Number(_ui.speed.value)))) : 1500);
+
 /** `moving`: si sta ancora andando (riproduzione, trascinamento);
- *  `animate`: le conquiste in mezzo si vedono come lampi. */
+ *  `animate`: chi passa di mano si riempie poco a poco, dal confine. */
 function _show(ts, { moving = false, animate = false } = {}) {
   const { min, max } = historyRange();
   const prev = _ts;
   _ts = Math.min(Math.max(ts, min), max);
   const touched = moveTo(_ts);
-  if (touched.size) paintOwners(currentOwners(), touched);
-  if (animate && _ts > prev) {
-    animateConquests(historyEvents(), prev, _ts);
-    animateAlliances(prev, _ts);
-  } else if (_ts < prev) clearConquests();
+  const front = animate && _ts > prev && _ts - prev <= MAX_SPAN_MS && animationsOn();
+  if (!front) settleFronts();
+  if (touched.size) paintOwners(currentOwners(), touched, front ? _frontMs() : 0);
+  if (animate && _ts > prev) animateAlliances(prev, _ts);
+  else if (_ts < prev) clearFlashes();
   _updateBar(moving);
 
   const day = dayKey(_ts);
@@ -262,7 +267,7 @@ function _show(ts, { moving = false, animate = false } = {}) {
   _sideTimer = setTimeout(_side, Math.max(0, SIDE_MS - (performance.now() - _sideAt)));
 }
 
-/** Nomi, pannello e frecce dell'istante mostrato. */
+/** Nomi, pannello, battaglie e legami dell'istante mostrato. */
 function _side() {
   clearTimeout(_sideTimer);
   _sideTimer = null;
@@ -367,7 +372,8 @@ function _paintFocus(owners, day) {
   const al = alliancesAt(_focusId, _ts), dip = _dipOf(day);
   const focus = { self: _focusId, wars: dip?.wars, pacts: dip?.pacts, sworn: dip?.sworn };
   setTimeMachineFocus({ ...focus, allies: _allies(al), alliesColor: al?.tipo === 'blocco' ? BORDER_COLORS.ALLIANCE : COLORS.ALLY_DIRECT });
-  if (dip) setTimeMachineLinks(focus, owners);
+  // Gli archi solo da fermi: in riproduzione a parlare è il fronte.
+  if (dip && !_playing) setTimeMachineLinks(focus, owners);
   else clearTimeMachineLinks();
 }
 
@@ -451,7 +457,7 @@ function _play() {
   if (_playing || !historyRange()) return;
   // Alla fine si riparte da capo. Un salto secco: niente lampi.
   if (_ts >= historyRange().max) _show(historyRange().min);
-  _playing = state.timeMachinePlaying = true;
+  _playing = true;
   _setPlayIcon();
   _playLast = performance.now();
   _wantDay(false);
@@ -476,7 +482,7 @@ function _frame(now) {
 function _stop() {
   cancelAnimationFrame(_playRaf);
   if (!_playing) return;
-  _playing = state.timeMachinePlaying = false;
+  _playing = false;
   _setPlayIcon();
   if (!state.timeMachineActive) return;
   _updateBar(false);

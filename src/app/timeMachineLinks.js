@@ -154,9 +154,7 @@ function tick(now) {
   const map = getTimeMachineMap();
   if (!_has || !state.timeMachineActive || !map?.getLayer(LYR_WAR) || !animationsOn()) return;
   const step = Math.floor(now / DASH_STEP_MS) % DASH_SEQ.length;
-  // In riproduzione è il tempo a muoversi: trattini fermi, e la mappa si
-  // ridisegna solo quando cambia qualcosa (conta sui telefoni).
-  if (step !== _step && !state.timeMachinePlaying) {
+  if (step !== _step) {
     _step = step;
     map.setPaintProperty(LYR_WAR, 'line-dasharray', DASH_SEQ[step]);
     const k = 0.5 + 0.5 * Math.sin(now / BREATH_MS * 2 * Math.PI);
@@ -208,6 +206,7 @@ export function setTimeMachineLinks(focus, regionsMap) {
 }
 
 export function clearTimeMachineLinks() {
+  if (!_has) return;
   if (_raf) cancelAnimationFrame(_raf);
   _raf = null;
   _has = false;

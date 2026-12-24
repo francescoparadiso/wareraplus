@@ -23,6 +23,9 @@
      nella sua tinta schiarita; se no è nazionale, col colore di quello che
      passava fra le due QUEL giorno. Stesso stile e stessi colori della
      mappa di oggi (borderStyle.js);
+   · chi passa di mano durante la riproduzione si riempie poco a poco:
+     lo disegna timeMachineFront.js, e finché dura qui la regione è
+     trasparente;
    · i NOMI li disegna labels.js, con bandiere e scelta di chi ci sta:
      gli si passa solo l'elenco di allora (state.timeMachineLabels).
 
@@ -36,6 +39,7 @@ import { THEMES, COLORS, LAYER_IDS } from '../diplomacy/config.js';
 import { BORDER_COLORS, innerBorderStep } from '../diplomacy/borderStyle.js';
 import { loadFlagImage, refreshLabelLayout, drawLabels } from '../diplomacy/labels.js';
 import { clearHeatmapFade } from '../diplomacy/map.js';
+import { fronts, startFront, frontLayer, frontProgress, nearestShore, LYR_FRONT } from './timeMachineFront.js';
 
 export const TM_LYR_FILL = 'wp-tm-regions-fill';
 const LYR_CASING = 'wp-tm-border-casing';
@@ -54,6 +58,8 @@ let _on = false;
 let _fadeTimer = null;
 let _edges = null;                 // [{ a: regionId, b: regionId }], id del tratto = indice
 let _edgesOf = null;               // regionId → [indici]
+let _edgeLines = null;             // indice → [linee lng/lat]
+const _drawn = new Map();          // regionId → padrone col cui colore è dipinta
 const _fillShown = new Map();      // regionId → colore scritto
 const _edgeShown = [];             // indice → "n|colore" scritto
 let _owners = {};
@@ -97,10 +103,12 @@ function _buildEdges() {
   _edges.forEach((e, i) => {
     for (const r of [e.a, e.b]) { if (!_edgesOf.has(r)) _edgesOf.set(r, []); _edgesOf.get(r).push(i); }
   });
-  return topojson.feature(topo, {
+  const fc = topojson.feature(topo, {
     type: 'GeometryCollection',
     geometries: _edges.map((e, id) => ({ type: 'MultiLineString', id, arcs: e.arcs, properties: {} })),
   });
+  _edgeLines = fc.features.map(f => f.geometry.coordinates);
+  return fc;
 }
 
 function _ensureLayers() {
@@ -117,6 +125,7 @@ function _ensureLayers() {
       'fill-opacity': 0, 'fill-opacity-transition': { duration: FADE_MS, delay: 0 },
     },
   }, before);
+  map.addLayer(frontLayer(_fillColor, OPACITY), before);
   // Le stesse misure di LYR_BORDER_CASING / _RELATION / _REGION_INNER (map.js).
   const national = ['boolean', ['feature-state', 'n'], false];
   const line = { ...hidden, 'line-join': 'round', 'line-cap': 'round' };
@@ -156,15 +165,26 @@ function _fillColor(owner) {
 }
 
 function _paintRegion(rid) {
-  const color = _fillColor(_owners[rid]);
+  // In corso: la disegna il fronte, qui sotto non deve vedersi niente.
+  const color = fronts.has(rid) ? 'rgba(0,0,0,0)' : _fillColor(_owners[rid]);
+  _drawn.set(rid, _owners[rid]);
   if (_fillShown.get(rid) === color) return;
   _fillShown.set(rid, color);
   state.map.setFeatureState({ source: LAYER_IDS.SRC_REGIONS, id: rid }, { tmColor: color });
 }
 
+/** Di chi è una regione guardata dalla vicina: mentre passa di mano è già
+ *  del conquistatore dal lato da cui lui arriva (quel confine non c'è più),
+ *  ancora del vecchio padrone da tutti gli altri. */
+function _sideOwner(rid, other) {
+  const f = fronts.get(rid);
+  if (!f) return _owners[rid];
+  return !fronts.has(other) && _owners[other] === f.to ? f.to : f.from;
+}
+
 function _paintEdge(i) {
   const { a, b } = _edges[i];
-  const oa = _owners[a], ob = _owners[b];
+  const oa = _sideOwner(a, b), ob = _sideOwner(b, a);
   const n = oa !== ob;
   const c = n ? (_relationOf(oa, ob) || BORDER_COLORS.NEUTRAL) : _innerColor(_fillColor(oa));
   const key = `${n ? 1 : 0}|${c}`;
@@ -173,16 +193,118 @@ function _paintEdge(i) {
   state.map.setFeatureState({ source: SRC_EDGES, id: i }, { n, c });
 }
 
-/** Ridipinge solo le regioni passate di mano, con i loro confini. */
-export function paintOwners(owners, touched) {
-  _owners = owners;
-  if (!_on) return;
+// ==================== IL FRONTE ====================
+
+const MAX_FRONTS = 80;       // oltre, le altre cambiano colore e basta
+let _frontRaf = 0;
+
+/** Le linee da cui il conquistatore entra in `rid`, e quando può partire.
+ *  `pending`: prese nello stesso istante e non ancora avviate; se il fronte
+ *  può arrivare solo da una di loro torna 'wait'. */
+function _entry(rid, to, now, dur, pending) {
+  const ready = [], coming = [];
+  let wait = false;
+  let start = now;
+  for (const i of _edgesOf.get(rid) || []) {
+    const other = _edges[i].a === rid ? _edges[i].b : _edges[i].a;
+    if (_owners[other] !== to) continue;
+    if (pending.has(other)) { wait = true; continue; }
+    const f = fronts.get(other);
+    (f ? coming : ready).push(..._edgeLines[i]);
+    // Presa subito dopo la vicina: si aspetta che il fronte ci arrivi.
+    if (f && !ready.length) start = Math.max(start, Math.min(now + dur, f.start + f.dur * 0.75));
+  }
+  if (ready.length) return { lines: ready, start: now };
+  if (coming.length) return { lines: coming, start };
+  if (wait) return 'wait';
+  return _landing(rid, to, now);
+}
+
+function _landing(rid, to, now) {
+  // Nessun confine: uno sbarco parte dalla costa più vicina alle sue terre,
+  // una rivolta (non aveva più niente) dal centro.
+  const at = state.regionData?.[rid]?.position;
+  if (!Array.isArray(at)) return null;
+  let best = null, bestD = Infinity;
+  for (const r in _owners) {
+    if (_owners[r] !== to || r === rid) continue;
+    const p = state.regionData?.[r]?.position;
+    if (!Array.isArray(p)) continue;
+    const d = (p[0] - at[0]) ** 2 + (p[1] - at[1]) ** 2;
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  return { lines: [[(best && nearestShore(rid, best)) || at]], start: now };
+}
+
+/** Falso se deve aspettare che parta prima una vicina. */
+function _launch(rid, now, dur, pending) {
+  const to = _owners[rid], old = fronts.get(rid);
+  // Ripresa a metà strada: si riparte dal colore che prevaleva.
+  const from = old ? (frontProgress(old, now) > 0.5 ? old.to : old.from) : _drawn.get(rid);
+  fronts.delete(rid);
+  if (fronts.size >= MAX_FRONTS || !from || !to || _fillColor(from) === _fillColor(to)) return true;
+  const entry = _entry(rid, to, now, dur, pending);
+  if (entry === 'wait') return false;
+  if (entry) startFront(rid, { from, to, dur, ...entry });
+  return true;
+}
+
+function _repaintWithEdges(rids) {
   const edges = new Set();
-  for (const rid of touched) {
+  for (const rid of rids) {
     _paintRegion(rid);
     for (const i of _edgesOf.get(rid) || []) edges.add(i);
   }
   edges.forEach(_paintEdge);
+}
+
+function _frontTick() {
+  _frontRaf = 0;
+  if (!_on) return;
+  const now = performance.now(), done = [];
+  for (const [rid, f] of fronts) if (now >= f.start + f.dur) done.push(rid);
+  for (const rid of done) fronts.delete(rid);
+  if (done.length) _repaintWithEdges(done);
+  state.map.triggerRepaint();
+  if (fronts.size) _frontRaf = requestAnimationFrame(_frontTick);
+}
+
+/** Salto o trascinamento: chi stava avanzando è arrivato. */
+export function settleFronts() {
+  if (!fronts.size) return;
+  const rids = [...fronts.keys()];
+  fronts.clear();
+  if (_on) _repaintWithEdges(rids);
+}
+
+/** Il confine fra una regione e chi l'attacca, come linee; [] se non si toccano. */
+export function borderWith(rid, countryId) {
+  const out = [];
+  for (const i of _edgesOf?.get(rid) || []) {
+    const other = _edges[i].a === rid ? _edges[i].b : _edges[i].a;
+    if (_owners[other] === countryId) out.push(..._edgeLines[i]);
+  }
+  return out;
+}
+
+/** Ridipinge solo le regioni passate di mano, con i loro confini.
+ *  `frontMs`: quanto ci mette il fronte ad attraversarle; 0 = di colpo. */
+export function paintOwners(owners, touched, frontMs = 0) {
+  _owners = owners;
+  if (!_on) return;
+  if (frontMs) {
+    const now = performance.now();
+    // Più regioni prese insieme: prima quelle a contatto, poi quelle dietro.
+    const pending = new Set(touched);
+    for (let moved = true; moved && pending.size;) {
+      moved = false;
+      for (const rid of pending) if (_launch(rid, now, frontMs, pending)) { pending.delete(rid); moved = true; }
+    }
+    // Un gruppo che confina solo con sé stesso: uno sbarco ciascuna.
+    for (const rid of [...pending]) { pending.clear(); _launch(rid, now, frontMs, pending); }
+    if (fronts.size && !_frontRaf) _frontRaf = requestAnimationFrame(_frontTick);
+  }
+  _repaintWithEdges(touched);
 }
 
 /** Ridipinge tutto: apertura, tema, nazione selezionata. */
@@ -318,6 +440,7 @@ export function activateTimeMachineMap(owners) {
 export function deactivateTimeMachineMap() {
   if (!_on) return;
   clearTimeout(_fadeTimer);
+  settleFronts();
   _on = false;
   _focusColors = null;
   _focusSig = '';

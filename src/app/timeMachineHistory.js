@@ -85,7 +85,6 @@ export function moveTo(ts) {
 /** { regionId: countryId } dell'istante corrente: da leggere, mai da modificare. */
 export const currentOwners = () => _h?.owners || null;
 export const historyRange = () => (_h ? { min: _h.min, max: _h.max } : null);
-export const historyEvents = () => _h?.events || null;
 export const eventsPerDay = () => _h?.perDay || null;
 
 /** Il passaggio di mano dopo (dir > 0) o prima di `ts`; null agli estremi. */
