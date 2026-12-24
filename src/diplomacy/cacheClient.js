@@ -666,6 +666,21 @@ export async function fetchBattleArchiveViaCache() {
   }
 }
 
+/** WarEra+ — soglie del bottino delle battaglie in corso
+ *  (server/battleLoot.js): { fetchedAt, scope, failed, battles }. null se il
+ *  server non risponde o non ha la rotta: src/battles/loot.js allora legge
+ *  le classifiche dal browser. */
+export async function fetchBattleLootViaCache(scope) {
+  try {
+    const json = await _fetchCacheJson(`/battle-loot?scope=${scope}`, 5 * 60 * 1000);
+    if (!Array.isArray(json?.battles) || !Array.isArray(json.failed)) return null;
+    return json;
+  } catch (err) {
+    console.warn('WarEra+ cache: /battle-loot non disponibile:', err.message);
+    return null;
+  }
+}
+
 /** Finanziamenti fra nazioni: { fetchedAt, retentionDays, coverageFrom, data }.
  *  Le righe hanno le chiavi corte del server (i/f/t/m/a) — le riespande
  *  src/battles/moneyTransfers.js, che qui NON entra per non far dipendere

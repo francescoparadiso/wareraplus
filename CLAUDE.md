@@ -288,7 +288,7 @@ serve a ridurre i 429. Espone fra gli altri: `/money-transfers`, `/mu-directory`
 `/political-history`, `/political-overview`, `/presidents`,
 `/ticker` + `/ticker/summary`,
 `/region-history/{at,range,events,contested,war-intensity}`, `/alliances`,
-`/battles`, `/elections`, `/parties`, `/users-lite`, `/credit-profiles`,
+`/battles`, `/battle-loot`, `/elections`, `/parties`, `/users-lite`, `/credit-profiles`,
 `/mu-damage-history`, `/war-flows`, `/tournament`,
 `/visits`, `/health`.
 
@@ -508,6 +508,24 @@ bootstrap gira SOLO fra le 02:00 e le 06:59 italiane (richiesta esplicita:
 mai sfogliare l'archivio mentre il gioco è pieno di gente), e in quelle cinque
 ore copre tutti e novanta i giorni. `/health` riporta `battleArchive` con lo
 stato dei due bootstrap.
+
+La scheda **Bottino** (`src/battles/loot.js` + `server/battleLoot.js`, dal
+2026-12-24) dice in quale battaglia in corso si prende un epico col danno più
+basso, nel round o nella battaglia intera. Senza il rideploy del **cache-server**
+(`/battle-loot`) funziona lo stesso: il conto lo fa il browser (~45 letture di
+classifica, in poche richieste). Tre cose da sapere:
+
+- la classifica del danno per giocatore (`battleRanking.getRanking`, pubblica)
+  porta in ogni riga il premio che spetterebbe adesso (`lootItem`), e i premi
+  vanno in ORDINE di danno (verificato su 22 battaglie, round e battaglia): si
+  legge solo fino al primo premio sotto l'epico. ⚠️ Non stringere `MAX_PAGES`:
+  nella battaglia più grossa gli epici superavano la 1.500ª posizione, ed era
+  quella con la soglia più bassa;
+- la soglia è quella di ADESSO: i premi sono uno ogni 200.000 danni nel round e
+  uno ogni 500.000 nella battaglia (`gameConfig.loot`), e cresce anche il danno
+  degli altri. Non presentarla come una previsione;
+- `lootTier` e `addPage` sono DUPLICATI fra client e server (moduli diversi):
+  chi cambia uno cambia l'altro.
 
 La scheda **Guerre** (`src/battles/wars.js`, dal 2026-11-12) raggruppa
 l'archivio per guerra e dipende dal campo `wr` (id della guerra) che

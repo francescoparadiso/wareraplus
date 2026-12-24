@@ -67,7 +67,7 @@ export function takeArchiveFocus() {
   return a ? `[data-ally="${CSS.escape(a)}"]` : null;
 }
 
-function fmtNum(n) {
+export function fmtNum(n) {
   if (n == null || !Number.isFinite(n)) return '—';
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
@@ -107,7 +107,7 @@ function nationName(id) {
   return state.nationMap?.get(id)?.name || null;
 }
 
-function regionName(id) {
+export function regionName(id) {
   const r = state.regionData?.[id];
   return r?.name || null;
 }
@@ -119,7 +119,7 @@ function flagHtml(id) {
   return url ? `<img class="wp-btl-flag" src="${url}" alt="" loading="lazy" onerror="this.style.display='none'">` : '';
 }
 
-function sideHtml(side, won) {
+export function sideHtml(side, won) {
   const name = nationName(side.countryId);
   // Battaglie di torneo: non c'è una nazione, c'è una squadra. Meglio
   // dirlo che stampare "—" e lasciare l'utente a indovinare.
@@ -127,7 +127,7 @@ function sideHtml(side, won) {
   return `<span class="wp-btl-side${won ? ' won' : ''}">${flagHtml(side.countryId)}${label}</span>`;
 }
 
-function typeLabel(t) {
+export function typeLabel(t) {
   if (t === 'resistance') return btlT('typeResistance');
   if (t === 'tournament') return btlT('typeTournament');
   return btlT('typeWar');

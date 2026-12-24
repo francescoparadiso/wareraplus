@@ -209,6 +209,12 @@ wareraPlus/
 │   │                              LAVORATORE (salari incassati, tasse trattenute) e per
 │   │                              nazione dove OPERA l'azienda (il gettito vero, che è
 │   │                              chi incassa davvero). Endpoint: /labour-history.
+│   ├── battleLoot.js           ← NUOVO (2026-12-24) — bottino: per ogni battaglia in
+│   │                              corso, il danno più basso che ora prende un epico,
+│   │                              leggendario o mitico. I premi vanno in ordine di danno,
+│   │                              quindi la classifica si legge solo fino al primo premio
+│   │                              sotto l'epico. A richiesta, 90 s in memoria, nessun poll.
+│   │                              Endpoint: /battle-loot?scope=round|battle.
 │   ├── battleOrders.js         ← NUOVO (2026-11-12) — registro degli ORDINI NAZIONALI
 │   │                              nelle battaglie: quale nazione ha dato un ordine su
 │   │                              quale lato, da quando a quando, anche se TOLTO. Il
@@ -903,6 +909,10 @@ wareraPlus/
     │   │                            "Archivio battaglie" (in corso + concluse, con danno,
     │   │                            taglia pagata e contratti mercenari) e "Spese di
     │   │                            guerra" (quanto spende ogni nazione al giorno).
+    │   ├── loot.js               ← NUOVO (2026-12-24) — scheda «Bottino»: soglie di
+    │   │                          epico/leggendario/mitico per battaglia, round o
+    │   │                          battaglia intera. Da /battle-loot, altrimenti lo stesso
+    │   │                          conto nel browser. Testi in lootI18n.js.
     │   ├── api.js                ← server di cache (/battle-archive, /war-expenses) con
     │   │                          fallback nel browser: ~10 giorni di elenco e i costi
     │   │                          caricati SOLO per la riga che l'utente apre. Mai 800

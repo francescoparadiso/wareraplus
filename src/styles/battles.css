@@ -1197,3 +1197,47 @@ body.light-theme .wp-btl { --wp-btl-treasury: #0969da; --wp-btl-citizens: #1b7c8
   .wp-btl-warlink { margin: 4px 0 0; }
   .wp-btl-econcharts { grid-template-columns: 1fr; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   WarEra+ — Scheda «Bottino» (src/battles/loot.js)
+   I colori delle rarità sono quelli della scheda Crafting (economy.css).
+   ══════════════════════════════════════════════════════════════ */
+.wp-btl-lintro { margin: 0 0 12px; font-size: var(--ins-fs-small, 13px); color: var(--wp-ov-text-dim, #8b949e); max-width: 75ch; }
+.wp-btl-lmine { display: inline-flex; align-items: center; gap: 7px; }
+.wp-btl-lmine .wp-btl-search { width: 110px; min-width: 0; flex: none; }
+.wp-btl-lmeta { display: block; margin-top: 3px; font-size: var(--ins-fs-label, 12px); color: var(--wp-ov-text-dim, #8b949e); }
+.wp-btl-lmeta a { color: var(--wp-ov-accent, #e5484d); text-decoration: none; }
+.wp-btl-lmeta a:hover { text-decoration: underline; }
+/* Il «×n» a larghezza fissa: senza, le soglie non stanno in colonna. */
+.wp-btl-loot td.wp-btl-lt .wp-btl-sub { display: inline-block; min-width: 32px; text-align: left; }
+.wp-btl-table .wp-btl-lt4 { color: #a78bfa; }
+.wp-btl-table .wp-btl-lt5 { color: #fbbf24; }
+.wp-btl-table .wp-btl-lt6 { color: #f87171; }
+body.light-theme .wp-btl-table .wp-btl-lt4 { color: #6d28d9; }
+body.light-theme .wp-btl-table .wp-btl-lt5 { color: #b45309; }
+body.light-theme .wp-btl-table .wp-btl-lt6 { color: #b91c1c; }
+/* Soglia che il danno scritto dall'utente supera già. */
+.wp-btl-loot td.reach { background: color-mix(in srgb, currentColor 16%, transparent); }
+@media (max-width: 560px) {
+  .wp-btl-loot thead { display: none; }
+  .wp-btl-loot, .wp-btl-loot tbody { display: block; }
+  .wp-btl-loot tr.wp-btl-lrow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--wp-ov-border, #30363d);
+  }
+  /* .wp-ins due volte: vince sulle celle di insights.css. */
+  .wp-ins.wp-ins .wp-btl-loot tr.wp-btl-lrow > td { padding: 4px 6px; border: 0; text-align: left; border-radius: 6px; }
+  .wp-ins.wp-ins .wp-btl-loot tr.wp-btl-lrow > td.wp-btl-lbattle { grid-column: 1 / -1; padding: 0; white-space: normal; }
+  .wp-btl-loot .wp-btl-match { flex-wrap: wrap; }
+  .wp-btl-loot td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--ins-fs-label, 12px);
+    font-weight: 600;
+    white-space: normal;
+    color: var(--wp-ov-text-dim, #8b949e);
+  }
+}

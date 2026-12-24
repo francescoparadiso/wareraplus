@@ -265,6 +265,10 @@ const {
 // cittadinanze (Libano–Siria, 19 nov: un terzo del lato). Vedi
 // server/battleNations.js.
 const { initBattleNations, readBattleNations, statoBattleNations } = require('./battleNations');
+// WarEra+ bottino: per ogni battaglia in corso, il danno piu' basso che oggi
+// prende un epico (o meglio). Si calcola a richiesta, 90 s in memoria. Vedi
+// server/battleLoot.js.
+const { initBattleLoot, readBattleLoot, statoBattleLoot } = require('./battleLoot');
 // WarEra+ censimento aziende: per risorsa quante aziende, quanti dipendenti
 // e quante tasse sui salari incassa lo Stato dove operano. Un giro al
 // giorno di notte, partendo dai cittadini attivi del censimento. Vedi il
@@ -591,6 +595,10 @@ initBattleNations({
   readCacheShared,
   // Getter: MU_USER_COUNTRIES_FILE è dichiarata più in basso (TDZ).
   get userCountriesFile() { return MU_USER_COUNTRIES_FILE; },
+});
+initBattleLoot({
+  trpcBatch: (...args) => trpcBatch(...args),
+  readActiveBattles: () => readCacheShared('battles', { data: [] }).data,
 });
 initBattleTimeline({
   trpcBatch: (...args) => trpcBatch(...args),
@@ -3529,6 +3537,19 @@ app.get('/battle-nations', async (req, res) => {
   }
 });
 
+// Soglie del bottino delle battaglie in corso (server/battleLoot.js).
+// `scope` = round (default) | battle. 502 se le classifiche non rispondono:
+// il client in quel caso se le legge da solo.
+app.get('/battle-loot', async (req, res) => {
+  const scope = req.query.scope === 'battle' ? 'battle' : 'round';
+  try {
+    res.json(await readBattleLoot(scope));
+  } catch (err) {
+    console.error('[battle-loot] richiesta fallita:', err.message);
+    res.status(502).json({ error: 'classifiche non disponibili' });
+  }
+});
+
 app.get('/battle-timeline', (req, res) => {
   const data = readBattleTimeline(String(req.query.battleId || ''));
   if (!data) return res.status(404).json({ error: 'battaglia non registrata', coverage: statoBattleTimeline() });
@@ -4439,6 +4460,7 @@ function _buildHealth() { return {
   battleTimeline: statoBattleTimeline(),
   battleOrders: statoBattleOrders(),
   battleNations: statoBattleNations(),
+  battleLoot: statoBattleLoot(),
   // Classifiche intere (getRankingPage): righe, `complete`, ora dell'ultima.
   fullRanking: fullRankingHealth(),
 }; }

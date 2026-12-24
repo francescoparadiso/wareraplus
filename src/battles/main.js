@@ -34,12 +34,14 @@ import { renderBattleDetail, wireBattleDetail, loadBattleDetail, resetBattleDeta
 import { renderWarExpenses, wireWarExpenses, getExpensesLinkState, setExpensesLinkState } from './warExpenses.js';
 import { renderWars, wireWars, getWarsLinkState, openWar, setWarsLinkState, takeWarsFocus } from './wars.js';
 import { loadBlocHistory } from './alliances.js';
+import { renderLoot, wireLoot, loadLoot, getLootLinkState, setLootLinkState } from './loot.js';
+import { lootT } from './lootI18n.js';
 import { trackEvent } from '../shared/analytics.js';
 import { wireTabKeys } from '../shared/insHead.js';
 import { syncBack, updateBackParams } from '../app/backNav.js';
 
 let _container = null;
-let _tab = 'archive';       // 'archive' | 'wars' | 'expenses'
+let _tab = 'archive';       // 'archive' | 'wars' | 'loot' | 'expenses'
 let _archive = null;
 let _expenses = null;
 // Nazione scelta nella scheda spese: la si passa all'archivio quando si
@@ -54,6 +56,7 @@ let _pendingBattleId = null; // WarEra+: da aprire appena c'è l'archivio (link 
 const TABS = [
   { id: 'archive', key: 'tabArchive' },
   { id: 'wars', key: 'tabWars' },
+  { id: 'loot', label: () => lootT('tab') }, // WarEra+ 2026-12-24, vedi loot.js
   { id: 'expenses', key: 'tabExpenses' },
 ];
 
@@ -73,7 +76,7 @@ function shellHtml() {
       <nav class="wp-btl-tabs" role="tablist">
         ${TABS.map(t => `
           <button type="button" role="tab" class="wp-btl-tab${_tab === t.id ? ' active' : ''}"
-                  data-tab="${t.id}" aria-selected="${_tab === t.id}" tabindex="${_tab === t.id ? 0 : -1}">${btlT(t.key)}</button>`).join('')}
+                  data-tab="${t.id}" aria-selected="${_tab === t.id}" tabindex="${_tab === t.id ? 0 : -1}">${t.label ? t.label() : btlT(t.key)}</button>`).join('')}
       </nav>
       <div class="wp-btl-body" id="wp-btl-body">
         <div class="wp-btl-loading">${btlT('loading')}</div>
@@ -99,6 +102,7 @@ function linkState() {
   if (_openBattle) return base;
   if (_tab === 'wars') return { ...base, ...getWarsLinkState() };
   if (_tab === 'archive') return { ...base, ...getArchiveLinkState() };
+  if (_tab === 'loot') return { ...base, ...getLootLinkState() };
   return { ...base, ...getExpensesLinkState() };
 }
 
@@ -108,6 +112,7 @@ export function applyLinkState({ tab, war, by, ally, nation, days, cols } = {}) 
   if (war) { _tab = 'wars'; openWar(war); }
   if (_tab === 'wars') setWarsLinkState({ by, ally });
   else if (_tab === 'archive') setArchiveLinkState({ by, ally });
+  else if (_tab === 'loot') setLootLinkState({ by });
   else setExpensesLinkState({ by, nation, ally, days, cols });
 }
 
@@ -224,6 +229,9 @@ function paintBodyInner() {
       trackEvent('battles-open-detail');
     });
     _pendingCountryFilter = null; // consumato: non deve riapplicarsi da solo
+  } else if (_tab === 'loot') {
+    body.innerHTML = renderLoot(btlT('loading'));
+    wireLoot(body, { repaint: () => paintBody(), reload: () => ensureData() });
   } else {
     if (!_expenses) { body.innerHTML = `<div class="wp-btl-loading">${btlT('loading')}</div>`; return; }
     body.innerHTML = renderWarExpenses(_expenses);
@@ -253,8 +261,8 @@ function switchTab(id) {
   });
   paintBody();
   ensureData();
-  // Il giro delle battaglie in corso serve solo alla scheda archivio.
-  if (onArchiveData()) startLiveRefresh(); else stopBattlesAutoRefresh();
+  // Il giro serve solo dove ci sono battaglie in corso (non alle spese).
+  if (needsRefresh()) startLiveRefresh(); else stopBattlesAutoRefresh();
   trackEvent('battles-tab', { tab: id });
 }
 
@@ -272,6 +280,11 @@ async function ensureData() {
     loadBlocHistory().then(ok => {
       if (ok && !_blocRepainted) { _blocRepainted = true; if (onArchiveData() && !_openBattle && _archive) paintBody(); }
     });
+  }
+  if (_tab === 'loot') {
+    await loadLoot();
+    paintLootWhenIdle();
+    return;
   }
   if (_tab === 'expenses') {
     if (!_expenses) {
@@ -340,9 +353,30 @@ async function refreshLive({ force = false } = {}) {
   _archive.liveAt = Date.now();
 }
 
+// Archivio e Guerre mostrano le battaglie in corso, il Bottino le loro soglie.
+const needsRefresh = () => onArchiveData() || _tab === 'loot';
+
+/** Il Bottino si ridisegna a dati arrivati, ma non mentre si sta scrivendo il
+ *  proprio danno: il campo perderebbe il fuoco a metà numero. */
+function paintLootWhenIdle() {
+  if (_tab !== 'loot') return;
+  const field = document.getElementById('wp-btl-ldmg');
+  if (field && document.activeElement === field) {
+    field.addEventListener('blur', () => { if (_tab === 'loot') paintBody(); }, { once: true });
+    return;
+  }
+  paintBody();
+}
+
 function startLiveRefresh() {
   if (_liveTimer) return;
   _liveTimer = setInterval(async () => {
+    if (_tab === 'loot') {
+      if (document.hidden) return;
+      await loadLoot({ force: true });
+      paintLootWhenIdle();
+      return;
+    }
     if (!onArchiveData() || document.hidden) return;
     if (_openBattle) {
       const b = _openBattle;
@@ -399,6 +433,6 @@ export async function initBattlesView(container) {
   }
 
   await ensureData();
-  if (onArchiveData()) startLiveRefresh();
+  if (needsRefresh()) startLiveRefresh();
   trackEvent('battles-view-open');
 }
