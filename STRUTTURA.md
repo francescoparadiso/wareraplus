@@ -365,6 +365,14 @@ wareraPlus/
     │   │                        battleFront: solo il muro dal vivo, montato nel pannello.
     │   │                        battleHeatmap: completeNations rimette le cittadinanze
     │   │                        che la classifica per nazione del gioco perde)
+    │   ├── nationTooltip.js, nationTipContent.js ← il riquadro al passaggio su una
+    │   │                        nazione: il primo decide quando compare e dove sta (e
+    │   │                        illumina il confine), il secondo cosa dice. Prima la
+    │   │                        risposta alla vista aperta (viewAnswer: rapporto con la
+    │   │                        nazione scelta o con la tua, attivi, danni, passaggi di
+    │   │                        mano della regione…), poi numeri col posto mondiale,
+    │   │                        guerre, patti e battaglie. Vista nuova = un caso in
+    │   │                        viewAnswer. Zero richieste. CSS in nationTip.css.
     │   ├── battlePanel.js, battleTexts.js, sideColors.js ← NUOVI — la battaglia aperta:
     │   │                        pannello a destra (foglio dal basso sotto i 768 px)
     │   │                        con tre viste, Fronte (muro + scia nel tempo da
@@ -1506,6 +1514,7 @@ wareraPlus/
         │                          radice: le fazioni li ridefiniscono (blu/verde) sul
         │                          loro contenitore. .wp-vs-scope ricolora i selettori.
         ├── mapLegend.css       ← legenda delle viste mappa e punti delle battaglie (2026-12-23)
+        ├── nationTip.css       ← il riquadro della nazione e dell'alleanza (2026-12-24)
         ├── battlePanel.css     ← battaglie sulla mappa: colori dei lati (--wp-def/--wp-atk),
         │                         segnaposto, anteprima, pannello (2026-12-24)
         ├── insights.css        ← stile COMUNE degli Approfondimenti (dal 2026-12-22): regole in testata,

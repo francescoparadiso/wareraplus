@@ -52,6 +52,7 @@ export const state = {
   borderPairs: [], // [{ key: 'idA|idB', a, b }] — vista ATTUALE
   borderPairsOriginal: [], // le stesse coppie sui confini di inizio partita (vista ORIGINALE)
   battleHeatmapData: null,
+  activeBattles: null,     // WarEra+: battaglie in corso, scritte da battleMarkers.js a ogni giro
   // WarEra+: mappa colorata per bonus di battaglia (battleHeatmap.js: setBattleBonusMap)
   battleBonusMap: null,
   bonusViewLoading: false,

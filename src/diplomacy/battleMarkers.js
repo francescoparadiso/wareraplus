@@ -699,6 +699,7 @@ export async function updateBattleMarkers() {
     if (battles && battles.length > 0) {
       // Salva i dati validi
       lastSuccessfulBattles = battles;
+      state.activeBattles = battles;   // le legge il riquadro della nazione
 
       // Dati live: 1 solo POST batch per tutte le battaglie.
       const battleIds = battles.map(b => b._id);

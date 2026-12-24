@@ -178,6 +178,8 @@
     font-family: 'Inter', -apple-system, sans-serif;
   }
   .wp-mmb-drawer.open { transform: translateX(0); }
+  /* Chiuso, la sua ombra scuriva il bordo destro della mappa. */
+  body .wp-mmb-drawer.wp-mmb-drawer:not(.open) { box-shadow: none; }
   body.light-theme .wp-mmb-drawer {
     background: rgba(248, 242, 232, 0.99);
     border-left: 1px solid rgba(139, 115, 85, 0.22);

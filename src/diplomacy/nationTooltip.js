@@ -1,8 +1,5 @@
 import { state } from './state.js';
-import { escapeHtml, withAlpha } from './utils.js';
-import { getBlocMemberIds } from './diplomacy.js';
-import { sideInk as _sideInk } from './sideColors.js';
-const sideInk = (side) => _sideInk(side, state.theme === 'light');
+import { blocTipHtml, nationTipHtml } from './nationTipContent.js';
 import * as topojson from 'topojson-client';
 
 // URL del tool esterno "PoliticalView". Se il formato del parametro cambia,
@@ -92,23 +89,6 @@ function _setHoverBorder(map, nid) {
 }
 
 // ==================== HELPERS ====================
-function fmt(n) {
-  if (n == null || isNaN(n)) return '—';
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
-  return n.toLocaleString();
-}
-
-function getFlagEmoji(code) {
-  if (!code || code.length !== 2) return '🌍';
-  const offset = 0x1F1E6 - 65;
-  return String.fromCodePoint(
-    code.toUpperCase().charCodeAt(0) + offset,
-    code.toUpperCase().charCodeAt(1) + offset
-  );
-}
-
 function getTooltipEl() {
   let el = document.getElementById('nation-tooltip');
   if (!el) {
@@ -134,7 +114,7 @@ function _pinTooltip(tooltip) {
   tooltip.style.top = 'auto';
   tooltip.style.setProperty(
     'bottom',
-    `calc(${window.innerWidth <= 768 ? '45px' : '55px'} + env(safe-area-inset-bottom, 0px))`,
+    `calc(${window.innerWidth <= 768 ? 'var(--wp-mbottom-h, 58px) + 8px' : '55px'} + env(safe-area-inset-bottom, 0px))`,
     'important'
   );
   tooltip.style.transform = 'translateX(-50%)';
@@ -145,7 +125,7 @@ function _pinTooltip(tooltip) {
   // altezza si aggiunge scroll invece di traboccare fuori schermo quando
   // il contenuto (specie con la sezione battle-heatmap) e' troppo alto
   // per un telefono in orizzontale.
-  tooltip.style.setProperty('width', 'min(360px, calc(100vw - 24px))', 'important');
+  tooltip.style.setProperty('width', 'min(400px, calc(100vw - 24px))', 'important');
   tooltip.style.setProperty('max-width', 'calc(100vw - 24px)', 'important');
   tooltip.style.setProperty('box-sizing', 'border-box', 'important');
   tooltip.style.setProperty('max-height', 'calc(100vh - 90px)', 'important');
@@ -175,44 +155,10 @@ function _pinTooltip(tooltip) {
    tooltip sarebbe rumore. Vedi initNationTooltip.
    ══════════════════════════════════════════════════════════════ */
 export function showBlocTooltip(allianceId) {
-  const alliance = state.allianceMap?.get(allianceId);
-  if (!alliance) return;
-  const memberIds = getBlocMemberIds(allianceId);
-  const members = memberIds.map(id => state.nationMap.get(id)).filter(Boolean);
-
-  const tot = members.reduce((s, n) => ({
-    pop: s.pop + (n?.rankings?.countryActivePopulation?.value || 0),
-    wealth: s.wealth + (n?.rankings?.countryWealth?.value ?? n?.money ?? 0),
-    dmg: s.dmg + (n?.rankings?.weeklyCountryDamages?.value || 0),
-    wars: s.wars + (n?.warsWith?.length || 0),
-  }), { pop: 0, wealth: 0, dmg: 0, wars: 0 });
-  const dmgPerPlayer = tot.pop > 0 ? tot.dmg / tot.pop : 0;
-  const color = state.allianceColorMap?.get(allianceId) || '#8b949e';
-
+  const html = blocTipHtml(allianceId, { pinned: true });
+  if (!html) return;
   const tooltip = getTooltipEl();
-  tooltip.innerHTML = `
-    <div class="nt-header">
-      ${alliance.avatarUrl
-        ? `<img class="nt-flag" src="${alliance.avatarUrl}" alt="" onerror="this.style.display='none'">`
-        : `<span class="nt-emoji">🛡️</span>`}
-      <span class="nt-name">${escapeHtml(alliance.name)}</span>
-      <span class="nt-bloc" style="background:${withAlpha(color, .13)};color:${color}">${members.length} nations</span>
-    </div>
-    <div class="nt-grid">
-      <div class="nt-item"><span class="nt-icon">👥</span><span class="nt-val">${fmt(tot.pop)}</span><span class="nt-lbl">pop.</span></div>
-      <div class="nt-item"><span class="nt-icon">💰</span><span class="nt-val">${fmt(tot.wealth)}</span><span class="nt-lbl">wealth</span></div>
-      <div class="nt-item"><span class="nt-icon">🔥</span><span class="nt-val">${fmt(tot.dmg)}</span><span class="nt-lbl">dmg/wk</span></div>
-      <div class="nt-item"><span class="nt-icon">⚔️</span><span class="nt-val">${fmt(dmgPerPlayer)}</span><span class="nt-lbl">dmg/player</span></div>
-      <div class="nt-item"><span class="nt-icon">🗡️</span><span class="nt-val">${tot.wars}</span><span class="nt-lbl">wars</span></div>
-    </div>
-    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
-      <button type="button" class="nt-bloc-details-btn" data-bloc-id="${escapeHtml(allianceId)}" style="
-        display:flex; align-items:center; justify-content:center; gap:6px;
-        width:100%; padding:7px 10px; border-radius:8px;
-        background:rgba(46,204,113,0.12); border:1px solid rgba(46,204,113,0.35);
-        color:#2ecc71; font-size:12px; font-weight:600; cursor:pointer;
-        box-sizing:border-box;">📋 Full Details</button>
-    </div>`;
+  tooltip.innerHTML = html;
 
   currentId = null;   // non è una nazione: il toggle "riclicco = chiudi" vale per il blocco, gestito da map.js
   isPinned = true;
@@ -220,150 +166,28 @@ export function showBlocTooltip(allianceId) {
   requestAnimationFrame(() => tooltip.classList.add('visible'));
 }
 
-function buildContent(nation, code, blocInfo, isPinned) {
-  const pop = nation?.rankings?.countryActivePopulation?.value || 0;
-  const wealth = nation?.rankings?.countryWealth?.value ?? nation.money ?? 0;
-  const dmg = nation?.rankings?.weeklyCountryDamages?.value || 0;
-  const dev = nation?.rankings?.countryDevelopment?.value;
-  const wars = nation?.warsWith?.length || 0;
-
-  const dipl = state.diplomacyData.get(nation._id);
-  const defPacts = dipl?.defensivePacts?.length || 0;
-  let swornEnemyName = '';
-  if (dipl?.swornEnemy) {
-    const enemy = state.nationMap.get(dipl.swornEnemy);
-    if (enemy) swornEnemyName = enemy.name;
-  }
-
-  // WarEra+ fix: il vecchio pattern app.warera.io/images/map/*.png dava
-  // 404 (confermato anche sul Diplomacy originale, non è una regressione
-  // di questo progetto). Il CDN attuale usa media.warera.io con SVG.
-  const flagUrl = code ? `https://media.warera.io/images/flags/${code}.svg?v=16` : null;
-
-  let html = `
-    <div class="nt-header">
-      ${flagUrl
-      ? `<img class="nt-flag" src="${flagUrl}" alt="" onerror="this.style.display='none'">`
-      : `<span class="nt-emoji">${getFlagEmoji(code)}</span>`
-    }
-      <span class="nt-name">${escapeHtml(nation.name)}</span>
-      ${blocInfo ? `<span class="nt-bloc" style="background:${withAlpha(blocInfo.color, .13)};color:${blocInfo.color}">${escapeHtml(blocInfo.name)}</span>` : ''}
-    </div>
-    <div class="nt-grid">
-      <div class="nt-item"><span class="nt-icon">👥</span><span class="nt-val">${fmt(pop)}</span><span class="nt-lbl">pop.</span></div>
-      <div class="nt-item"><span class="nt-icon">💰</span><span class="nt-val">${fmt(wealth)}</span><span class="nt-lbl">wealth</span></div>
-      <div class="nt-item"><span class="nt-icon">🔥</span><span class="nt-val">${fmt(dmg)}</span><span class="nt-lbl">dmg/wk</span></div>
-      ${dev != null ? `<div class="nt-item"><span class="nt-icon">📈</span><span class="nt-val">${dev.toFixed(1)}</span><span class="nt-lbl">dev.</span></div>` : ''}
-      <div class="nt-item"><span class="nt-icon">🛡️</span><span class="nt-val">${defPacts}</span><span class="nt-lbl">def pacts</span></div>
-      <div class="nt-item"><span class="nt-icon">⚔️</span><span class="nt-val">${wars}</span><span class="nt-lbl">wars</span></div>
-      ${swornEnemyName ? `<div class="nt-item" style="color:#e67e22;"><span class="nt-icon">⚡</span><span class="nt-val">${escapeHtml(swornEnemyName)}</span><span class="nt-lbl">sworn enemy</span></div>` : ''}
-    </div>
-  `;
-// nationTooltip.js - sezione BATTLE HEATMAP DATI
-
-if (state.coloringMode === 'battleHeatmap' && state.battleHeatmapData) {
-  const data = state.battleHeatmapData;
-  const nationData = data.nations.find(n => n.countryId === nation._id);
-  if (nationData) {
-    const rank = data.nations.findIndex(n => n.countryId === nation._id) + 1;
-    
-    // Percentuale rispetto al massimo del lato
-    const sameSide = data.nations.filter(n => n.side === nationData.side);
-    const maxInSide = sameSide.reduce((max, n) => Math.max(max, n.totalDamage), 0);
-    const pct = maxInSide > 0 ? (nationData.totalDamage / maxInSide * 100) : 0;
-    
-    // Percentuale sul totale del lato
-    const totalInSide = sameSide.reduce((sum, n) => sum + n.totalDamage, 0);
-    const totalPct = totalInSide > 0 ? (nationData.totalDamage / totalInSide * 100) : 0;
-    
-    const sideColor = sideInk(nationData.side);
-    const sideLabel = nationData.side === 'attacker' ? '⚔️ Attacker' : '🛡️ Defender';
-    
-    const atkDmg = nationData.damageToAttackers || 0;
-    const defDmg = nationData.damageToDefenders || 0;
-
-    html += `
-      <div style="border-top:1px solid rgba(255,255,255,0.08); margin-top:8px; padding-top:8px; font-size:12px;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-          <span>Side: <strong style="color:${sideColor}">${sideLabel}</strong></span>
-          <span>Rank: <strong>#${rank}</strong></span>
-        </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
-          <span>Total dmg: <strong>${fmt(nationData.totalDamage)}</strong></span>
-          <span>vs max: <strong>${pct.toFixed(1)}%</strong></span>
-        </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:2px; font-size:10px; color:#8b949e;">
-          <span>Side total: ${fmt(totalInSide)}</span>
-          <span>Share: ${totalPct.toFixed(1)}%</span>
-        </div>
-        ${defDmg > 0 ? `<div style="color:${sideInk('attacker')};">⚔️ As attacker: <strong>${fmt(defDmg)}</strong></div>` : ''}
-        ${atkDmg > 0 ? `<div style="color:${sideInk('defender')};">🛡️ As defender: <strong>${fmt(atkDmg)}</strong></div>` : ''}
-      </div>
-    `;
-  }
-}
-
-  html += `
-    <div class="nt-footer">ID: ${nation._id?.slice(0, 8)}… · <span class="nt-code">${code?.toUpperCase() || '—'}</span></div>
-  `;
-
-  if (isPinned) {
-    // WarEra+: su mobile il tooltip pinnato è l'UNICA cosa che si apre al
-    // click (il pannello laterale a schermo intero NON si apre più da solo,
-    // vedi countryPanel.js — guard mobile aggiunto lì) proprio per lasciare
-    // visibile la mappa/diplomazia sotto. Chi vuole i dettagli estesi
-    // (parlamento, alleati completi, ecc.) li apre esplicitamente da qui.
-    // Su desktop il pannello si apre comunque in automatico (sidebar, non
-    // copre la mappa) quindi questo bottone sarebbe ridondante — non lo
-    // mostriamo lì.
-    const isMobile = window.innerWidth <= 768 || 'ontouchstart' in window;
-    if (isMobile) {
-      html += `
-        <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
-          <button type="button" class="nt-expand-btn" data-country-id="${nation._id}" style="
-            display:flex; align-items:center; justify-content:center; gap:6px;
-            width:100%; padding:7px 10px; border-radius:8px;
-            background:rgba(46,204,113,0.12); border:1px solid rgba(46,204,113,0.35);
-            color:#2ecc71; font-size:12px; font-weight:600; cursor:pointer;
-            box-sizing:border-box; transition:background 0.15s, border-color 0.15s;
-          " onmouseover="this.style.background='rgba(46,204,113,0.22)'; this.style.borderColor='rgba(46,204,113,0.55)';"
-             onmouseout="this.style.background='rgba(46,204,113,0.12)'; this.style.borderColor='rgba(46,204,113,0.35)';">
-            📋 Full Details
-          </button>
-        </div>
-      `;
-    }
-    // WarEra+ hook: dentro il nuovo shell il bottone apre l'overlay in-app
-    // (public/political/, stesso codice Political originale) invece di una
-    // nuova scheda esterna. L'href resta come fallback funzionante se
-    // questo file viene mai eseguito fuori da WarEra+ (es. Diplomacy
-    // originale standalone) o se il click JS fallisce per qualunque motivo.
-    const politicalUrl = `${POLITICAL_VIEW_BASE_URL}?country=${encodeURIComponent(nation._id)}`;
-    html += `
-      <div class="nt-actions" style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
-        <a href="${politicalUrl}" target="_blank" rel="noopener" class="nt-political-btn" data-country-id="${nation._id}" data-country-name="${escapeHtml(nation.name)}" style="
-          display:flex; align-items:center; justify-content:center; gap:6px;
-          width:100%; padding:7px 10px; border-radius:8px;
-          background:rgba(88,166,255,0.12); border:1px solid rgba(88,166,255,0.35);
-          color:#58a6ff; font-size:12px; font-weight:600; text-decoration:none;
-          box-sizing:border-box; cursor:pointer; transition:background 0.15s, border-color 0.15s;
-        " onmouseover="this.style.background='rgba(88,166,255,0.22)'; this.style.borderColor='rgba(88,166,255,0.55)';"
-           onmouseout="this.style.background='rgba(88,166,255,0.12)'; this.style.borderColor='rgba(88,166,255,0.35)';">
-          🏛️ View Political Situation
-        </a>
-      </div>
-    `;
-  }
-
-  return html;
-}
-
 // ==================== STATE & LOGIC ====================
 let currentId = null;
 let isPinned = false;
 let hoverTimer = null;
 
-function show(nationId, x, y, pinned = false) {
+let currentRegion = null;
+
+/** Accanto al cursore, dal lato dove ci sta. */
+function _place(tooltip, x, y) {
+  const w = tooltip.offsetWidth, h = tooltip.offsetHeight;
+  // Il pannello della vista aperto a destra fa da bordo: si legge anche lui.
+  const panel = document.querySelector('#wp-country-panel.open');
+  const edge = panel ? panel.getBoundingClientRect().left : window.innerWidth;
+  let left = x + 20, top = y + 15;
+  if (left + w > edge - 12) left = x - w - 20;
+  if (top + h > window.innerHeight - 16) top = y - h - 15;
+  // Alto quanto lo schermo o quasi: meglio addosso al bordo che tagliato.
+  tooltip.style.left = `${Math.max(8, left)}px`;
+  tooltip.style.top = `${Math.max(8, Math.min(top, window.innerHeight - h - 8))}px`;
+}
+
+function show(nationId, x, y, pinned = false, regionId = null) {
   if (!nationId) return;
   // WarEra+: su mobile il tooltip torna a essere l'unica cosa che si apre
   // al click (vedi countryPanel.js — il pannello a schermo intero non si
@@ -378,13 +202,6 @@ function show(nationId, x, y, pinned = false) {
   const nation = state.nationMap.get(nationId);
   if (!nation) return;
 
-  const isOriginal = state.mapSource === 'original';
-  const srcData = isOriginal ? state.originalLabelsData : state.labelsData;
-  const label = srcData.find(l => l.properties.countryId === nationId);
-  const code = label?.properties?.countryCode?.toLowerCase() || nation.code?.toLowerCase() || '';
-  const blocColor = state.blocColorMap.get(nationId);
-  const blocInfo = blocColor ? state.externalBlocsInfo.find(b => b.color === blocColor) : null;
-
   const tooltip = getTooltipEl();
 
   if (pinned && currentId && nationId !== currentId) {
@@ -392,8 +209,14 @@ function show(nationId, x, y, pinned = false) {
     void tooltip.offsetWidth;
   }
 
-  tooltip.innerHTML = buildContent(nation, code, blocInfo, pinned || isMobile);
+  // Vista Alleanze: colore e clic sono del blocco, quindi anche il riquadro.
+  const bloc = state.coloringMode === 'blocs' ? [...(state.nationAlliancesMap.get(nationId) || [])][0] : null;
+  tooltip.innerHTML = bloc ? blocTipHtml(bloc) : nationTipHtml(nation, regionId, {
+    pinned: pinned || isMobile,
+    politicalUrl: `${POLITICAL_VIEW_BASE_URL}?country=${encodeURIComponent(nation._id)}`,
+  });
   currentId = nationId;
+  currentRegion = regionId;
   isPinned = pinned;
 
   if (pinned || isMobile) {
@@ -412,17 +235,9 @@ function show(nationId, x, y, pinned = false) {
     // tooltip nazione non ha bisogno di essere cliccabile (nessun link/azione
     // qui dentro), quindi lo si rende trasparente ai click.
     tooltip.style.pointerEvents = 'none';
-    tooltip.style.visibility = 'hidden';
-    tooltip.classList.add('visible');
-    const rect = tooltip.getBoundingClientRect();
-    let left = x + 20, top = y + 15;
-    if (left + rect.width > window.innerWidth - 16) left = x - rect.width - 20;
-    if (top + rect.height > window.innerHeight - 16) top = y - rect.height - 15;
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
+    _place(tooltip, x, y);
     tooltip.style.bottom = 'auto';
     tooltip.style.transform = 'none';
-    tooltip.style.visibility = '';
   }
 
   requestAnimationFrame(() => tooltip.classList.add('visible'));
@@ -439,6 +254,7 @@ export function hide() {
     tooltip.style.pointerEvents = 'none';
   }
   currentId = null;
+  currentRegion = null;
   isPinned = false;
 }
 
@@ -470,53 +286,44 @@ export function initNationTooltip(map) {
   map.on('mousemove', layerId, (e) => _setHoverBorder(map, _extractId(e)));
   map.on('mouseleave', layerId, () => _setHoverBorder(map, null));
 
-  map.on('mouseenter', layerId, (e) => {
-    // WarEra+ fix ("passando il mouse sopra la regione evidenziata la
-    // battaglia si spegne"): non era che la battaglia si disattivasse
-    // davvero — il tooltip nazione (hover, non pinnato) si apre proprio
-    // accanto al cursore, ~20px di offset, e con la regione evidenziata
-    // spesso piccola finiva PROPRIO sopra al riquadro giallo, coprendolo
-    // (elemento DOM sopra al canvas della mappa). In battleHeatmap il
-    // tooltip nazione al hover non serve comunque (c'è già il tooltip
-    // battaglia fisso in basso) — stesso principio già applicato
-    // all'evidenziazione bordo hover in _setHoverBorder qui sopra, solo
-    // che lì il guard mancava proprio su questo handler.
-    // 'blocs': qui il click seleziona l'alleanza, non la nazione — il
-    // tooltip nazione parlerebbe di un'altra cosa rispetto a quella
-    // selezionata (vedi showBlocTooltip).
-    if (isPinned || hoverSuppressed || state.coloringMode === 'battleHeatmap' || state.coloringMode === 'blocs') return;
-    clearTimeout(hoverTimer);
-    const nid = _extractId(e);
-    if (nid && nid !== currentId) show(nid, e.originalEvent.clientX, e.originalEvent.clientY);
-  });
-
-  map.on('mousemove', layerId, (e) => {
-    // 'blocs': qui il click seleziona l'alleanza, non la nazione — il
-    // tooltip nazione parlerebbe di un'altra cosa rispetto a quella
-    // selezionata (vedi showBlocTooltip).
-    if (isPinned || hoverSuppressed || state.coloringMode === 'battleHeatmap' || state.coloringMode === 'blocs') return;
-    const tooltip = document.getElementById('nation-tooltip');
-    if (!tooltip?.classList.contains('visible')) return;
-
-    const nid = _extractId(e);
-    if (nid && nid !== currentId) {
-      show(nid, e.originalEvent.clientX, e.originalEvent.clientY, false);
-    } else {
-      const vw = window.innerWidth, vh = window.innerHeight;
-      let left = e.originalEvent.clientX + 20, top = e.originalEvent.clientY + 15;
-      const rect = tooltip.getBoundingClientRect();
-      if (left + rect.width > vw - 16) left = e.originalEvent.clientX - rect.width - 20;
-      if (top + rect.height > vh - 16) top = e.originalEvent.clientY - rect.height - 15;
-      tooltip.style.left = `${left}px`;
-      tooltip.style.top = `${top}px`;
+  /* WarEra+ 2026-12-24 — un gestore solo per entrare e muoversi. Il riquadro
+     aspetta un attimo prima di comparire (attraversare la mappa non lo fa
+     lampeggiare a ogni confine) e poi segue nazione E regione sotto il mouse.
+     Con una battaglia aperta tace: coprirebbe la regione contesa, e i numeri
+     li ha già il pannello. In anteprima di Alliance Builder i blocchi sono
+     inventati e non c'è niente di vero da dire. */
+  const SHOW_AFTER_MS = 110;
+  let at = null, quietOn = null;   // quietOn: nazione appena cliccata, il pannello la racconta già
+  const mute = () => isPinned || hoverSuppressed || map.isMoving() || state.coloringMode === 'battleHeatmap'
+    || (state.coloringMode === 'blocs' && state.builderPreview);
+  const hover = (e) => {
+    clearTimeout(leaveTimer);
+    if (mute()) return;
+    const nid = _extractId(e), rid = e.features[0]?.properties.regionId || null;
+    if (!nid || nid === quietOn) { if (currentId) hide(); return; }
+    quietOn = null;
+    at = { nid, rid, x: e.originalEvent.clientX, y: e.originalEvent.clientY };
+    if (currentId) {
+      if (nid !== currentId || rid !== currentRegion) show(nid, at.x, at.y, false, rid);
+      else _place(getTooltipEl(), at.x, at.y);
+      return;
     }
-  });
-
+    hoverTimer ||= setTimeout(() => {
+      hoverTimer = null;
+      if (at && !mute()) show(at.nid, at.x, at.y, false, at.rid);
+    }, SHOW_AFTER_MS);
+  };
+  let leaveTimer = null;
+  const drop = () => { at = null; clearTimeout(hoverTimer); hoverTimer = null; };
+  map.on('mouseenter', layerId, hover);
+  map.on('mousemove', layerId, hover);
   map.on('mouseleave', layerId, () => {
-    hoverTimer = setTimeout(() => {
-      if (!isPinned) hide();
-    }, 60);
+    drop();
+    quietOn = null;
+    leaveTimer = setTimeout(() => { if (!isPinned) hide(); }, 60);
   });
+  // Trascinando o zoomando il riquadro resterebbe fermo sopra un'altra nazione.
+  map.on('movestart', () => { drop(); if (!isPinned) hide(); });
 
   map.on('click', layerId, (e) => {
     // WarEra+: stesso guard di map.js:_onRegionClick e countryPanel.js —
@@ -531,7 +338,7 @@ export function initNationTooltip(map) {
     // click ha davvero selezionato. Su desktop nemmeno quello: lì il
     // pannello alleanza si apre da solo come sidebar e direbbe le stesse
     // cose (vedi map.js:_onRegionClick).
-    if (state.coloringMode === 'blocs') return;
+    if (state.coloringMode === 'blocs') { if (!isPinned) hide(); return; }
     // WarEra+: in vista Migrazioni il click accende le frecce; un tooltip
     // fissato ci finirebbe sopra (su telefono le coprirebbe quasi tutte).
     if (state.coloringMode === 'migration' || state.coloringMode === 'funding') return;
@@ -548,6 +355,8 @@ export function initNationTooltip(map) {
     const isMobile = window.innerWidth <= 768 || 'ontouchstart' in window;
     if (!isMobile) {
       hide();
+      drop();
+      quietOn = nid;
       return;
     }
 
@@ -562,7 +371,7 @@ export function initNationTooltip(map) {
       return;
     }
     const coords = _getCoords(e);
-    show(nid, coords.x, coords.y, true);
+    show(nid, coords.x, coords.y, true, e.features[0].properties.regionId || null);
   });
 
   document.addEventListener('click', (e) => {

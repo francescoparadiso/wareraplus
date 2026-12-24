@@ -272,6 +272,8 @@ body.wp-resizing .wp-panel-resize-handle::after {
   background: #58a6ff;
 }
 
+/* Chiuso sta appena fuori dallo schermo: la sua ombra scuriva il bordo destro. */
+.wp-panel:not(.open) { box-shadow: none; }
 .wp-panel.open {
   transform: translateX(0);
 }

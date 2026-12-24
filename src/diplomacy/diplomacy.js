@@ -93,6 +93,23 @@ export function getRelationKey(cId, directWars, directAllies, enemyAllies) {
   return 'neutral';
 }
 
+/** WarEra+: la stessa scala fra due nazioni QUALSIASI, per il riquadro al
+ *  passaggio del mouse (nationTipContent.js), che la chiede anche verso la
+ *  propria nazione senza che sia selezionata. Stesso ordine di getRelationKey:
+ *  chi cambia uno cambia l'altro, se no il riquadro smentisce il colore. */
+export function relationBetween(from, to) {
+  if (from === to) return 'selected';
+  const excludeExtNaps = document.getElementById('checkExcludeExternalNaps')?.checked || false;
+  if (from === state.selectedCountryId && state.customNaps.includes(to)) return 'nap';
+  if (!excludeExtNaps && (state.externalNapsSet.has(`${from}-${to}`) || state.externalNapsSet.has(`${to}-${from}`))) return 'nap';
+  const dipl = state.diplomacyData.get(from);
+  if (dipl?.swornEnemy === to) return 'sworn';
+  if (getAllianceAllies(from).includes(to)) return 'ally';
+  if (dipl?.defensivePacts?.includes(to)) return 'defensive';
+  if (state.nationMap.get(from)?.warsWith?.includes(to)) return 'war';
+  return getEnemyAllies(from).includes(to) ? 'warIndirect' : 'neutral';
+}
+
 export function getColorForCountry(cId, directWars, directAllies, enemyAllies, styleMap) {
   const key = getRelationKey(cId, directWars, directAllies, enemyAllies);
   switch (key) {

@@ -1,0 +1,44 @@
+/* WarEra+ 2026-12-24 — il riquadro al passaggio su una nazione
+   (src/diplomacy/nationTooltip.js, nationTipContent.js). Stessi colori e
+   stessa scatola dell'anteprima di una battaglia (--wb-*, battlePanel.css).
+   Posizione e fissaggio in basso sul telefono restano in diplomacy.css. */
+#nation-tooltip.nation-tooltip { width: 288px; min-width: 0; max-width: none; box-sizing: border-box; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--wb-card); color: var(--wb-ink); box-shadow: 0 0 0 1px var(--wb-line), 0 10px 30px rgba(0, 0, 0, .45); backdrop-filter: none; font: 14px/1.4 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#nation-tooltip:not(.pinned) { transform: none; transition: opacity .12s, visibility .12s; }
+#nation-tooltip p { margin: 0; }
+.nt-head { display: flex; align-items: center; gap: 10px; }
+.nt-head > div { min-width: 0; }
+.nt-head .wp-bf-flag { width: 39px; height: 26px; border-radius: 3px; }
+.nt-bloc-img { flex: none; width: 34px; height: 34px; border-radius: 6px; object-fit: cover; }
+.nt-head strong { display: block; font-size: 16px; line-height: 1.2; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-head small { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.35; color: var(--wb-dim); }
+.nt-head small:not(.is-none)::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--key); }
+#nation-tooltip .nt-region { margin-top: 7px; font-size: 13px; color: var(--wb-dim); }
+/* La risposta della vista: l'unica parte in evidenza. */
+.nt-answer { margin-top: 9px; padding: 7px 10px; border-radius: 7px; background: var(--wb-soft); font-size: 13px; line-height: 1.35; }
+.nt-answer b { display: block; font-size: 19px; line-height: 1.2; font-weight: 700; }
+.nt-answer.has-key { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.nt-answer.has-key::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--key); box-shadow: 0 0 0 1px rgba(128, 140, 160, .5); }
+.nt-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 10px; }
+.nt-stats > div { min-width: 0; }
+.nt-stats span { display: block; font-size: 12px; color: var(--wb-dim); white-space: nowrap; }
+.nt-stats b { font-size: 15px; font-weight: 700; }
+.nt-stats i { margin-left: 5px; font-size: 12px; font-style: normal; color: var(--wb-dim); }
+.nt-rows { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--wb-line); }
+.nt-row { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; }
+.nt-row > span { flex: none; min-width: 96px; color: var(--wb-dim); }
+.nt-row > div { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; }
+.nt-row .wp-bf-flag { width: 20px; height: 14px; }
+.nt-row em, .nt-battles em { font-style: normal; font-size: 12px; color: var(--wb-dim); }
+.nt-one { display: inline-flex; align-items: center; gap: 6px; margin-right: 5px; font-weight: 600; }
+.nt-battles { margin-top: 6px; padding-top: 7px; border-top: 1px solid var(--wb-line); }
+.nt-battle { display: grid; grid-template-columns: 20px 30px 30px 20px 1fr; align-items: center; gap: 6px; min-height: 23px; font-size: 13px; }
+.nt-battle .wp-bf-flag { width: 20px; height: 14px; }
+.nt-battle b { font-weight: 700; }
+.nt-battle b.wp-c-atk { text-align: right; }
+.nt-battle span { padding-left: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wb-dim); }
+/* Solo fissato, sul telefono. */
+.nt-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; }
+.nt-actions > * { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; background: var(--wb-soft); color: var(--wb-ink); font: 600 14px/1.2 Inter, system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.nt-actions > :first-child { background: var(--wb-ink); color: var(--wb-card); }
+.nt-actions > :focus-visible { outline: 2px solid var(--wp-front); outline-offset: 2px; }
+html[lang="ar"] :is(.nt-region, .nt-answer) { direction: rtl; text-align: right; }
