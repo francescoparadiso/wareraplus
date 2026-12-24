@@ -2461,6 +2461,9 @@ body.light-theme .wp-ps-pct-undecided { color: #6b7280; }
 .wp-ps-eco       { background: #3fb950; }
 .wp-ps-mixed     { background: #e3b341; }
 .wp-ps-undecided { background: #6e7681; }
+.wp-ps-leveling  { background: #7d8fb3; }
+/* Fuori dalle quote: solo in legenda, mai nella barra. */
+.wp-ps-apart { opacity: .8; }
 .wp-ps-legend {
   display: flex;
   flex-wrap: wrap;

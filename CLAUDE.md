@@ -703,6 +703,17 @@ disabilitata = `disabledAt`) ha due date sue: attive e inattive solo dalle notti
 con la rosa a TUTTE le aziende (`rosterScope: 'all'`, dal 20 novembre: dal 4 al
 19 il conto era zero per tutti), le disabilitate dal giro del 27 novembre.
 
+**Guerra / Eco / Leveling** (dal 2026-12-24): ovunque le quote guerra/eco contano SOLO
+dal livello 20 in su (o col prestigio, che azzera il livello) e chi è sotto sta a parte in
+`leveling`. Prima la quota diceva soprattutto quanti nuovi giocatori c'erano (P.A.S.T.A.
+28% → 54%). La conversione si fa in un punto solo, all'arrivo dei dati (`fromServer` e
+`historyFromServer` in `src/mu/playstyle.js`): `known` è già la base delle quote, non
+aggiungerci `leveling` né `undecided`. Il server manda i conteggi nuovi (`g20`) ACCANTO
+ai vecchi; la soglia sta nei due posti (`BUILD_LEVEL`) e in `plusApi/nazione.js`. Lo
+storico dal 20 in su parte dal 25 ottobre, riletto dai backup
+(`server/import/stileDaiBackup.js`): settimanale fino al 24 novembre, poi giornaliero, e
+fino al 24 dicembre non ha i movimenti dentro la giornata.
+
 Le **Risorse economiche** (`src/shared/economyReport.js`, dal 2026-12-23: pagina di
 un'alleanza, Fazione 1 vs 2, scheda Economia di una nazione, 1 vs 2 nazioni) prendono
 le entrate da `income` e le unità dalla directory, senza deploy. Mediane, soldati e

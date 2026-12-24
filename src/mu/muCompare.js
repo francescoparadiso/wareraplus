@@ -39,6 +39,7 @@
    l'elenco mostra le prime per danno settimanale.
    ══════════════════════════════════════════════════════════════ */
 
+import { levelingLabel, noteOf } from './playstyle.js';
 import '../styles/nations.css';    // i due elenchi di scelta (wp-nat-picker)
 import { vsRow, vsGroup, vsTally, vsFighter, vsHero, countUpScore } from '../shared/versus.js';
 import { animationsOn } from '../shared/motion.js';
@@ -138,7 +139,8 @@ function measureGroups(a, b) {
       vsRow(muT('cmpWarPct'), q(pa, 'war'), q(pb, 'war'), { fmt: pct, neutral: true }),
       vsRow(muT('cmpEcoPct'), q(pa, 'eco'), q(pb, 'eco'), { fmt: pct, neutral: true }),
       vsRow(muT('cmpHybN'), pa.mixed || 0, pb.mixed || 0, { neutral: true }),
-    ] });
+      ...(pa.leveling == null ? [] : [vsRow(levelingLabel(), pa.leveling, pb.leveling || 0, { neutral: true })]),
+    ], body: noteOf(pa) ? `<p class="wp-vs-note">${noteOf(pa)}</p>` : '' });
   }
   return groups;
 }

@@ -132,7 +132,7 @@ const DICT = {
     vo_warint_title: 'War history',
     vo_warint_about: 'Total damage of every resolved battle ever fought in each region: where the war actually hurt. A snapshot of the past, not a live counter.',
     vo_playstyle_title: 'War vs Eco',
-    vo_playstyle_about: 'Which build the citizens of each nation train: skill points spent on fighting (red) against skill points spent on the economy (green). Sample: members of military units, the only players whose skills are public.',
+    vo_playstyle_about: 'Which build the citizens of each nation train: skill points spent on fighting (red) against skill points spent on the economy (green).',
     vo_production_title: 'Production bonus',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Elections",
@@ -493,7 +493,7 @@ const DICT = {
     vo_warint_title: 'Storico bellico',
     vo_warint_about: 'Danno totale di tutte le battaglie concluse combattute in ogni regione: dove la guerra ha fatto davvero male. È una foto del passato, non un contatore vivo.',
     vo_playstyle_title: 'Guerra vs Eco',
-    vo_playstyle_about: 'Che build allenano i cittadini di ogni nazione: punti abilità spesi per combattere (rosso) contro punti spesi in economia (verde). Campione: i membri delle unità militari, gli unici giocatori con le abilità pubbliche.',
+    vo_playstyle_about: 'Che build allenano i cittadini di ogni nazione: punti abilità spesi per combattere (rosso) contro punti spesi in economia (verde).',
     vo_production_title: 'Bonus produzione',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Elezioni",
@@ -854,7 +854,7 @@ const DICT = {
     vo_warint_title: 'Histórico bélico',
     vo_warint_about: 'Daño total de todas las batallas resueltas libradas en cada región: donde la guerra dolió de verdad. Es una foto del pasado, no un contador en vivo.',
     vo_playstyle_title: 'Guerra vs Eco',
-    vo_playstyle_about: 'Qué build entrenan los ciudadanos de cada nación: puntos de habilidad gastados en combate (rojo) frente a los gastados en economía (verde). Muestra: los miembros de unidades militares, los únicos jugadores con habilidades públicas.',
+    vo_playstyle_about: 'Qué build entrenan los ciudadanos de cada nación: puntos de habilidad gastados en combate (rojo) frente a los gastados en economía (verde).',
     vo_production_title: 'Bonus de producción',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Elecciones",
@@ -1215,7 +1215,7 @@ const DICT = {
     vo_warint_title: 'Kriegsgeschichte',
     vo_warint_about: 'Gesamtschaden aller abgeschlossenen Schlachten je Region: wo der Krieg wirklich wehtat. Eine Momentaufnahme der Vergangenheit, kein Live-Zähler.',
     vo_playstyle_title: 'Krieg vs Eco',
-    vo_playstyle_about: 'Welchen Build die Bürger jeder Nation trainieren: Skillpunkte für den Kampf (rot) gegen Skillpunkte für die Wirtschaft (grün). Stichprobe: Mitglieder von Militäreinheiten, die einzigen Spieler mit öffentlichen Skills.',
+    vo_playstyle_about: 'Welchen Build die Bürger jeder Nation trainieren: Skillpunkte für den Kampf (rot) gegen Skillpunkte für die Wirtschaft (grün).',
     vo_production_title: 'Produktionsbonus',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Wahlen",
@@ -1576,7 +1576,7 @@ const DICT = {
     vo_warint_title: 'Historique de guerre',
     vo_warint_about: 'Dégâts totaux de toutes les batailles terminées menées dans chaque région : là où la guerre a vraiment fait mal. Une photo du passé, pas un compteur en direct.',
     vo_playstyle_title: 'Guerre vs Éco',
-    vo_playstyle_about: "Quel build entraînent les citoyens de chaque nation : points de compétence dépensés au combat (rouge) contre ceux dépensés en économie (vert). Échantillon : les membres d'unités militaires, seuls joueurs dont les compétences sont publiques.",
+    vo_playstyle_about: "Quel build entraînent les citoyens de chaque nation : points de compétence dépensés au combat (rouge) contre ceux dépensés en économie (vert).",
     vo_production_title: 'Bonus de production',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Élections",
@@ -1937,7 +1937,7 @@ const DICT = {
     vo_warint_title: 'Oorlogsgeschiedenis',
     vo_warint_about: 'Totale schade van alle afgeronde veldslagen per regio: waar de oorlog echt pijn deed. Een momentopname van het verleden, geen live teller.',
     vo_playstyle_title: 'Oorlog vs Eco',
-    vo_playstyle_about: 'Welke build de burgers van elke natie trainen: skillpunten voor vechten (rood) tegenover skillpunten voor economie (groen). Steekproef: leden van militaire eenheden, de enige spelers met publieke skills.',
+    vo_playstyle_about: 'Welke build de burgers van elke natie trainen: skillpunten voor vechten (rood) tegenover skillpunten voor economie (groen).',
     vo_production_title: 'Productiebonus',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Verkiezingen",
@@ -2298,7 +2298,7 @@ const DICT = {
     vo_warint_title: 'Krigshistorik',
     vo_warint_about: 'Total skada från alla avgjorda slag i varje region: där kriget verkligen gjorde ont. En ögonblicksbild av det förflutna, inte en levande räknare.',
     vo_playstyle_title: 'Krig vs Eco',
-    vo_playstyle_about: 'Vilken build medborgarna i varje nation tränar: färdighetspoäng lagda på strid (rött) mot poäng lagda på ekonomi (grönt). Urval: medlemmar i militära enheter, de enda spelare vars färdigheter är offentliga.',
+    vo_playstyle_about: 'Vilken build medborgarna i varje nation tränar: färdighetspoäng lagda på strid (rött) mot poäng lagda på ekonomi (grönt).',
     vo_production_title: 'Produktionsbonus',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Val",
@@ -2659,7 +2659,7 @@ const DICT = {
     vo_warint_title: 'Histórico bélico',
     vo_warint_about: 'Dano total de todas as batalhas concluídas travadas em cada região: onde a guerra doeu mesmo. É uma foto do passado, não um contador ao vivo.',
     vo_playstyle_title: 'Guerra vs Eco',
-    vo_playstyle_about: 'Que build treinam os cidadãos de cada nação: pontos de habilidade gastos em combate (vermelho) contra os gastos em economia (verde). Amostra: membros de unidades militares, os únicos jogadores com habilidades públicas.',
+    vo_playstyle_about: 'Que build treinam os cidadãos de cada nação: pontos de habilidade gastos em combate (vermelho) contra os gastos em economia (verde).',
     vo_production_title: 'Bónus de produção',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ Eleições",
@@ -3020,7 +3020,7 @@ const DICT = {
     vo_warint_title: 'تاريخ الحرب',
     vo_warint_about: 'إجمالي الضرر في كل المعارك المنتهية داخل كل منطقة: حيث آلمت الحرب فعلاً. لقطة من الماضي، لا عدّاد حي.',
     vo_playstyle_title: 'حرب مقابل اقتصاد',
-    vo_playstyle_about: 'أي بناء يدرّبه مواطنو كل دولة: نقاط المهارة المنفقة على القتال (أحمر) مقابل المنفقة على الاقتصاد (أخضر). العيّنة: أعضاء الوحدات العسكرية، اللاعبون الوحيدون الذين تُعرف مهاراتهم.',
+    vo_playstyle_about: 'أي بناء يدرّبه مواطنو كل دولة: نقاط المهارة المنفقة على القتال (أحمر) مقابل المنفقة على الاقتصاد (أخضر).',
     vo_production_title: 'مكافأة الإنتاج',
     // WarEra+ vista mappa Elezioni (diplomacy/politicsHeatmap.js)
     mode_politics: "🗳️ الانتخابات",

@@ -34,6 +34,7 @@
    tinta del territorio a cui si riferisce.
    ══════════════════════════════════════════════════════════════ */
 
+import { noteOf } from '../mu/playstyle.js';
 import { state } from '../diplomacy/state.js';
 import { escapeHtml, fmtNumber } from '../diplomacy/utils.js';
 import { t } from '../shared/i18n.js';
@@ -298,7 +299,7 @@ function regionRankingHtml({ title, about, ranked, stats, valueLabel, unavailabl
  *  racconterebbe metà storia. Da qui i due elenchi affiancati. */
 function playstyleHtml() {
   const title = t('vo_playstyle_title');
-  const about = t('vo_playstyle_about');
+  const about = `${t('vo_playstyle_about')} ${noteOf(Object.values(state.nationPlaystyle || {})[0])}`;
   const trendOn = !!state.playstyleTrendMode;
   const head = headerHtml(title) + aboutHtml(about) + playstyleToggleHtml(trendOn);
 

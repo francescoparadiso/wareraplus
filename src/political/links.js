@@ -26,7 +26,7 @@
    #wp-political-root (è appesa a <body>).
    ══════════════════════════════════════════════════════════════ */
 
-import { classifyPlaystyle } from '../mu/playstyle.js';
+import { classifyPlaystyle, countModes, levelingLabel, levelingNote } from '../mu/playstyle.js';
 import { fetchMuBriefs } from '../mu/api.js';
 import { fetchUsersLiteViaCache } from '../diplomacy/cacheClient.js';
 import { escapeHtml, APP_BASE } from './config.js';
@@ -171,13 +171,12 @@ export async function renderPartyComposition(container, members) {
   if (!list.length) { container.innerHTML = `<p class="wp-pol-dim">${escapeHtml(pT('no_members'))}</p>`; return; }
 
   await primePlaystyles(list.filter(u => !u.skills).map(u => u._id));
-  const counts = { war: 0, eco: 0, mixed: 0, undecided: 0 };
-  let known = 0, lvSum = 0, lvN = 0, dmg = 0;
+  const counts = countModes(list.map(u => [playstyleOf(u), u.leveling?.level, u.leveling?.prestigeLevel]));
+  const known = counts.known;
+  let lvSum = 0, lvN = 0, dmg = 0;
   const byMu = new Map();
   let noMu = 0;
   for (const u of list) {
-    const mode = playstyleOf(u);
-    if (mode) { counts[mode]++; known++; }
     const lv = u.leveling?.level;
     if (Number.isFinite(lv)) { lvSum += lv; lvN++; }
     dmg += u.rankings?.weeklyUserDamages?.value || 0;
@@ -186,11 +185,14 @@ export async function renderPartyComposition(container, members) {
   }
 
   const bar = known
-    ? ['war', 'eco', 'mixed', 'undecided'].filter(k => counts[k]).map(k =>
+    ? ['war', 'eco', 'mixed'].filter(k => counts[k]).map(k =>
         `<span class="wp-pol-ps-seg wp-pol-ps-${k}" style="flex:${counts[k]}" title="${escapeHtml(pT(PS_KEYS[k]))}: ${counts[k]}"></span>`).join('')
     : '';
-  const legend = ['war', 'eco', 'mixed', 'undecided'].filter(k => counts[k]).map(k =>
-    `<span>${psDot(k)} ${escapeHtml(pT(PS_KEYS[k]))} <strong>${counts[k]}</strong> <em>${Math.round(counts[k] / known * 100)}%</em></span>`).join('');
+  const legend = ['war', 'eco', 'mixed'].filter(k => counts[k]).map(k =>
+    `<span>${psDot(k)} ${escapeHtml(pT(PS_KEYS[k]))} <strong>${counts[k]}</strong> <em>${Math.round(counts[k] / known * 100)}%</em></span>`).join('')
+    // Fuori dalle quote (mu/playstyle.js): contati a parte.
+    + (counts.leveling ? `<span title="${escapeHtml(levelingNote())}">${psDot('undecided')} ${escapeHtml(levelingLabel())} <strong>${counts.leveling}</strong></span>` : '')
+    + (counts.undecided ? `<span>${psDot('undecided')} ${escapeHtml(pT(PS_KEYS.undecided))} <strong>${counts.undecided}</strong></span>` : '');
 
   const topMus = [...byMu.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 

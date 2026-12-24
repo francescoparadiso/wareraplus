@@ -33,11 +33,16 @@
 
 import { natT } from './i18n.js';
 import { fetchPlaystyleHistory, fetchPlaystyleHistoryAll } from '../mu/api.js';
+import { levelingLabel, noteOf, shareGroups } from '../mu/playstyle.js';
 import { trackEvent } from '../shared/analytics.js';
 import { escapeHtml } from '../mu/ui.js';
 import { RANGES, fmtDate, mergeSeries, rangeLabel, setTrendHours, since, toRows, trendHours, windowPoints } from './playstyleTrend.js';
 
-const GROUPS = ['war', 'eco', 'mixed', 'undecided'];
+// WarEra+ 2026-12-24: guerra, eco e ibridi dal livello 20 in su fanno le quote;
+// chi è sotto è una colonna a parte, senza percentuale (mu/playstyle.js).
+const groupsOf = (c) => [...shareGroups(c), ...(c?.leveling == null ? [] : ['leveling'])];
+const ink = (g) => `var(--ins-${g === 'undecided' || g === 'leveling' ? 'neutral' : g})`;
+const label = (g) => (g === 'leveling' ? levelingLabel() : natT(g));
 const H = 92, PAD_T = 8, PAD_B = 18, PAD_L = 34, PAD_R = 6;
 const MIN_SPAN = 8;   // sotto le 8 persone di ampiezza un +1 riempirebbe il grafico
 
@@ -56,7 +61,7 @@ function instOf(host, nation) {
 /** I conteggi di adesso, quando arriva l'elenco cittadini. */
 export function setPlaystyleCounts(host, nation, counts) {
   const inst = instOf(host, nation);
-  inst.counts = GROUPS.some(g => counts[g] > 0) ? counts : null;
+  inst.counts = groupsOf(counts).some(g => counts[g] > 0) ? counts : null;
   paint(inst);
 }
 
@@ -79,7 +84,8 @@ function paint(inst) {
   const last = pts?.[pts.length - 1];
   const now = counts || last;
   if (!now) { if (rows) host.innerHTML = ''; return; }
-  const total = GROUPS.reduce((s, g) => s + now[g], 0) || 1;
+  const GROUPS = groupsOf(now), shares = shareGroups(now);
+  const total = shares.reduce((s, g) => s + now[g], 0) || 1;
   const pct = g => Math.round((now[g] / total) * 100);
 
   const range = pts ? `<div class="wp-nat-tools"><div class="wp-nat-curve-range" role="group">
@@ -89,18 +95,19 @@ function paint(inst) {
     ${inst.nation.title === false
       ? `<div class="wp-nat-mix-head"><span>${escapeHtml(inst.caption || '')}</span>${range}</div>`   // il titolo lo mette la sezione
       : `<h3 class="wp-nat-section-title" data-sec="mix">${escapeHtml(natT('trendTitle'))}${range}</h3>`}
-    <div class="wp-nat-mix-bar" role="img" aria-label="${escapeHtml(GROUPS.map(g => `${natT(g)} ${pct(g)}%`).join(', '))}">
-      ${GROUPS.filter(g => now[g] > 0).map(g => `<span style="flex-grow:${now[g]};background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span>`).join('')}
+    <div class="wp-nat-mix-bar" role="img" aria-label="${escapeHtml(shares.map(g => `${natT(g)} ${pct(g)}%`).join(', '))}">
+      ${shares.filter(g => now[g] > 0).map(g => `<span style="flex-grow:${now[g]};background:${ink(g)}"></span>`).join('')}
     </div>
     <div class="wp-nat-mix-cols">
       ${GROUPS.map(g => `
         <div class="wp-nat-mix-col">
-          <div class="wp-nat-mix-lab"><span class="wp-nat-dot" style="background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span><b>${escapeHtml(natT(g))}</b></div>
-          <div class="wp-nat-mix-num"><strong>${num(now[g])}</strong><span>${pct(g)}%</span></div>
-          ${pts ? `<div class="wp-nat-mix-diff">${escapeHtml(deltaText(pts, g))}</div><div class="wp-nat-mix-slot" data-g="${g}"></div>` : ''}
+          <div class="wp-nat-mix-lab"><span class="wp-nat-dot" style="background:${ink(g)}"></span><b>${escapeHtml(label(g))}</b></div>
+          <div class="wp-nat-mix-num"><strong>${num(now[g])}</strong><span>${g === 'leveling' ? `/ ${num(now.all)}` : `${pct(g)}%`}</span></div>
+          ${pts && pts[0][g] != null ? `<div class="wp-nat-mix-diff">${escapeHtml(deltaText(pts, g))}</div><div class="wp-nat-mix-slot" data-g="${g}"></div>` : ''}
         </div>`).join('')}
       <div class="wp-nat-lv-tip" hidden></div>
     </div>
+    ${noteOf(now) ? `<p class="wp-nat-curve-note">${escapeHtml(noteOf(now))}</p>` : ''}
     ${pts?.[0].partial ? `<p class="wp-nat-curve-note">${escapeHtml(natT('trendCoverage').replace('{date}', fmtDate(pts[0].at)))}</p>` : ''}
     ${pts && inst.filled ? `<p class="wp-nat-curve-note">${escapeHtml(natT('trendGroupFill'))}</p>` : ''}
     ${pts ? `<p class="wp-nat-curve-note">${escapeHtml(natT('trendNote'))}</p>` : ''}`;
@@ -139,7 +146,7 @@ function draw(inst, pts) {
   const W = inst.w = slots[0]?.clientWidth || 0;
   if (!W) return;   // scheda nascosta: ci pensa il ResizeObserver
   const t1 = pts[pts.length - 1].t, t0 = t1 - trendHours() * 3600e3;
-  const ext = Object.fromEntries(GROUPS.map(g => {
+  const ext = Object.fromEntries(slots.map(s => s.dataset.g).map(g => {
     const v = pts.map(p => p[g]);
     return [g, [Math.min(...v), Math.max(...v)]];
   }));
@@ -158,13 +165,13 @@ function draw(inst, pts) {
     let d = `M${f(x(pts[0].t))},${f(y(pts[0][g]))}`;
     for (let k = 1; k < pts.length; k++) d += `H${f(x(pts[k].t))}V${f(y(pts[k][g]))}`;
     slot.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="wp-nat-curve-svg" data-own-cursor role="img"
-        aria-label="${escapeHtml(`${natT(g)}: ${deltaText(pts, g)}`)}">
+        aria-label="${escapeHtml(`${label(g)}: ${deltaText(pts, g)}`)}">
       ${[start, end].map(v => `<line class="wp-nat-lv-gridline" x1="${PAD_L}" x2="${W - PAD_R}" y1="${f(y(v))}" y2="${f(y(v))}"/>
         <text class="wp-nat-curve-axis" x="${PAD_L - 6}" y="${f(y(v) + 4)}" text-anchor="end">${num(v)}</text>`).join('')}
       <text class="wp-nat-curve-axis" x="${PAD_L}" y="${H - 3}">${escapeHtml(day(t0))}</text>
       <text class="wp-nat-curve-axis" x="${W - PAD_R}" y="${H - 3}" text-anchor="end">${escapeHtml(day(t1))}</text>
-      <path d="${d}" fill="none" stroke="var(--ins-${g === 'undecided' ? 'neutral' : g})" stroke-width="2" stroke-linejoin="round"/>
-      <circle cx="${f(x(t1))}" cy="${f(y(pts[pts.length - 1][g]))}" r="3.2" fill="var(--ins-${g === 'undecided' ? 'neutral' : g})"/>
+      <path d="${d}" fill="none" stroke="${ink(g)}" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="${f(x(t1))}" cy="${f(y(pts[pts.length - 1][g]))}" r="3.2" fill="${ink(g)}"/>
       <line class="wp-nat-trend-cursor" y1="${PAD_T}" y2="${PAD_T + plotH}" x1="0" x2="0" hidden/>
     </svg>`;
   }
@@ -188,13 +195,14 @@ function bindHover(inst, pts) {
     for (const r of pts) { if (r.t <= t && !r.end) p = r; }
     cursors().forEach(c => { c.setAttribute('x1', px.toFixed(1)); c.setAttribute('x2', px.toFixed(1)); c.removeAttribute('hidden'); });
 
+    const GROUPS = groupsOf(p);
     const head = new Date(t).toLocaleString(lang(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     tip.innerHTML = `<div class="wp-nat-lv-tip-head">${escapeHtml(head)}</div>
       <ul class="wp-nat-lv-tip-list">
-        ${GROUPS.map(g => `<li><span class="wp-nat-dot" style="background:var(--ins-${g === 'undecided' ? 'neutral' : g})"></span>
-          <span class="wp-nat-lv-tip-name">${escapeHtml(natT(g))}</span><strong>${num(p[g])}</strong></li>`).join('')}
+        ${GROUPS.map(g => `<li><span class="wp-nat-dot" style="background:${ink(g)}"></span>
+          <span class="wp-nat-lv-tip-name">${escapeHtml(label(g))}</span><strong>${num(p[g])}</strong></li>`).join('')}
         <li><span class="wp-nat-dot" style="visibility:hidden"></span>
-          <span class="wp-nat-lv-tip-name">${escapeHtml(natT('trendKnown'))}</span><strong>${num(p.known)}</strong></li>
+          <span class="wp-nat-lv-tip-name">${escapeHtml(natT('trendKnown'))}</span><strong>${num(p.all ?? p.known)}</strong></li>
         <li class="wp-nat-curve-tip-open">${escapeHtml(natT('trendReading').replace('{when}', fmtDate(p.at)))}</li>
       </ul>`;
     tip.hidden = false;

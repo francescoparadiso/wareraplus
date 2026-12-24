@@ -23,7 +23,7 @@ import { MU_RANKING_TYPES, fetchMuDetail, fetchMuLeague, fetchUsersLite } from '
 import { muLeagueHtml, muTypeBadge } from './muType.js';
 import { muT, muPillLabels } from './i18n.js';
 import { isPinned, togglePin } from '../app/pins.js';
-import { classifyPlaystyle, countPlaystyles, playstyleBarHtml } from './playstyle.js';
+import { classifyPlaystyle, countPlaystyles, noteOf, playstyleBarHtml } from './playstyle.js';
 import { trackEvent } from '../shared/analytics.js';
 import { pillColumnsHtml, resourceBarHtml } from '../shared/pillStatus.js';
 import { avatarImg, countryName, dominantCountry, escapeHtml, flagImg, fmtCompact, fmtDate, fmtFull, fmtRelative, tierBadge, tierOf } from './ui.js';
@@ -294,10 +294,11 @@ function compositionFromUsers(users, total) {
  *  server, che si riempie a scaglioni. */
 function paintPlaystyle(counts) {
   const el = hostEl?.querySelector('#wp-mu-playstyle');
-  if (!el || !counts.known) return;
+  if (!el || !(counts.all ?? counts.known)) return;
   el.innerHTML = `
-    <h3 class="wp-mu-section-title">${escapeHtml(muT('playstyle'))} <span class="wp-mu-count">${counts.known}</span></h3>
-    ${playstyleBarHtml(counts, playstyleLabels())}`;
+    <h3 class="wp-mu-section-title">${escapeHtml(muT('playstyle'))} <span class="wp-mu-count">${counts.all ?? counts.known}</span></h3>
+    ${playstyleBarHtml(counts, playstyleLabels())}
+    ${counts.leveling ? `<div class="wp-panel-ps-note">${noteOf(counts)}</div>` : ''}`;
 }
 
 /* ── Pillole dei membri (WarEra+) ──

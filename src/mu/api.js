@@ -26,6 +26,7 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { trpcCall } from '../shared/trpcClient.js';
+import { fromServer, historyFromServer } from './playstyle.js';
 import { WARERA_CACHE_BASE, API_BASE_URL } from '../diplomacy/config.js';
 
 /** I sei tipi di classifica MU, nell'ordine in cui li mostriamo. Le chiavi
@@ -65,7 +66,7 @@ export function fetchMuDirectory() {
     try {
       const json = await _fetchCacheJson('/mu-directory');
       if (!Array.isArray(json.data) || !json.data.length) throw new Error('cache /mu-directory: forma inattesa o vuota');
-      _directory = json.data;
+      _directory = _withBuilds(json.data);
       _fetchedAt = json.fetchedAt ?? Date.now();
     } catch (err) {
       console.warn('WarEra+ mu: directory dal server di cache non disponibile, paginazione diretta:', err.message);
@@ -90,11 +91,14 @@ export async function fetchMuDirectoryFromServer() {
   const json = await _fetchCacheJson('/mu-directory');
   if (!Array.isArray(json.data) || !json.data.length) throw new Error('cache /mu-directory: forma inattesa o vuota');
   if (!_directory) {
-    _directory = json.data;
+    _directory = _withBuilds(json.data);
     _fetchedAt = json.fetchedAt ?? Date.now();
   }
   return _directory;
 }
+
+/** Lo stile di gioco nella forma Guerra / Eco / Leveling (vedi playstyle.js). */
+const _withBuilds = (list) => list.map(m => (m.playstyle ? { ...m, playstyle: fromServer(m.playstyle) } : m));
 
 async function _fetchCacheJson(path) {
   const controller = new AbortController();
@@ -215,7 +219,7 @@ export function fetchPlaystyleByCountry() {
   _byCountryPromise = _fetchCacheJson('/mu-playstyle-by-country')
     .then(json => {
       if (!json?.data || typeof json.data !== 'object') throw new Error('forma inattesa');
-      _byCountry = json.data;
+      _byCountry = Object.fromEntries(Object.entries(json.data).map(([id, c]) => [id, fromServer(c)]));
       return _byCountry;
     })
     .catch(err => {
@@ -227,7 +231,7 @@ export function fetchPlaystyleByCountry() {
 }
 
 /** Storico degli aggregati guerra/economia di UNA nazione:
- *  [[ts, war, eco, mixed, undecided, known], ...] dal più vecchio al più
+ *  [[ts, war, eco, mixed, undecided, known, leveling], ...] dal più vecchio al più
  *  recente. Serve a dire "X cittadini sono passati alla guerra da ieri",
  *  che è la domanda vera: una nazione può avere battaglie ovunque e restare
  *  economica, quindi il "war mode" si legge da dove la gente mette i punti
@@ -240,7 +244,7 @@ export async function fetchPlaystyleHistory(countryId, sinceMs) {
   try {
     const qs = `countryId=${encodeURIComponent(countryId)}&since=${encodeURIComponent(sinceMs)}`;
     const json = await _fetchCacheJson(`/mu-playstyle-history?${qs}`);
-    return Array.isArray(json?.data) ? json.data : [];
+    return historyFromServer(Array.isArray(json?.data) ? json.data : []);
   } catch (err) {
     console.warn('WarEra+ mu: /mu-playstyle-history non disponibile:', err.message);
     return [];
@@ -262,7 +266,8 @@ export async function fetchPlaystyleHistoryMany(countryIds, sinceMs) {
     const qs = `countryIds=${encodeURIComponent(countryIds.join(','))}&since=${encodeURIComponent(sinceMs)}`;
     const json = await _fetchCacheJson(`/mu-playstyle-history?${qs}`);
     const data = json?.data;
-    return (data && !Array.isArray(data) && typeof data === 'object') ? data : {};
+    return (data && !Array.isArray(data) && typeof data === 'object')
+      ? Object.fromEntries(Object.entries(data).map(([id, s]) => [id, historyFromServer(s)])) : {};
   } catch (err) {
     console.warn('WarEra+ mu: /mu-playstyle-history (multi) non disponibile:', err.message);
     return {};

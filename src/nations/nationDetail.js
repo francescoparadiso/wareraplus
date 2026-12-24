@@ -28,7 +28,7 @@ import { scrollHintHtml } from '../shared/scrollHint.js';
 import { amount, metricValue } from './metrics.js';
 import { headHtml, refreshCompanyRows } from './nationHead.js';
 import { fetchCountryCitizens } from './api.js';
-import { classifyPlaystyle } from '../mu/playstyle.js';
+import { classifyPlaystyle, countModes } from '../mu/playstyle.js';
 import { renderLevelPlaystyle } from './levelPlaystyle.js';
 import { renderDamageCurves } from './damageCurves.js';
 import { loadPlaystyleHistory, setPlaystyleCounts } from './playstyleOverview.js';
@@ -378,14 +378,9 @@ function paintCharts() {
   const el = _host?.querySelector('#wp-nat-mix');
   if (!el || !_citizens) return;
 
-  const styles = { war: 0, eco: 0, mixed: 0, undecided: 0 };
-  for (const c of _citizens.rows) {
-    // Dal server arriva già classificato; dal fallback diretto abbiamo le
-    // skill e si classifica qui, con lo stesso identico criterio.
-    const mode = modeOf(c);
-    if (mode && styles[mode] != null) styles[mode]++;
-  }
-  setPlaystyleCounts(el, _nation, styles);
+  // Dal server arriva già classificato; dal fallback diretto abbiamo le
+  // skill e si classifica qui, con lo stesso identico criterio.
+  setPlaystyleCounts(el, _nation, countModes(_citizens.rows.map(c => [modeOf(c), c.lv, c.pr])));
   paintTop();
 }
 

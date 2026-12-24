@@ -132,9 +132,9 @@ function viewAnswer(nation, rid) {
     case 'playstyle': {
       if (!state.nationPlaystyle) return null;
       const p = state.nationPlaystyle[id];
-      const known = p ? (p.war || 0) + (p.eco || 0) + (p.mixed || 0) : 0;
+      const known = p ? (p.war || 0) + (p.eco || 0) + (p.mixed || 0) : 0;   // dal livello 20, vedi mu/playstyle.js
       if (!known) return { text: T('noData') };
-      return big(share(p.war / known), T('style', { e: share(p.eco / known) }));
+      return big(share(p.war / known), T('style', { e: share(p.eco / known) }) + (p.leveling == null ? '' : ', lv 20+'));
     }
     case 'politics': {
       if (!state.openElections) return null;

@@ -1,3 +1,4 @@
+import { levelingLabel, noteOf } from '../mu/playstyle.js';
 import '../styles/blocStats.css';
 import { state } from './state.js';
 import { worldCoreDevelopment, bonusFromShare, formatBonus, isPenalty, curveTooltip } from '../shared/allianceBonus.js';
@@ -825,7 +826,7 @@ function renderBlocDetail() {
     const ps = blocPlaystyle(bloc);
     if (mixHost && ps) {
       const { setPlaystyleCounts } = await import('../nations/playstyleOverview.js');
-      setPlaystyleCounts(mixHost, { ...mix, caption: bT('builds of {n} players', { n: fmt(ps.known, 0, true) }) }, ps);
+      setPlaystyleCounts(mixHost, { ...mix, caption: bT('builds of {n} players', { n: fmt(ps.all ?? ps.known, 0, true) }) }, ps);
     }
     const rows = page.querySelector('#bloc-popup-rows');
     if (rows) rows.innerHTML = nationsTable(sortKey, sortDir);
@@ -1295,6 +1296,7 @@ const TABLE_COLS = [
   { key: 'psEco',            label: 'Eco' },
   { key: 'psMixed',          label: 'Hyb' },
   { key: 'psKnown',          label: 'Build' },
+  { key: 'psLeveling',       label: 'Leveling' },
 ];
 
 /** Danno di oggi di un blocco: somma delle sue nazioni, con gli stessi casi
@@ -1316,6 +1318,7 @@ function blocPlaystyle(bloc) {
   const out = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0 };
   for (const m of bloc.members) {
     const c = psByCountry[m.id];
+    if (c?.leveling != null) { out.leveling = (out.leveling || 0) + c.leveling; out.all = (out.all || 0) + c.all; }
     if (!c?.known) continue;
     out.war += c.war || 0; out.eco += c.eco || 0;
     out.mixed += c.mixed || 0; out.undecided += c.undecided || 0;
@@ -1354,6 +1357,7 @@ function tableRowData(bloc) {
     psEco: ps ? ps.eco : -1,
     psMixed: ps ? ps.mixed : -1,
     psKnown: ps ? ps.known : -1,
+    psLeveling: ps?.leveling ?? -1,
   };
 }
 
@@ -1380,9 +1384,8 @@ function allianceTableHtml() {
     const b = r.bloc, ps = r.ps;
     const seg = g => (ps && ps[g] ? `<span class="bs-tbl-seg ${g}" style="width:${(ps[g] / ps.known) * 100}%"></span>` : '');
     const build = ps
-      ? `<div class="bs-tbl-build">
-           <span class="bs-tbl-bar">${seg('war')}${seg('eco')}${seg('mixed')}${seg('undecided')}</span>
-           <span class="bs-tbl-known">${fmt(ps.known, 0, true)}</span>
+      ? `<div class="bs-tbl-build" title="${fmt(ps.known, 0, true)}">
+           <span class="bs-tbl-bar">${seg('war')}${seg('eco')}${seg('mixed')}${ps.leveling == null ? seg('undecided') : ''}</span>
          </div>`
       : '<span class="bs-tbl-known">—</span>';
     const psCell = (v, cls) => `<td class="${cls}">${ps ? fmt(v, 0, true) : '—'}</td>`;
@@ -1402,11 +1405,12 @@ function allianceTableHtml() {
       <td>${b.totalWars}</td>
       ${psCell(ps?.war, 'war')}${psCell(ps?.eco, 'eco')}${psCell(ps?.mixed, 'hyb')}
       <td>${build}</td>
+      <td title="${noteOf(ps)}">${ps?.leveling == null ? '—' : fmt(ps.leveling, 0, true)}</td>
     </tr>`;
   }).join('');
 
   const note = psByCountry
-    ? bT('War / Eco / Hyb: citizens counted by where they spent their skill points.')
+    ? `${bT('War / Eco / Hyb: citizens counted by where they spent their skill points.')} ${noteOf(rows.find(r => r.ps)?.ps)}`
     : bT('War / Eco / Hyb: loading from the cache server…');
 
   return `<div class="bs-tbl-wrap" id="bs-alliance-table">
@@ -1896,6 +1900,7 @@ function cmpStats(f1, f2) {
     R(quota(ps1, 'war'), quota(ps2, 'war'), 'War players %', pct, 0),
     R(quota(ps1, 'eco'), quota(ps2, 'eco'), 'Eco players %', pct, 0),
     R(ps1.mixed, ps2.mixed, 'Hybrid players', fi, 0),
+    ps1.leveling == null || ps2.leveling == null ? null : vsRow(levelingLabel(), ps1.leveling, ps2.leveling, { fmt: fi, neutral: true }),
   ] : [];
 
   // Danno di oggi: solo se lo scatto giornaliero c'e' (altrimenti niente riga).
@@ -1913,7 +1918,7 @@ function cmpStats(f1, f2) {
       R(f1.totalWars, f2.totalWars, 'Active Wars', fi, 0),
     ] },
     { title: bT('Builds · mobilization'), icon: '🎯', rows: build,
-      body: build.length ? `<p class="wp-vs-note">${bT('from the skill points of each player')}</p>`
+      body: build.length ? `<p class="wp-vs-note">${bT('from the skill points of each player')}. ${noteOf(ps1)}</p>`
         : psByCountry ? '' : `<p class="wp-vs-empty">${bT('Loading builds…')}</p>` },
     { title: bT('Per citizen'), icon: '👤', rows: [
       R(perCit(f1, 'totalDmg'), perCit(f2, 'totalDmg'), 'Weekly Dmg / Citizen'),

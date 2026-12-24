@@ -820,14 +820,14 @@ async function renderPlaystyle(nationId) {
   // Il pannello può essere già passato a un'altra nazione nel frattempo.
   if (!byCountry || currentNationId !== nationId) return;
   const counts = byCountry[nationId];
-  if (!counts?.known) return;
+  if (!(counts?.all ?? counts?.known)) return;
 
   // La nota dice la copertura VERA: quanti cittadini hanno skill note su
   // quanti ne ha il paese (censimento del server, campo `total`). Prima
   // diceva "sui cittadini tesserati in una unità militare", che era il modo
   // di dire "non lo sappiamo per tutti" quando l'unico insieme misurabile
   // erano i tesserati.
-  await paintPlaystyle(host, counts, t('playstyle_note', { n: counts.known, m: counts.total ?? counts.known }));
+  await paintPlaystyle(host, counts, t('playstyle_note', { n: counts.all ?? counts.known, m: counts.total ?? counts.all ?? counts.known }));
 
   // Il movimento nelle ultime 24 ore, in una seconda fetch: la fotografia
   // deve comparire subito, la tendenza può arrivare un istante dopo.
@@ -863,7 +863,7 @@ async function renderBlocPlaystyle(allianceId, memberIds) {
   paintMemberPlaystyles(memberIds, byCountry);
 
   const counts = sumPlaystyleCounts(memberIds.map(id => byCountry[id]));
-  if (!counts.known) return;
+  if (!(counts.all ?? counts.known)) return;
 
   await paintPlaystyle(host, counts, t('playstyle_bloc_note', { n: counts.countries, m: memberIds.length }));
 
@@ -881,7 +881,7 @@ async function paintMemberPlaystyles(memberIds, byCountry) {
   for (const id of memberIds) {
     const host = document.getElementById(`wp-bloc-ps-${id}`);
     const counts = byCountry[id];
-    if (host && counts?.known) host.innerHTML = playstyleBarHtml(counts, labels);
+    if (host && (counts?.all ?? counts?.known)) host.innerHTML = playstyleBarHtml(counts, labels);
   }
 }
 
@@ -890,16 +890,16 @@ async function paintMemberPlaystyles(memberIds, byCountry) {
  *  nel documento perché i due pannelli non sono mai aperti insieme (uno
  *  sostituisce l'altro nello stesso contentEl). */
 async function paintPlaystyle(host, counts, note) {
-  const { playstyleBarHtml } = await import('../mu/playstyle.js');
+  const { playstyleBarHtml, noteOf } = await import('../mu/playstyle.js');
   const labels = {
     war: t('ps_war'), eco: t('ps_eco'),
     mixed: t('ps_mixed'), undecided: t('ps_undecided'),
   };
   host.innerHTML = `
-    <div class="wp-panel-section-title">${t('playstyle_label')} <span class="wp-panel-ps-count">${counts.known}</span></div>
+    <div class="wp-panel-section-title">${t('playstyle_label')} <span class="wp-panel-ps-count">${counts.all ?? counts.known}</span></div>
     ${playstyleBarHtml(counts, labels)}
     <div id="wp-panel-ps-delta"></div>
-    <div class="wp-panel-ps-note">${note}</div>`;
+    <div class="wp-panel-ps-note">${note}${noteOf(counts) ? `. ${noteOf(counts)}` : ''}</div>`;
 }
 
 /* `base` è il `known` attuale, serve solo alla percentuale di chi ha
@@ -1536,7 +1536,7 @@ async function renderSpherePlaystyle(primaryId) {
   if (!byCountry || currentSphereId !== primaryId) return;
 
   const counts = sumPlaystyleCounts(memberIds.map(id => byCountry[id]));
-  if (!counts.known) return;
+  if (!(counts.all ?? counts.known)) return;
   await paintPlaystyle(host, counts, t('playstyle_bloc_note', { n: counts.countries, m: memberIds.length }));
 
   const seriesByCountry = await fetchPlaystyleHistoryMany(memberIds, Date.now() - PLAYSTYLE_DELTA_WINDOW_MS);

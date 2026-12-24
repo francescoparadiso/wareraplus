@@ -46,6 +46,69 @@
    cambiati in tutti e due i posti.
    ══════════════════════════════════════════════════════════════ */
 
+import { getLang } from '../shared/i18n.js';
+
+/* ══════════════════════════════════════════════════════════════
+   GUERRA / ECO / LEVELING (2026-12-24, richiesta dell'utente)
+   ------------------------------------------------------------------
+   Sotto il livello 20 quasi nessuno ha una build da guerra (sotto il 5 l'87%
+   non ha speso punti, fra il 5 e il 19 due terzi o più sono eco) e un
+   giocatore su tre è lì: la quota di guerra di un'alleanza diceva
+   soprattutto quanti nuovi giocatori aveva. Misurato su 21.011 giocatori:
+   P.A.S.T.A. 28% su tutti, 54% dal 20 in su.
+
+   Quindi war / eco / mixed contano SOLO dal livello 20 in su, `known` è la
+   loro somma (la base delle quote) e chi è sotto sta in `leveling`, a parte e
+   fuori dalle quote. `undecided` sono i pochissimi 20+ senza punti spesi
+   (una quindicina nel mondo): fuori dalle quote anche loro. `all` è tutti.
+   Il prestigio azzera il livello, quindi chi l'ha fatto conta fra i 20+.
+
+   La conversione si fa UNA volta, all'arrivo dei dati (fromServer,
+   historyFromServer in mu/api.js): chi disegna legge `known` e ha già la
+   base giusta. `leveling` assente = server vecchio, i conteggi sono quelli
+   di prima e nessuno li chiama "dal livello 20".
+   La soglia sta anche nel server (BUILD_LEVEL): si cambiano insieme.
+   ══════════════════════════════════════════════════════════════ */
+export const BUILD_LEVEL = 20;
+export const isGrown = (level, prestige) => (level || 0) >= BUILD_LEVEL || (prestige || 0) > 0;
+
+const SHORT = 'leveling (<20)';
+const LEVELING = { ar: 'في طور التطوير (<20)' };
+const NOTE = {
+  en: 'Shares from level 20 up; below that players are still leveling and counted apart.',
+  it: 'Quote dal livello 20 in su; chi è sotto sta ancora salendo di livello ed è contato a parte.',
+  es: 'Porcentajes desde el nivel 20; por debajo aún están subiendo de nivel y se cuentan aparte.',
+  de: 'Anteile ab Level 20; wer darunter liegt, levelt noch und wird separat gezählt.',
+  fr: 'Parts à partir du niveau 20 ; en dessous, les joueurs progressent encore et sont comptés à part.',
+  nl: 'Aandelen vanaf level 20; wie daaronder zit is nog aan het levelen en wordt apart geteld.',
+  sv: 'Andelar från nivå 20; de som ligger under levlar fortfarande och räknas separat.',
+  pt: 'Percentagens a partir do nível 20; abaixo disso ainda estão a subir de nível e contam à parte.',
+  ar: 'النسب ابتداءً من المستوى 20؛ من هم دونه ما زالوا يرفعون مستواهم ويُحسبون على حدة.',
+};
+/** L'etichetta e la spiegazione di "Leveling", uguali in tutte le viste. */
+export const levelingLabel = () => LEVELING[getLang()] || SHORT;
+export const levelingNote = () => NOTE[getLang()] || NOTE.en;
+
+/** La spiegazione, solo se quei conteggi hanno davvero la soglia. */
+export const noteOf = (counts) => (counts?.leveling == null ? '' : levelingNote());
+
+/** I conteggi del server ({ war, …, known, total, g20 }) nella forma qui sopra. */
+export function fromServer(c) {
+  if (!Array.isArray(c?.g20)) return c;
+  const [war, eco, mixed, undecided] = c.g20;
+  const known = war + eco + mixed;
+  return { ...c, war, eco, mixed, undecided, known, leveling: Math.max(0, (c.known || 0) - known - undecided), all: c.known || 0 };
+}
+
+/** Le righe dello storico del server → [ts, war, eco, mixed, undecided, known,
+ *  leveling]. Le righe senza livello (prima del 2026-12-24) misurano un'altra
+ *  cosa e si saltano; se NESSUNA lo ha il server è vecchio e restano com'erano. */
+export function historyFromServer(series) {
+  if (!Array.isArray(series) || !series.some(r => r?.length >= 10)) return series || [];
+  return series.filter(r => r?.length >= 10).map(([ts, , , , , all, w, e, m, u]) =>
+    [ts, w, e, m, u, w + e + m, Math.max(0, all - w - e - m - u)]);
+}
+
 export const WAR_SKILLS = ['attack', 'criticalChance', 'criticalDamages', 'armor', 'precision', 'dodge', 'lootChance'];
 // WarEra+ v0.27 — Imprenditoria sparisce (punti rimborsati) e arriva
 // Leadership, che serve solo ai dipendenti (carte di addestramento,
@@ -76,11 +139,19 @@ export function classifyPlaystyle(user) {
  *  che il server mette in `mu.playstyle` e in /mu-playstyle-by-country, così
  *  chi disegna non deve sapere da dove arrivano. */
 export function countPlaystyles(users) {
-  const out = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0 };
-  for (const u of users) {
-    if (!u?.skills) continue;
-    out.known++;
-    out[classifyPlaystyle(u).mode]++;
+  return countModes(users.filter(u => u?.skills).map(u =>
+    [classifyPlaystyle(u).mode, u.leveling?.level, u.leveling?.prestigeLevel]));
+}
+
+/** Lo stesso conto quando lo stile è già noto: [[stile, livello, prestigio], …]. */
+export function countModes(list) {
+  const out = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0, leveling: 0, all: 0 };
+  for (const [mode, level, prestige] of list) {
+    if (!mode || out[mode] == null) continue;
+    out.all++;
+    if (!isGrown(level, prestige)) { out.leveling++; continue; }
+    out[mode]++;
+    if (mode !== 'undecided') out.known++;
   }
   return out;
 }
@@ -88,6 +159,8 @@ export function countPlaystyles(users) {
 /** Ordine di lettura e classe CSS di ogni gruppo. "undecided" per ultimo:
  *  è l'assenza di una scelta, non una terza scuola di pensiero. */
 export const PLAYSTYLE_GROUPS = ['war', 'eco', 'mixed', 'undecided'];
+/** I gruppi che fanno le quote (vedi GUERRA / ECO / LEVELING in testa). */
+export const shareGroups = (counts) => (counts?.leveling == null ? PLAYSTYLE_GROUPS : ['war', 'eco', 'mixed']);
 
 /** Variazione fra il campione più vecchio della finestra e quello attuale.
  *  Le righe dello storico sono [ts, war, eco, mixed, undecided, known].
@@ -149,7 +222,11 @@ export function playstyleSwitch(delta, base) {
 export function sumPlaystyleCounts(list) {
   const out = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0, countries: 0, total: 0 };
   for (const c of list) {
-    if (!c?.known) continue;
+    if (!c?.known && !c?.leveling) continue;
+    if (c.leveling != null) {
+      out.leveling = (out.leveling || 0) + c.leveling;
+      out.all = (out.all || 0) + c.all;
+    }
     out.countries++;
     for (const g of PLAYSTYLE_GROUPS) out[g] += c[g] || 0;
     out.known += c.known;
@@ -190,8 +267,10 @@ export function sumPlaystyleDeltas(seriesByCountry) {
  *  `labels` arriva da fuori perché i due punti di uso hanno dizionari i18n
  *  diversi (src/mu/i18n.js e src/shared/i18n.js). */
 export function playstyleBarHtml(counts, labels) {
-  if (!counts?.known) return '';
-  const groups = PLAYSTYLE_GROUPS.filter(g => counts[g] > 0);
+  if (!counts?.known && !counts?.leveling) return '';
+  const groups = shareGroups(counts).filter(g => counts[g] > 0);
+  // Fuori dalla barra, solo in legenda: non fanno parte delle quote.
+  const apart = counts.leveling == null ? [] : [['undecided', counts.undecided, labels.undecided], ['leveling', counts.leveling, levelingLabel()]].filter(a => a[1] > 0);
   const pct = g => (counts[g] / counts.known) * 100;
   /* WarEra+ — le percentuali SOPRA la barra, ognuna sul proprio pezzo.
      La legenda sotto porta i valori assoluti ("120 war"), che dicono
@@ -215,6 +294,12 @@ export function playstyleBarHtml(counts, labels) {
             <span class="wp-ps-dot wp-ps-${g}"></span>
             <strong>${counts[g]}</strong>
             <span>${labels[g]}</span>
+          </span>`).join('')}
+        ${apart.map(([g, n, label]) => `
+          <span class="wp-ps-item wp-ps-apart" title="${levelingNote()}">
+            <span class="wp-ps-dot wp-ps-${g}"></span>
+            <strong>${n}</strong>
+            <span>${label}</span>
           </span>`).join('')}
       </div>
     </div>`;

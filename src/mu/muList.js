@@ -37,7 +37,7 @@
 import { muT } from './i18n.js';
 import { getMeMeta } from '../shared/me.js';
 import { scrollHintHtml } from '../shared/scrollHint.js';
-import { PLAYSTYLE_GROUPS } from './playstyle.js';
+import { PLAYSTYLE_GROUPS, levelingLabel } from './playstyle.js';
 import { avatarImg, countryName, dominantCountry, escapeHtml, flagImg, fmtCompact, tierOf } from './ui.js';
 import { ensureDailyDamage, muDamageToday } from '../shared/dailyDamage.js';
 import { ensureMuReferrals, muReferrals, muReferralsInfo } from './referrals.js';
@@ -353,11 +353,13 @@ function compositionCell(m) {
  *  tooltip e nella scheda. */
 function playstyleCell(m) {
   const p = m.playstyle;
-  if (!p?.known) return '<span class="wp-mu-cell-empty">—</span>';
+  if (!(p?.all ?? p?.known)) return '<span class="wp-mu-cell-empty">—</span>';
+  const read = p.all ?? p.known;
   const title = PLAYSTYLE_GROUPS
     .filter(g => p[g] > 0)
     .map(g => `${p[g]} ${muT(PS_LABEL_KEY[g])}`)
-    .join(' · ') + (p.known < (m.memberCount ?? p.known) ? ` (${p.known}/${m.memberCount})` : '');
+    .concat(p.leveling ? `${p.leveling} ${levelingLabel()}` : [])
+    .join(' · ') + (read < (m.memberCount ?? read) ? ` (${read}/${m.memberCount})` : '');
   return `
     <span class="wp-mu-cell-ps" title="${escapeHtml(title)}">
       ${['war', 'eco', 'mixed'].map(g => `

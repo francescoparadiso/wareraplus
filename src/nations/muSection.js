@@ -13,6 +13,7 @@
    contano: dichiararle è meglio che farle sparire.
    ══════════════════════════════════════════════════════════════ */
 
+import { levelingLabel } from '../mu/playstyle.js';
 import { escapeHtml, fmtCompact, avatarImg } from '../mu/ui.js';
 import { fetchMuDirectory } from '../mu/api.js';
 import { tipAttr } from '../shared/chartTip.js';
@@ -155,9 +156,10 @@ function tableHtml(rows) {
       ? `<span class="wp-nat-mut-split"${tipAttr(
           m.name || '',
           `${ecoT('muWar')}\t${p.war}`, `${ecoT('muEco')}\t${p.eco}`,
-          `${ecoT('muMembers')}\t${p.known}`)}>`
+          ...(p.leveling == null ? [] : [`${levelingLabel()}\t${p.leveling}`]),
+          `${ecoT('muMembers')}\t${p.all ?? p.known}`)}>`
         + `<span class="wp-nat-mut-war" style="width:${(p.war / p.known) * 100}%"></span>`
-        + `<span class="wp-nat-mut-mix" style="width:${((p.mixed + p.undecided) / p.known) * 100}%"></span>`
+        + `<span class="wp-nat-mut-mix" style="width:${((p.mixed + (p.leveling == null ? p.undecided : 0)) / p.known) * 100}%"></span>`
         + `<span class="wp-nat-mut-eco" style="width:${(p.eco / p.known) * 100}%"></span></span>`
       : '—';
     return `

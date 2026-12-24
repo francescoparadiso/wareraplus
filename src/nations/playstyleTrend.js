@@ -88,11 +88,12 @@ function persist(key, value) {
 
 export const since = () => Date.now() - MAX_HOURS * HOUR_MS - HOUR_MS;
 
-/** Righe grezze [ts, war, eco, mixed, undecided, known] → oggetti, in ordine. */
+/** Righe [ts, war, eco, mixed, undecided, known, leveling] → oggetti, in ordine. */
 export function toRows(raw) {
   return (raw || [])
     .filter(r => Array.isArray(r) && Number.isFinite(r[0]))
-    .map(r => ({ t: r[0], war: r[1] || 0, eco: r[2] || 0, mixed: r[3] || 0, undecided: r[4] || 0, known: r[5] || 0 }))
+    .map(r => ({ t: r[0], war: r[1] || 0, eco: r[2] || 0, mixed: r[3] || 0, undecided: r[4] || 0, known: r[5] || 0,
+      ...(r[6] == null ? null : { leveling: r[6], all: r[5] + r[4] + r[6] }) }))
     .sort((a, b) => a.t - b.t);
 }
 
@@ -107,12 +108,13 @@ export function mergeSeries(byCountry) {
   const t0 = times[0];
   const filled = lists.some(l => l[0].t - t0 > HOUR_MS);
   const idx = lists.map(() => 0);
+  const keys = ['war', 'eco', 'mixed', 'undecided', 'known', ...(lists.some(l => l[0].leveling != null) ? ['leveling', 'all'] : [])];
   const cur = lists.map(l => l[0]);                // all'indietro: il primo valore noto
   const rows = times.map(t => {
-    const sum = { t, war: 0, eco: 0, mixed: 0, undecided: 0, known: 0 };
+    const sum = { t, ...Object.fromEntries(keys.map(k => [k, 0])) };
     lists.forEach((l, i) => {
       while (idx[i] < l.length && l[idx[i]].t <= t) cur[i] = l[idx[i]++];
-      for (const k of ['war', 'eco', 'mixed', 'undecided', 'known']) sum[k] += cur[i][k];
+      for (const k of keys) sum[k] += cur[i][k] || 0;
     });
     return sum;
   });

@@ -350,11 +350,11 @@ body.light-theme :is(#bloc-stats-page, .bs-popup, .bs-merge-menu) { --bs-a: #1a5
 .bs-tbl-wrap:last-child{margin-bottom:0}
 .bsw:has(> .bs-tbl-wrap:last-child){padding-bottom:12px}
 .bs-tbl{width:100%;border-collapse:collapse;font-size:var(--ins-fs-small);white-space:nowrap}
-.bs-tbl th{position:sticky;top:0;background:var(--ins-bg);text-align:right;padding:10px 9px;font-size:var(--ins-fs-label);color:var(--wp-ov-text-dim);font-weight:500;cursor:pointer;user-select:none;border-bottom:1px solid var(--ins-line)}
+.bs-tbl th{position:sticky;top:0;background:var(--ins-bg);text-align:right;padding:10px 7px;font-size:var(--ins-fs-label);color:var(--wp-ov-text-dim);font-weight:500;cursor:pointer;user-select:none;border-bottom:1px solid var(--ins-line)}
 .bs-tbl th:hover{color:var(--wp-ov-accent)}
 .bs-tbl th.sorted{color:var(--wp-ov-accent);font-weight: 600}
 .bs-tbl th.left,.bs-tbl td.left{text-align:left}
-.bs-tbl td{padding:9px 9px;text-align:right;border-bottom:1px solid var(--ins-line-soft);font-variant-numeric:tabular-nums;color:var(--wp-ov-text)}
+.bs-tbl td{padding:9px 7px;text-align:right;border-bottom:1px solid var(--ins-line-soft);font-variant-numeric:tabular-nums;color:var(--wp-ov-text)}
 .bs-tbl tr:last-child td{border-bottom:none}
 .bs-tbl tbody tr{cursor:pointer;transition:background .15s}
 .bs-tbl tbody tr:hover{background:var(--ins-hover)}

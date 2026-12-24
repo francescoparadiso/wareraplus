@@ -32,6 +32,7 @@
    sbagliare.
    ══════════════════════════════════════════════════════════════ */
 
+import { levelingLabel, levelingNote } from '../mu/playstyle.js';
 import { nzT } from './i18nNazione.js';
 import { pvT, pvErr } from './i18n.js';
 import {
@@ -2094,12 +2095,15 @@ export function creaQuadroNazione(ctx) {
 
     const stile = el('div', 'wp-pv-nz-sezione');
     stile.appendChild(el('h3', 'wp-pv-h3', nzT('citStyle')));
+    // `stile20` (dal livello 20 in su) da plusApi del 2026-12-24; senza, com'era.
+    const s20 = c.stile20, st = s20 || c.stile;
     stile.appendChild(barraFette([
-      { n: c.stile.war, etichetta: nzT('ps_war'), cls: 'wp-pv-nz-f-guerra' },
-      { n: c.stile.mixed, etichetta: nzT('ps_mixed'), cls: 'wp-pv-nz-f-misto' },
-      { n: c.stile.eco, etichetta: nzT('ps_eco'), cls: 'wp-pv-nz-f-eco' },
-      { n: c.stile.undecided, etichetta: nzT('ps_undecided'), cls: 'wp-pv-nz-f-nessuno' },
+      { n: st.war, etichetta: nzT('ps_war'), cls: 'wp-pv-nz-f-guerra' },
+      { n: st.mixed, etichetta: nzT('ps_mixed'), cls: 'wp-pv-nz-f-misto' },
+      { n: st.eco, etichetta: nzT('ps_eco'), cls: 'wp-pv-nz-f-eco' },
+      ...(s20 ? [] : [{ n: st.undecided, etichetta: nzT('ps_undecided'), cls: 'wp-pv-nz-f-nessuno' }]),
     ]));
+    if (s20) stile.appendChild(el('p', 'wp-pv-note', `${levelingLabel()}: ${num(s20.leveling)}. ${levelingNote()}`));
     card.appendChild(stile);
 
     const liv = el('div', 'wp-pv-nz-sezione');

@@ -27,6 +27,7 @@
    charts.js. Richiesta dell'utente: un modo solo di leggere un confronto.
    ══════════════════════════════════════════════════════════════ */
 
+import { levelingLabel, noteOf } from '../mu/playstyle.js';
 import { natT } from './i18n.js';
 import { METRICS, metricValue } from './metrics.js';
 import { escapeHtml, flagImg, fmtCompact } from '../mu/ui.js';
@@ -61,9 +62,10 @@ function caricaBuild(onReady) {
 
 function sommaBuild(list) {
   if (!_ps) return null;
-  const out = { war: 0, eco: 0, mixed: 0, known: 0 };
+  const out = { war: 0, eco: 0, mixed: 0, known: 0, leveling: null };
   for (const n of list) {
     const c = _ps[n._id];
+    if (c?.leveling != null) out.leveling += c.leveling;
     if (!c?.known) continue;
     out.war += c.war || 0; out.eco += c.eco || 0; out.mixed += c.mixed || 0; out.known += c.known;
   }
@@ -260,7 +262,8 @@ export function renderNationCompare(host, ctx) {
         vsRow(natT('vsWarPct'), q(pa, 'war'), q(pb, 'war'), { fmt: pct, neutral: true }),
         vsRow(natT('vsEcoPct'), q(pa, 'eco'), q(pb, 'eco'), { fmt: pct, neutral: true }),
         vsRow(natT('vsHybN'), pa.mixed, pb.mixed, { fmt: fmtCompact, neutral: true }),
-      ] });
+        ...(pa.leveling == null || pb.leveling == null ? [] : [vsRow(levelingLabel(), pa.leveling, pb.leveling, { fmt: fmtCompact, neutral: true })]),
+      ], body: noteOf(pa) ? `<p class="wp-vs-note">${noteOf(pa)}</p>` : '' });
     }
 
     const t = vsTally(groups.flatMap(g => g.rows));
