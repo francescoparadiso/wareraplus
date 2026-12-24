@@ -33,6 +33,7 @@ const L = {
   notBefore: ['The round cannot end before {t}.', 'Il round non finisce prima delle {t}.', 'La ronda no termina antes de las {t}.', 'Die Runde endet nicht vor {t}.', 'La manche ne finit pas avant {t}.', 'De ronde eindigt niet voor {t}.', 'Ronden slutar inte före {t}.', 'A ronda não termina antes das {t}.', 'لا تنتهي الجولة قبل {t}.'],
   over: ['The battle is over: {n} wins.', 'La battaglia è finita: vince {n}.', 'La batalla ha terminado: gana {n}.', 'Die Schlacht ist vorbei: {n} gewinnt.', 'La bataille est finie : {n} gagne.', 'Het gevecht is voorbij: {n} wint.', 'Striden är över: {n} vinner.', 'A batalha acabou: vence {n}.', 'انتهت المعركة: فاز {n}.'],
   close: ['Close the battle', 'Chiudi la battaglia', 'Cerrar la batalla', 'Schlacht schließen', 'Fermer la bataille', 'Gevecht sluiten', 'Stäng striden', 'Fechar a batalha', 'أغلق المعركة'],
+  resize: ['Drag to resize', 'Trascina per ridimensionare', 'Arrastra para cambiar el tamaño', 'Ziehen, um die Größe zu ändern', 'Faites glisser pour redimensionner', 'Sleep om de grootte aan te passen', 'Dra för att ändra storlek', 'Arrasta para redimensionar', 'اسحب لتغيير الحجم'],
   views: ['What to show', 'Cosa mostrare', 'Qué mostrar', 'Was anzeigen', 'Quoi afficher', 'Wat tonen', 'Vad som visas', 'O que mostrar', 'ماذا تعرض'],
   tabFront: ['Front', 'Fronte', 'Frente', 'Front', 'Front', 'Front', 'Front', 'Frente', 'الجبهة'],
   tabMoney: ['Spending', 'Spese', 'Gastos', 'Ausgaben', 'Dépenses', 'Uitgaven', 'Utgifter', 'Gastos', 'الإنفاق'],

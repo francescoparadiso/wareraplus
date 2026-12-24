@@ -4,12 +4,12 @@ import { state } from './state.js';
 import maplibregl from 'maplibre-gl';
 import { fetchActiveBattles, setBattleHeatmap } from './battleHeatmap.js';
 import { trpcBatch, escapeHtml, getNation } from './utils.js';
-import { bT, clock, flagHtml, kindText, nameOf, stakeText } from './battleTexts.js';
+import { bT, clock, dmg, flagHtml, kindText, money, nameOf, rate, stakeText } from './battleTexts.js';
 import { highlightBattleRegion, clearBattleRegionHighlight } from './map.js';
 import { trackEvent } from '../shared/analytics.js';
 // WarEra+: quando finisce il round e la battaglia, stesso calcolo della
 // sezione Battaglie e delle Operazioni (src/shared/battleTiming.js).
-import { stimaBattaglia } from '../shared/battleTiming.js';
+import { stimaBattaglia, fraQuanto } from '../shared/battleTiming.js';
 import { openBattlePanel, updateBattlePanel, closeBattlePanel, frameBattle, battlePanelId } from './battlePanel.js';
 import { lT } from './legendI18n.js';
 
@@ -118,7 +118,9 @@ function _syncMarkersToViewport() {
       markers.delete(battleId);
     }
   });
-  const spots = _dotsMode() ? _clusterDots() : _placeMarkers(state.map.getZoom());
+  const zoom = state.map.getZoom();
+  const spots = _dotsMode() ? _clusterDots()
+    : zoom < FAR_ZOOM && !battlePanelId() ? _groupMarkers() : _placeMarkers(zoom);
   // WarEra+: dove stanno punti e segnaposto, perché i nomi li scansino invece
   // di finirci sotto a metà (labelLayout.js). Riquadro in pixel dal punto.
   if (JSON.stringify(spots) !== JSON.stringify(state.battleSpots || [])) {
@@ -127,20 +129,31 @@ function _syncMarkersToViewport() {
   }
 }
 
-/* ══ WarEra+ 2026-12-24 — ogni battaglia al suo posto ═══════════════
-   Prima le schede vicine si raggruppavano: restava la più grossa con una
-   bolla "+5", e le altre cinque non si vedevano finché non si zoomava. I
-   nomi, tagliati a metà ("M… vs Uk…"), occupavano lo spazio di tutte.
-   Ora il segnaposto è due bandiere e la barra del fronte; i punti del round
-   compaiono sulle battaglie grosse e il nome della regione da vicino. Per
-   ognuno, dalla battaglia più combattuta in giù, si cerca un posto libero
-   nelle otto direzioni attorno al punto vero, a cui resta legato da un
-   gambo; chi non ne trova resta un puntino diviso nei due colori, sul posto
-   e cliccabile. Nessuna battaglia sparisce. */
+/* ══ WarEra+ 2026-12-24 — da lontano gruppi, da vicino ognuna al suo posto ══
+   Sotto FAR_ZOOM (la vista di partenza) la domanda è DOVE si combatte: ogni
+   battaglia è un segnaposto minuscolo sul suo punto e quelle vicine stanno
+   sotto la più combattuta, con la bolla "+N" che ci porta (_groupMarkers;
+   richiesta dell'utente: da lontano sempre piccoli e raggruppati).
+   Più da vicino i gruppi si sciolgono e il segnaposto ha tre misure; quale
+   tocca a chi lo decide il posto:
+     card   bandiere, punti, round vinti, barra del fronte e, se ci sono
+            soldi da prendere, la taglia di ogni lato che la paga; da vicino
+            anche regione e tempo che manca. Solo le battaglie grosse;
+     mini   lo stesso in piccolo, con la sola taglia più alta. Le altre;
+     medal  un tondo con le due bandiere e l'anello del fronte, dove una
+            mini non ci sta.
+   Per ognuna, dalla battaglia più combattuta in giù, si prova la misura più
+   ricca nelle otto direzioni attorno al punto vero, a cui resta legata da un
+   gambo, e poi quella sotto. Il puntino resta per chi non trova posto nemmeno
+   da tondo e per le altre battaglie quando ne è aperta una. */
+const FAR_ZOOM = 3.5;
+const TINY = [96, 24];
 const BIG_DAMAGE = 2e7;             // danno del round oltre cui si leggono i punti
 const NEAR_ZOOM = 5, NEAR_ZOOM_PHONE = 5.5;
-const SIZE = { small: [66, 26], big: [146, 36] };
+const SIZE = { card: [150, 32], mini: [114, 31], medal: [30, 30] };
 const REGION_ROW = 18;              // riga in più col nome della regione
+const PAY_ROW = { card: 11, mini: 8 }; // quanto alza la riga con taglia o tempo
+const SOON_MS = 60 * 60000;         // il tempo si scrive solo nell'ultima ora
 const STEM = 16;                    // dal punto al bordo del segnaposto
 const AROUND = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
 const _phone = () => window.innerWidth <= 768;
@@ -161,43 +174,48 @@ function _placeMarkers(zoom) {
   for (const e of list) {
     if (e.id === focus) { _setMarkerVisible(e.m, false); continue; }
     const r = roundDamage(e.d);
-    const kind = near || (!_phone() && r.atk + r.def > BIG_DAMAGE) ? 'big' : 'small';
-    const w = SIZE[kind][0], h = SIZE[kind][1] + (near ? REGION_ROW : 0);
-    let off = null;
+    const rich = near || (!_phone() && r.atk + r.def > BIG_DAMAGE);
+    let off = null, kind = 'spot';
     // Con una battaglia aperta le altre stanno in disparte: solo puntini.
-    if (!focus) for (const [dx, dy] of AROUND) {
+    search: for (const k of focus ? [] : rich ? ['card', 'mini', 'medal'] : ['mini', 'medal']) {
+     const w = SIZE[k][0];
+     const h = SIZE[k][1] + (k === 'medal' ? 0 : (near && k === 'card' ? REGION_ROW : 0) + (payRow(e.d, k, near) ? PAY_ROW[k] : 0));
+     // Il tondo sta sul punto; di lato solo se lì è già occupato.
+     for (const [dx, dy] of k === 'medal' ? [[0, 0], ...AROUND] : AROUND) {
       const cx = dx * (w / 2 + STEM), cy = dy * (h / 2 + STEM);
       const b = { x0: e.p.x + cx - w / 2 - 3, x1: e.p.x + cx + w / 2 + 3, y0: e.p.y + cy - h / 2 - 3, y1: e.p.y + cy + h / 2 + 3 };
       if (b.x0 < 4 || b.x1 > box.width - 4 || b.y0 < top || b.y1 > box.height - 4) continue;
       if (busy.some(o => hit(b, o))) continue;
       if (list.some(o => o !== e && o.p.x > b.x0 - 9 && o.p.x < b.x1 + 9 && o.p.y > b.y0 - 9 && o.p.y < b.y1 + 9)) continue;
       off = [cx, cy];
+      kind = k;
       busy.push(b);
       spots.push({ at: e.d.centroid, card: true, x0: Math.round(cx - w / 2), x1: Math.round(cx + w / 2), y0: Math.round(cy - h / 2), y1: Math.round(cy + h / 2) });
-      break;
+      break search;
+     }
     }
     busy.push({ x0: e.p.x - 10, x1: e.p.x + 10, y0: e.p.y - 10, y1: e.p.y + 10 });
     spots.push({ at: e.d.centroid, x0: -9, x1: 9, y0: -9, y1: 9 });
-    renderMarker(e.m, off ? kind : 'spot', near, off);
+    renderMarker(e.m, kind, near, off);
     _setMarkerVisible(e.m, true);
   }
   return spots;
 }
 
-/** Viste tematiche: punti, e un punto solo col numero dove sono vicini
- *  (componenti connesse in pixel: A tocca B, B tocca C → un gruppo). */
-function _clusterDots() {
-  _clearClusters();
-  const NEAR = 14 * 1.4;
-  const entries = [...markers].map(([battleId, m]) => {
+const _spotsNow = () => [...markers].map(([battleId, m]) => {
     const d = battleCache.get(battleId);
     return d && { battleId, m, d, total: d.totalAttackerDmg + d.totalDefenderDmg, p: state.map.project(d.centroid) };
   }).filter(Boolean);
+
+/** Battaglie che si toccherebbero, dalla più combattuta (componenti connesse
+ *  in pixel: A tocca B, B tocca C → un gruppo). */
+function _groupsWithin(w, h) {
+  const entries = _spotsNow();
   const parent = entries.map((_, i) => i);
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
-      if (Math.abs(entries[i].p.x - entries[j].p.x) < NEAR && Math.abs(entries[i].p.y - entries[j].p.y) < NEAR) parent[find(i)] = find(j);
+      if (Math.abs(entries[i].p.x - entries[j].p.x) < w && Math.abs(entries[i].p.y - entries[j].p.y) < h) parent[find(i)] = find(j);
     }
   }
   const groups = new Map();
@@ -206,8 +224,34 @@ function _clusterDots() {
     if (!groups.has(r)) groups.set(r, []);
     groups.get(r).push(e);
   });
-  return [...groups.values()].map((group) => {
-    group.sort((a, b) => b.total - a.total);
+  return [...groups.values()].map(g => g.sort((a, b) => b.total - a.total));
+}
+
+/** Da lontano: la più combattuta di ogni gruppo, e quante altre ne copre. */
+function _groupMarkers() {
+  _clearClusters();
+  const [w, h] = TINY;
+  // Ogni battaglia prende sotto di sé solo quelle che coprirebbe: a catena, dal
+  // telefono, Europa, Medio Oriente e Africa diventavano un solo "+14".
+  const groups = [];
+  for (const e of _spotsNow().sort((a, b) => b.total - a.total)) {
+    const near = groups.find(([g]) => Math.abs(g.p.x - e.p.x) < w + 12 && Math.abs(g.p.y - e.p.y) < h + 16);
+    if (near) near.push(e); else groups.push([e]);
+  }
+  return groups.map((group) => {
+    group.forEach((e, i) => {
+      if (!i) renderMarker(e.m, 'tiny', false, null);
+      _setMarkerVisible(e.m, !i);
+    });
+    if (group.length > 1) _createClusterBubble(group, [w / 2 - 1, -h / 2 - 1]);
+    return { at: group[0].d.centroid, card: true, x0: -w / 2, x1: w / 2, y0: -h / 2, y1: h / 2 };
+  });
+}
+
+/** Viste tematiche: punti, e un punto solo col numero dove sono vicini. */
+function _clusterDots() {
+  _clearClusters();
+  return _groupsWithin(14 * 1.4, 14 * 1.4).map((group) => {
     group.forEach(e => {
       renderMarker(e.m, 'dot', false, null);
       _setMarkerVisible(e.m, group.length === 1);
@@ -222,14 +266,16 @@ function _clearClusters() {
   clusterMarkers.clear();
 }
 
-function _createClusterBubble(group) {
+/** @param offset da lontano la bolla "+N" sta sull'angolo del segnaposto; senza,
+ *  è il punto col numero delle viste tematiche. */
+function _createClusterBubble(group, offset) {
   const title = lT('dots', { n: group.length });
   const el = document.createElement('div');
-  el.className = 'battle-cluster-bubble wp-bm-dotwrap';
-  el.innerHTML = `<span class="wp-bm-dot is-many" role="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${group.length}</span>`;
-  el.style.zIndex = '1950';
+  el.className = `battle-cluster-bubble ${offset ? 'is-corner' : 'wp-bm-dotwrap'}`;
+  el.innerHTML = `<span class="${offset ? 'wp-bm-more' : 'wp-bm-dot is-many'}" role="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${offset ? `+${group.length - 1}` : group.length}</span>`;
+  el.style.zIndex = offset ? '2060' : '1950';
   el.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); _zoomToCluster(group); });
-  const marker = new maplibregl.Marker({ element: el }).setLngLat(group[0].d.centroid).addTo(state.map);
+  const marker = new maplibregl.Marker({ element: el, offset: offset || [0, 0] }).setLngLat(group[0].d.centroid).addTo(state.map);
   clusterMarkers.set(group[0].battleId, { marker, el });
 }
 
@@ -322,9 +368,11 @@ function showTip(el) {
   const b = d.battle, est = stimaBattaglia(b), r = roundDamage(d);
   const def = b.defender?.country, atk = b.attacker?.country;
   const lead = r.atk + r.def > 0 ? bT('hasFront', { n: nameOf(r.def >= r.atk ? def : atk) }) : bT('noHits');
-  const row = (id, cls, pts) => `<div class="wp-bt-row">${flagHtml(id)}<span>${escapeHtml(nameOf(id))}</span><b class="${cls}">${pts}</b></div>`;
+  const o = offers(d), R = b.roundsToWin || 2;
+  const row = (id, cls, pts, won, hit, pay) => `<div class="wp-bt-row">${flagHtml(id)}<span>${escapeHtml(nameOf(id))}</span>${pips(won, R, cls)}<b class="${cls}">${pts}</b></div>
+    <div class="wp-bt-more">${escapeHtml(bT('whoSide', { v: dmg(hit) }))}${pay ? `<span><i class="wp-bm-coin"></i>${rate(pay.per)}, ${escapeHtml(bT('left', { v: money(pay.pool) }))}</span>` : ''}</div>`;
   tip.innerHTML = `<h3>${escapeHtml(d.regionName || nameOf(def))}</h3><small>${escapeHtml(kindText(b, est.round))}</small>
-    ${row(def, 'wp-c-def', est.pd)}${row(atk, 'wp-c-atk', est.pa)}
+    ${row(def, 'wp-c-def', est.pd, est.d, r.def, o.def)}${row(atk, 'wp-c-atk', est.pa, est.a, r.atk, o.atk)}
     <p>${escapeHtml(`${lead} ${stakeText(b, est.d, est.a)} ${bT('notBefore', { t: clock(est.fineRound) })}`)}</p>`;
   tip.hidden = false;
   const m = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -407,17 +455,56 @@ function roundDamage(d) {
   return { atk: r?.attacker?.damages || 0, def: r?.defender?.damages || 0 };
 }
 
-/** @param kind 'dot' vista tematica, 'spot' senza posto, 'small', 'big' */
+/** Taglia che si può incassare adesso, per lato: prezzo per 1.000 danni e
+ *  soldi rimasti. Col salvadanaio vuoto il prezzo resta scritto nel gioco ma
+ *  nessuno paga: non si mostra. */
+function offers(d) {
+  const l = d.liveData?.round, one = (s) => {
+    const per = l?.[`${s}MoneyPer1kDamages`] ?? d.battle[s]?.moneyPer1kDamages;
+    const pool = l?.[`${s}MoneyPool`] ?? d.battle[s]?.moneyPool;
+    return per > 0 && pool >= per ? { per, pool } : null;
+  };
+  return { def: one('defender'), atk: one('attacker') };
+}
+
+/** «≥ 12 min»: prima di allora il round non può finire. Solo nell'ultima ora. */
+function soon(d) {
+  const t = stimaBattaglia(d.battle).fineRound, left = t - Date.now();
+  return left > 0 && left < SOON_MS && d.battle.currentRound?.live?.nextTickAt ? `≥ ${fraQuanto(t)}` : '';
+}
+/** Riga sotto i punti: le taglie, o il tempo se non ce ne sono (da vicino il
+ *  tempo sta già accanto alla regione). */
+function payRow(d, kind, near) {
+  const o = offers(d);
+  // Nella piccola c'è posto per una taglia sola: la più alta.
+  if (kind === 'mini' && o.def && o.atk) o[o.def.per >= o.atk.per ? 'atk' : 'def'] = null;
+  const one = (x, cls) => `<span class="${cls}">${x ? `<i class="wp-bm-coin"></i>${rate(x.per)}` : ''}</span>`;
+  // Due taglie: una moneta sola in mezzo ai due prezzi.
+  if (o.def && o.atk) return `<span class="wp-bm-pay"><span class="wp-c-def">${rate(o.def.per)}</span><i class="wp-bm-coin"></i><span class="wp-c-atk">${rate(o.atk.per)}</span></span>`;
+  if (o.def || o.atk) return `<span class="wp-bm-pay">${one(o.def, 'wp-c-def')}${one(o.atk, 'wp-c-atk')}</span>`;
+  const t = near || kind === 'mini' ? '' : soon(d);
+  return t ? `<span class="wp-bm-pay is-time">${t}</span>` : '';
+}
+
+const pips = (won, of, cls) => `<span class="wp-bm-pips ${cls}">${Array.from({ length: of }, (_, i) => `<i${i < won ? ' class="on"' : ''}></i>`).join('')}</span>`;
+
+/** @param kind 'dot' vista tematica, 'spot' senza posto, 'medal', 'mini', 'card',
+ *  'tiny' da lontano */
 function markerMarkup(d, kind, near) {
   const b = d.battle;
   if (kind === 'dot') return dotMarkup(b, d.regionName);
   const r = roundDamage(d), tot = r.atk + r.def;
   const q = tot > 0 ? (r.def / tot * 100).toFixed(1) : 50;
   if (kind === 'spot') return `<span class="wp-bm-spot" style="--q:${q}%"></span>`;
-  const def = b.defender?.country, atk = b.attacker?.country, big = kind === 'big';
-  const pts = big ? [b.currentRound?.defender?.points || 0, b.currentRound?.attacker?.points || 0] : null;
-  return `<i class="wp-bm-stem"></i><span class="wp-bm-pill${big ? ' is-big' : ''}">${near ? `<em>${escapeHtml(d.regionName || '')}</em>` : ''}
-    <span class="wp-bm-sides">${flagHtml(def)}${big ? `<b class="wp-c-def">${pts[0]}</b><b class="wp-c-atk">${pts[1]}</b>` : ''}${flagHtml(atk)}</span>
+  const def = b.defender?.country, atk = b.attacker?.country, card = kind === 'card';
+  const o = offers(d), coin = (kind === 'medal' || kind === 'tiny') && (o.def || o.atk) ? '<i class="wp-bm-coin is-corner"></i>' : '';
+  if (kind === 'medal') return `<i class="wp-bm-stem"></i><span class="wp-bm-medal" style="--q:${q}"><span>${flagHtml(def)}${flagHtml(atk)}</span></span>${coin}`;
+  const pd = b.currentRound?.defender?.points || 0, pa = b.currentRound?.attacker?.points || 0, R = b.roundsToWin || 2;
+  const score = (n, other, cls) => `<b class="${cls}${n < other ? ' is-behind' : ''}">${n}</b>`;
+  if (kind === 'tiny') return `<span class="wp-bm-pill is-tiny"><span class="wp-bm-sides">${flagHtml(def)}<span class="wp-bm-score">${score(pd, pa, 'wp-c-def')}${score(pa, pd, 'wp-c-atk')}</span>${flagHtml(atk)}</span>
+    <span class="wp-bm-bar"><i style="width:${q}%"></i></span></span>${coin}`;
+  return `<i class="wp-bm-stem"></i><span class="wp-bm-pill is-${kind}">${card && near ? `<em><span>${escapeHtml(d.regionName || '')}</span>${soon(d)}</em>` : ''}
+    <span class="wp-bm-sides">${flagHtml(def)}<span class="wp-bm-mid"><span class="wp-bm-score">${score(pd, pa, 'wp-c-def')}${pips(b.defender?.wonRoundsCount || 0, R, 'wp-c-def')}${pips(b.attacker?.wonRoundsCount || 0, R, 'wp-c-atk')}${score(pa, pd, 'wp-c-atk')}</span>${payRow(d, kind, near)}</span>${flagHtml(atk)}</span>
     <span class="wp-bm-bar"><i style="width:${q}%"></i></span></span>`;
 }
 

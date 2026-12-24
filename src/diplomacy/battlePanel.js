@@ -206,12 +206,86 @@ function flips() {
 
 /* ── Disegno ── */
 
+/* ── Grandezza (richiesta dell'utente) ──
+   Si trascina il bordo sinistro, o la linguetta in cima al foglio sul
+   telefono. Doppio clic: torna alla misura di partenza. La scelta resta.
+   Larghezza e altezza sono variabili sulla radice (battlePanel.css), perché
+   le seguono anche il bottone della mappa e i pulsanti in basso. */
+const SIZE_KEY = 'wp_battle_panel_w', TALL_KEY = 'wp_battle_panel_h';
+const MIN_W = 320, MAX_W = 820;
+
+function setSize(name, key, value) {
+  const root = document.documentElement.style;
+  if (value) root.setProperty(name, value); else root.removeProperty(name);
+  try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* senza memoria */ }
+}
+const setWide = (px) => setSize('--wp-bp-w', SIZE_KEY, px && `${Math.round(Math.max(MIN_W, Math.min(px, MAX_W, window.innerWidth - 320)))}px`);
+const setTall = (px) => setSize('--wp-bp-h', TALL_KEY, px && `${Math.round(px / window.innerHeight * 100)}vh`);
+
+function wireGrip(grip) {
+  try {
+    for (const [n, k, ok] of [['--wp-bp-w', SIZE_KEY, /^\d+px$/], ['--wp-bp-h', TALL_KEY, /^\d+vh$/]]) {
+      const v = localStorage.getItem(k);
+      if (v && ok.test(v)) document.documentElement.style.setProperty(n, v);
+    }
+  } catch { /* senza memoria */ }
+  let from = null, frame = 0;
+  const redraw = () => { frame = 0; if (P) { P.chart = null; render(); } };
+  const done = () => { redraw(); if (P && !P.moved) frameBattle(); };
+  // Sotto le tre linguette il foglio è "chiuso": lì si ferma da solo.
+  const peek = () => { const t = $('.wp-bp-tabs'); return t.offsetTop + t.offsetHeight + 14; };
+  const open = (on) => { if (el.classList.contains('is-open') !== on) { el.classList.toggle('is-open', on); showTab(); } };
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    const r = el.getBoundingClientRect();
+    from = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, moved: false, peek: phone() ? peek() : 0, tall: document.documentElement.style.getPropertyValue('--wp-bp-h') };
+    grip.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!from) return;
+    if (!from.moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 4) return;
+    from.moved = true;
+    if (phone()) {
+      const h = from.h + from.y - e.clientY;
+      open(h > from.peek + 40);
+      setTall(Math.max(from.peek + 60, Math.min(h, window.innerHeight * 0.85)));
+    } else {
+      document.body.classList.add('wp-resizing');
+      setWide(from.w + from.x - e.clientX);
+    }
+    frame ||= requestAnimationFrame(redraw);
+  });
+  const end = (e) => {
+    if (!from) return;
+    const tap = !from.moved && phone() && e.type === 'pointerup';
+    // Tirato giù per chiuderlo: riaprendolo torna alto com'era.
+    if (from.moved && phone() && !el.classList.contains('is-open')) setSize('--wp-bp-h', TALL_KEY, from.tall);
+    from = null;
+    document.body.classList.remove('wp-resizing');
+    if (tap) open(!el.classList.contains('is-open'));
+    done();
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  grip.addEventListener('dblclick', () => { if (!phone()) { setWide(null); done(); } });
+  grip.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: 24, ArrowRight: -24, ArrowUp: 24, ArrowDown: -24 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    if (phone()) { open(step > 0 || el.offsetHeight + step > peek() + 40); setTall(Math.min(el.offsetHeight + step, window.innerHeight * 0.85)); }
+    else setWide(el.offsetWidth + step);
+    done();
+  });
+}
+
 function build() {
   if (el) return;
   el = document.createElement('aside');
   el.id = 'wp-battle-panel';
   el.hidden = true;
   el.innerHTML = `
+    <div class="wp-bp-grip" role="separator" tabindex="0"></div>
     <header><div><h2></h2><p class="wp-bp-sub"></p></div><button type="button" class="wp-bp-x">${X_ICON}</button></header>
     <section class="wp-bp-score"></section>
     <p class="wp-bp-say" aria-live="polite"></p>
@@ -234,6 +308,7 @@ function build() {
   viewBtn.hidden = true;
   document.body.appendChild(viewBtn);
 
+  wireGrip($('.wp-bp-grip'));
   $('.wp-bp-x').onclick = () => P?.onClose?.();
   viewBtn.onclick = () => { P.view = P.view === 'all' ? 'region' : 'all'; P.moved = false; frameBattle(); texts(); };
   $('.wp-bp-tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]')?.dataset.tab; if (t) pickTab(t); });
@@ -273,6 +348,8 @@ function build() {
 /** Le scritte che non cambiano coi numeri. */
 function texts() {
   $('.wp-bp-x').ariaLabel = $('.wp-bp-x').title = bT('close');
+  $('.wp-bp-grip').ariaLabel = $('.wp-bp-grip').title = bT('resize');
+  $('.wp-bp-grip').ariaOrientation = phone() ? 'horizontal' : 'vertical';
   $('.wp-bp-tabs').ariaLabel = bT('views');
   const name = { front: 'tabFront', money: 'tabMoney', who: 'tabWho' };
   for (const t of TABS) $(`[data-tab="${t}"]`).textContent = bT(name[t]);

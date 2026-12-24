@@ -354,10 +354,13 @@ wareraPlus/
     │   │                        (battleMarkers: WarEra+ il marcatore LAMPEGGIA nel
     │   │                        colore del lato che passa avanti nel round in corso —
     │   │                        stesso round, mai al cambio round; CSS in shell.css.
-    │   │                        Dal 2026-12-24 il segnaposto è due bandiere e la barra
-    │   │                        del fronte, legato al punto da un gambo: ognuno cerca un
-    │   │                        posto libero (_placeMarkers), chi non lo trova è un
-    │   │                        puntino. Passandoci sopra, l'anteprima. Fuori da
+    │   │                        Dal 2026-12-24 il segnaposto ha tre misure (scheda, piccola,
+    │   │                        tondo con le due bandiere) con punti, round vinti,
+    │   │                        barra del fronte e taglia incassabile, legato al punto
+    │   │                        da un gambo: _placeMarkers dà a ognuno la più ricca
+    │   │                        che ci sta, chi non trova posto è un puntino. Sotto zoom
+    │   │                        3,5 sono minuscoli e quelli vicini stanno in uno solo
+    │   │                        con la bolla "+N" (_groupMarkers). Passandoci sopra, l'anteprima. Fuori da
     │   │                        Diplomazia e Bonus battaglia è un PUNTO: syncMarkerStyle.
     │   │                        battleFront: solo il muro dal vivo, montato nel pannello.
     │   │                        battleHeatmap: completeNations rimette le cittadinanze
@@ -367,7 +370,8 @@ wareraPlus/
     │   │                        con tre viste, Fronte (muro + scia nel tempo da
     │   │                        trascinare, guida battleReplay), Spese (taglia in
     │   │                        palio, taglie e contratti, bonifici, nazione per
-    │   │                        nazione) e Chi combatte. Inquadra da solo la mappa e
+    │   │                        nazione) e Chi combatte. Si allarga dal bordo (linguetta sul
+    │   │                        telefono), la misura resta. Inquadra la mappa e
     │   │                        chiudendo torna dov'era. Testi e formati nelle 9
     │   │                        lingue in battleTexts.js; i due colori dei lati
     │   │                        (azzurro difende, arancio attacca) in sideColors.js

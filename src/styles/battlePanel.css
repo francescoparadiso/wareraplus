@@ -5,6 +5,9 @@
   --wp-def: #6fb7f2; --wp-atk: #ff9468; --wp-def-fill: #1b3c5c; --wp-atk-fill: #5c2c1c; --wp-front: #ffd668;
   --wb-card: #101624; --wb-line: #2a3345; --wb-ink: #eef2f8; --wb-dim: #a7b2c4; --wb-soft: #1a2233;
 }
+/* Larghezza del pannello: quella scelta (battlePanel.js), mai tutta la mappa. */
+:root { --wp-bp-w: 392px; --wp-bp-now: min(var(--wp-bp-w), 100vw - 320px); }
+@media (max-width: 1000px) { :root { --wp-bp-w: 348px; } }
 body.light-theme {
   --wp-def: #1463a5; --wp-atk: #b2430f; --wp-def-fill: #b9dbf6; --wp-atk-fill: #fbcdb8; --wp-front: #141a26;
   --wb-card: #fff; --wb-line: #d5dce4; --wb-ink: #141a26; --wb-dim: #525e70; --wb-soft: #edf1f5;
@@ -20,17 +23,62 @@ body.light-theme {
 /* transform è di maplibre: una transizione lì lo farebbe scivolare sulla mappa. */
 .battle-marker.maplibregl-marker { transition: none; }
 .battle-marker:hover, .battle-marker:focus-visible { z-index: 2050 !important; }
-.wp-bm-pill { position: relative; display: block; width: 66px; background: var(--wb-card); color: var(--wb-ink); border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px var(--wb-line), 0 3px 12px rgba(0, 0, 0, .35); }
-.wp-bm-pill.is-big { width: 146px; }
+.wp-bm-pill { position: relative; display: block; width: 114px; background: var(--wb-card); color: var(--wb-ink); border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px var(--wb-line), 0 3px 12px rgba(0, 0, 0, .35); }
+.wp-bm-pill.is-card { width: 150px; }
 .battle-marker:hover .wp-bm-pill, .battle-marker:focus-visible .wp-bm-pill { box-shadow: 0 0 0 2px var(--wb-ink), 0 5px 18px rgba(0, 0, 0, .45); }
-.wp-bm-pill em { display: block; height: 18px; padding: 6px 8px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font: 600 12px/1 Inter, system-ui, sans-serif; }
-.wp-bm-sides { display: flex; align-items: center; justify-content: center; gap: 7px; height: 22px; }
-.is-big .wp-bm-sides { height: 30px; padding: 0 8px; justify-content: space-between; }
-.is-big .wp-bf-flag { width: 28px; height: 19px; }
-.wp-bm-sides b { font-size: 15px; font-weight: 700; }
+.wp-bm-pill em { display: flex; gap: 8px; justify-content: space-between; align-items: center; height: 18px; padding: 0 7px; white-space: nowrap; font: 600 12px/1 Inter, system-ui, sans-serif; background: var(--wb-soft); }
+.wp-bm-pill em span { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+/* Da lontano: bandiere, punti e fronte, il meno possibile. */
+.wp-bm-pill.is-tiny { width: 96px; border-radius: 6px; }
+.is-tiny .wp-bm-sides { min-height: 21px; }
+.is-tiny .wp-bm-sides .wp-bf-flag { width: 19px; }
+.is-tiny .wp-bm-score { flex: 1; justify-content: space-between; padding: 0 4px; }
+.is-tiny .wp-bm-score b { font-size: 12px; }
+.is-tiny .wp-bm-bar { height: 3px; }
+.is-tiny ~ .wp-bm-coin.is-corner { left: -4px; right: auto; }
+.battle-cluster-bubble.is-corner { cursor: pointer; }
+.battle-cluster-bubble.is-corner::before { content: ""; position: absolute; inset: -8px; }
+.wp-bm-more { position: relative; display: block; min-width: 22px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #d81c3f; color: #fff; font: 700 12px/20px Inter, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--wb-card), 0 2px 8px rgba(0, 0, 0, .4); }
+.battle-cluster-bubble.is-corner:hover .wp-bm-more { background: #f0304f; }
+/* Le bandiere sono i due bordi del segnaposto, a tutta altezza. */
+.wp-bm-sides { display: flex; align-items: stretch; min-height: 27px; }
+.wp-bm-sides .wp-bf-flag { width: 24px; height: auto; border-radius: 0; box-shadow: none; }
+.is-card .wp-bm-sides .wp-bf-flag { width: 28px; }
+.wp-bm-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.wp-bm-score { display: flex; align-items: center; padding: 0 5px; }
+.is-card .wp-bm-score { height: 27px; }
+.wp-bm-score b { font-size: 16px; font-weight: 700; }
+.is-mini .wp-bm-score { display: grid; grid-template: "d a" 14px "e b" 6px / 1fr 1fr; padding: 1px 5px 0; }
+.is-mini .wp-bm-score b { font-size: 13px; line-height: 14px; }
+.is-mini .wp-bm-score b:last-child { grid-area: a; justify-self: end; }
+.is-mini .wp-bm-pips.wp-c-def { grid-area: e; }
+.is-mini .wp-bm-pips.wp-c-atk { grid-area: b; justify-self: end; }
+.wp-bm-score .is-behind { opacity: .72; }
+/* Round vinti: pieno = vinto. */
+.wp-bm-pips { display: inline-flex; gap: 3px; align-items: center; }
+.wp-bm-pips i { width: 6px; height: 6px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; }
+.wp-bm-pips i.on { background: currentColor; opacity: 1; }
+.is-mini .wp-bm-pips i { width: 5px; height: 5px; border-width: 1px; }
+/* In colonna accanto ai punti: di fianco, tre cifre per lato non ci stanno. */
+.is-card .wp-bm-pips { flex-direction: column; margin: 0 0 0 5px; }
+.is-card .wp-bm-pips.wp-c-atk { margin: 0 5px 0 auto; }
+.is-mini .wp-bm-pay { padding: 0 5px 3px; margin-top: 0; font-size: 11px; justify-content: center; }
+.is-mini .wp-bm-pay span:empty { display: none; }
+/* Taglia da prendere, sotto i punti del lato che la paga. */
+.wp-bm-pay { display: flex; justify-content: space-between; height: 14px; margin-top: -3px; padding: 0 5px 3px; font-size: 12px; line-height: 14px; font-weight: 600; }
+.wp-bm-pay.is-time { justify-content: center; color: var(--wb-dim); }
+.wp-bm-coin { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -.5px; box-sizing: border-box; border-radius: 50%; background: #f2b632; border: 2px solid #b27a0c; }
+.wp-bm-pay > .wp-bm-coin { align-self: center; margin: 0; }
+.wp-bm-coin.is-corner { position: absolute; right: -4px; top: -4px; width: 12px; height: 12px; margin: 0; box-shadow: 0 0 0 2px var(--wb-card); }
 .wp-bm-bar { display: block; height: 4px; background: var(--wp-atk); }
-.is-big .wp-bm-bar { height: 6px; }
+.is-card .wp-bm-bar { height: 5px; }
 .wp-bm-bar i { display: block; height: 100%; background: var(--wp-def); border-right: 2px solid var(--wb-card); box-sizing: border-box; }
+/* Tondo: metà bandiera per lato, attorno l'anello del fronte (chi difende a
+   sinistra, --q è la sua quota di danno nel round). */
+.wp-bm-medal { display: block; width: 30px; height: 30px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: conic-gradient(from calc(270deg - var(--q) * 1.8deg), var(--wp-def) calc(var(--q) * 1%), var(--wp-atk) 0); box-shadow: 0 0 0 1.5px var(--wb-card), 0 2px 8px rgba(0, 0, 0, .45); }
+.wp-bm-medal > span { display: flex; gap: 1px; height: 100%; border-radius: 50%; overflow: hidden; background: var(--wb-card); box-shadow: 0 0 0 1.5px var(--wb-card); }
+.wp-bm-medal .wp-bf-flag { flex: 1; min-width: 0; width: 50%; height: 100%; border-radius: 0; box-shadow: none; }
+.battle-marker:hover .wp-bm-medal, .battle-marker:focus-visible .wp-bm-medal { box-shadow: 0 0 0 2px var(--wb-ink), 0 4px 14px rgba(0, 0, 0, .5); }
 /* Dal centro del segnaposto al punto vero sulla regione. */
 .wp-bm-stem { position: absolute; z-index: -1; left: 50%; top: 50%; width: 2px; height: var(--stem); margin-left: -1px; background: var(--wb-ink); transform-origin: 50% 0; transform: rotate(var(--turn)); pointer-events: none; }
 .wp-bm-stem::after { content: ""; position: absolute; left: -3px; bottom: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--wb-ink); }
@@ -38,17 +86,20 @@ body.light-theme {
 .wp-bm-dotwrap:hover .wp-bm-spot, .wp-bm-dotwrap:focus-visible .wp-bm-spot { transform: scale(1.25); }
 
 /* ══ Anteprima ══ */
-#wp-battle-tip { position: fixed; z-index: 3100; width: 272px; padding: 12px 14px; box-sizing: border-box; pointer-events: none; background: var(--wb-card); color: var(--wb-ink); border-radius: 10px; box-shadow: 0 0 0 1px var(--wb-line), 0 10px 30px rgba(0, 0, 0, .45); font: 14px/1.4 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#wp-battle-tip { position: fixed; z-index: 3100; width: 292px; padding: 12px 14px; box-sizing: border-box; pointer-events: none; background: var(--wb-card); color: var(--wb-ink); border-radius: 10px; box-shadow: 0 0 0 1px var(--wb-line), 0 10px 30px rgba(0, 0, 0, .45); font: 14px/1.4 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #wp-battle-tip[hidden] { display: none; }
 #wp-battle-tip h3 { margin: 0; font-size: 15px; line-height: 1.25; font-weight: 700; }
 #wp-battle-tip small { display: block; margin-bottom: 8px; font-size: 13px; color: var(--wb-dim); }
 .wp-bt-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-weight: 600; }
 .wp-bt-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-bt-row b { font-size: 17px; font-weight: 700; }
+.wp-bt-row .wp-bm-pips { flex: none; }
+.wp-bt-row b { min-width: 34px; text-align: right; }
+.wp-bt-more { display: flex; white-space: nowrap; justify-content: space-between; gap: 8px; margin: -2px 0 4px 30px; font-size: 13px; color: var(--wb-dim); }
 #wp-battle-tip p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--wb-dim); }
 
 /* ══ Pannello ══ */
-#wp-battle-panel { --d: var(--wp-def); --a: var(--wp-atk); position: fixed; z-index: 2400; right: 0; top: calc(var(--wp-bar-h, 42px) + 30px); bottom: 0; width: 392px; box-sizing: border-box; padding: 16px 20px 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--wb-card); color: var(--wb-ink); box-shadow: -1px 0 0 var(--wb-line), -12px 0 40px rgba(0, 0, 0, .28); font: 15px/1.45 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wb-dim) 45%, transparent) transparent; }
+#wp-battle-panel { --d: var(--wp-def); --a: var(--wp-atk); position: fixed; z-index: 2400; right: 0; top: calc(var(--wp-bar-h, 42px) + 30px); bottom: 0; width: var(--wp-bp-now); box-sizing: border-box; padding: 16px 20px 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--wb-card); color: var(--wb-ink); box-shadow: -1px 0 0 var(--wb-line), -12px 0 40px rgba(0, 0, 0, .28); font: 15px/1.45 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wb-dim) 45%, transparent) transparent; }
 #wp-battle-panel [hidden], #wp-battle-panel[hidden], #wp-battle-view[hidden] { display: none !important; }
 #wp-battle-panel * { box-sizing: border-box; min-width: 0; }
 #wp-battle-panel :is(h2, h3, h4, p, ul) { margin: 0; padding: 0; list-style: none; }
@@ -56,6 +107,10 @@ body.light-theme {
 #wp-battle-panel :focus-visible, #wp-battle-view:focus-visible { outline: 2px solid var(--wp-front); outline-offset: 2px; }
 #wp-battle-panel .d > strong, #wp-battle-panel h4.d { color: var(--d); }
 #wp-battle-panel .a > strong, #wp-battle-panel h4.a { color: var(--a); }
+/* Bordo da trascinare. Fisso, così non scorre via col contenuto. */
+.wp-bp-grip { position: fixed; z-index: 5; right: calc(var(--wp-bp-now) - 6px); top: calc(var(--wp-bar-h, 42px) + 30px); bottom: 0; width: 12px; cursor: ew-resize; touch-action: none; }
+.wp-bp-grip::before { content: ""; position: absolute; left: 4px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--wb-dim); opacity: .6; }
+.wp-bp-grip:hover::before, .wp-bp-grip:focus-visible::before, body.wp-resizing .wp-bp-grip::before { background: var(--wb-ink); opacity: 1; }
 #wp-battle-panel header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 #wp-battle-panel h2 { font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: inherit; }
 .wp-bp-sub { color: var(--wb-dim); font-size: 14px; }
@@ -187,16 +242,20 @@ body.light-theme .wp-bp-wall .bfm-origin { border-left-color: rgba(20, 26, 38, .
 .wp-bp-cols li button:hover span { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ══ Mappa a battaglia aperta ══ */
-#wp-battle-view { position: fixed; z-index: 2300; right: 408px; top: calc(var(--wp-bar-h, 42px) + 46px); min-height: 40px; padding: 0 15px; border: 0; border-radius: 9px; background: var(--wb-card); color: var(--wb-ink); box-shadow: 0 0 0 1px var(--wb-line), 0 4px 14px rgba(0, 0, 0, .3); font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+#wp-battle-view { position: fixed; z-index: 2300; right: calc(var(--wp-bp-now) + 16px); top: calc(var(--wp-bar-h, 42px) + 46px); min-height: 40px; padding: 0 15px; border: 0; border-radius: 9px; background: var(--wb-card); color: var(--wb-ink); box-shadow: 0 0 0 1px var(--wb-line), 0 4px 14px rgba(0, 0, 0, .3); font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
 #wp-battle-view:hover { box-shadow: 0 0 0 2px var(--wb-ink); }
 /* La scala dei colori la dice il pannello, coi nomi e i numeri accanto. */
-body.wp-battle-parked #wp-country-panel { display: none; }
+body.wp-battle-parked #wp-country-panel, body.wp-battle-open #wp-country-panel:not(.open) { display: none; }
 body.wp-battle-open #legend-container { display: none; }
-@media (min-width: 769px) { body.wp-battle-open #wp-bottom-credits { left: calc(50% - 196px); } }
+@media (min-width: 769px) { body.wp-battle-open #wp-bottom-credits { left: calc(50% - var(--wp-bp-now) / 2); } }
 
-@media (max-width: 1000px) { #wp-battle-panel { width: 348px; padding-inline: 16px; } #wp-battle-view { right: 364px; } }
+@media (max-width: 1000px) { #wp-battle-panel { padding-inline: 16px; } }
 @media (max-width: 768px) {
   #wp-battle-panel { left: 0; top: auto; width: auto; bottom: calc(var(--wp-mbottom-h, 58px) + env(safe-area-inset-bottom, 0px)); max-height: 72vh; padding: 12px 16px 14px; border-radius: 16px 16px 0 0; box-shadow: 0 -1px 0 var(--wb-line), 0 -14px 40px rgba(0, 0, 0, .4); }
+  /* Sul telefono è la linguetta in cima al foglio: su e giù, o un tocco. */
+  .wp-bp-grip { position: sticky; inset: auto; top: -12px; z-index: 4; width: auto; height: 24px; margin: -12px -16px 0; background: var(--wb-card); cursor: ns-resize; }
+  .wp-bp-grip::before { left: 50%; top: 9px; width: 44px; height: 5px; margin: 0 0 0 -22px; border-radius: 3px; }
+  #wp-battle-panel.is-open { height: var(--wp-bp-h, auto); max-height: var(--wp-bp-h, 72vh); }
   #wp-battle-panel h2 { font-size: 19px; }
   .wp-bp-score { margin-top: 4px; }
   .wp-bp-side { min-height: 30px; }
@@ -205,7 +264,7 @@ body.wp-battle-open #legend-container { display: none; }
   /* Con spese e nazioni aperte lo spazio serve a loro. */
   #wp-battle-panel.is-open:not([data-view=front]) .wp-bp-say { display: none; }
   /* Aperto, le viste restano a portata di pollice mentre si scorre. */
-  #wp-battle-panel.is-open .wp-bp-tabs { position: sticky; top: -12px; z-index: 3; }
+  #wp-battle-panel.is-open .wp-bp-tabs { position: sticky; top: 10px; z-index: 3; }
   .wp-bp-tabs { margin-top: 8px; }
   #wp-battle-view { right: 12px; top: calc(var(--wp-mbar-h, 52px) + 40px); }
 }
