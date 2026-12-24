@@ -1,0 +1,141 @@
+/* WarEra+ 2026-12-24 — la time machine come vista della mappa
+   (src/app/timeMachine.js e timeMachinePanel.js): barra del tempo in basso,
+   pannello a destra. Colori --wb-* da battlePanel.css, gli stessi di
+   battaglie, tooltip e riepiloghi. L'oro è quello del suo bottone nel menù:
+   segna solo il tempo (parte percorsa, cursore, bottone attivo). */
+#wp-tm-bar, #wp-tm-panel { --tm-gold: #e3a838; --tm-bar-off: #46526a; --tm-up: #4fbf67; --tm-down: #f0717a; }
+body.light-theme #wp-tm-bar, body.light-theme #wp-tm-panel { --tm-gold: #a86f12; --tm-bar-off: #b9c3d0; --tm-up: #23803a; --tm-down: #c2333c; }
+
+/* ══ Barra del tempo ══ */
+#wp-tm-bar {
+  position: fixed; z-index: 2400; left: 16px; right: 16px; bottom: 14px; box-sizing: border-box; max-width: 1180px; margin: 0 auto;
+  padding: 10px 14px 6px; border-radius: 12px; background: var(--wb-card); color: var(--wb-ink);
+  box-shadow: 0 0 0 1px var(--wb-line), 0 10px 32px rgba(0, 0, 0, .45); font: 14px/1.3 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s;
+}
+#wp-tm-bar.open { transform: none; visibility: visible; transition-delay: 0s; }
+.wp-tm-bar-top { display: flex; align-items: center; gap: 4px; }
+#wp-tm-bar button, #wp-tm-bar select {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; min-width: 34px; padding: 0 8px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--wb-dim); font: 600 13.5px/1 Inter, system-ui, sans-serif; cursor: pointer;
+}
+#wp-tm-bar button:hover, #wp-tm-bar select:hover { background: var(--wb-soft); color: var(--wb-ink); }
+#wp-tm-bar :is(button, select, input):focus-visible { outline: 2px solid var(--wb-ink); outline-offset: 1px; }
+#wp-tm-bar button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#wp-tm-bar .is-main { background: var(--tm-gold); color: #1b1405; }
+#wp-tm-bar .is-main:hover { background: var(--tm-gold); color: #000; filter: brightness(1.1); }
+body.light-theme #wp-tm-bar .is-main, body.light-theme #wp-tm-bar .is-main:hover { color: #fff; }
+#wp-tm-bar [aria-pressed="true"] { color: var(--tm-gold); }
+#wp-tm-bar .is-exit { background: var(--wb-soft); color: var(--wb-ink); padding: 0 12px 0 8px; white-space: nowrap; }
+#wp-tm-bar .is-exit:hover { box-shadow: inset 0 0 0 1px var(--wb-dim); }
+#wp-tm-bar select { padding: 0 4px; }
+#wp-tm-bar option { background: var(--wb-card); color: var(--wb-ink); }
+
+.wp-tm-now { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+.wp-tm-clock { flex: none; width: 28px; height: 28px; }
+.wp-tm-clock circle { fill: none; stroke: var(--wb-line); stroke-width: 7; }
+.wp-tm-clock line { stroke: var(--wb-ink); stroke-width: 8; stroke-linecap: round; transform-origin: 50px 50px; transition: transform .45s cubic-bezier(.4, 0, .2, 1); }
+.wp-tm-clock [data-k="min"] { stroke: var(--tm-gold); stroke-width: 6; }
+#wp-tm-bar input[type="date"] { height: 34px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--wb-ink); font: 700 17px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; color-scheme: dark; }
+body.light-theme #wp-tm-bar input[type="date"] { color-scheme: light; }
+#wp-tm-bar input[type="date"]:hover { background: var(--wb-soft); }
+.wp-tm-now [data-k="time"] { min-width: 42px; font-weight: 600; }
+.wp-tm-now [data-k="count"] { color: var(--wb-dim); font-size: 13px; }
+
+/* La traccia: barre dei giorni, mesi sotto, cursore sopra. Il margine di 7px
+   è metà del pollice, così il giorno sotto al cursore è quello mostrato. */
+.wp-tm-track { position: relative; height: 54px; margin-top: 6px; }
+.wp-tm-track canvas { position: absolute; left: 7px; top: 0; width: calc(100% - 14px); height: 34px; }
+.wp-tm-track canvas[data-k="done"] { clip-path: inset(0 calc((1 - var(--p, 1)) * 100%) 0 0); }
+.wp-tm-months { position: absolute; left: 7px; right: 7px; top: 37px; height: 16px; border-top: 1px solid var(--wb-line); font-size: 12px; color: var(--wb-dim); pointer-events: none; }
+.wp-tm-months span { position: absolute; padding-left: 4px; border-left: 1px solid var(--wb-line); line-height: 15px; }
+.wp-tm-months .is-year { color: var(--wb-ink); font-weight: 700; }
+#wp-tm-bar input[type="range"] { position: absolute; inset: 0 0 auto; width: 100%; height: 40px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-x; }
+#wp-tm-bar input[type="range"]::-webkit-slider-runnable-track { height: 40px; background: transparent; }
+#wp-tm-bar input[type="range"]::-moz-range-track { height: 40px; background: transparent; }
+#wp-tm-bar input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 40px; border: 0; border-radius: 7px; background: linear-gradient(var(--wb-ink), var(--wb-ink)) center / 3px 100% no-repeat, radial-gradient(circle at 50% 7px, var(--wb-ink) 6.5px, transparent 7px); }
+#wp-tm-bar input[type="range"]::-moz-range-thumb { width: 14px; height: 40px; border: 0; border-radius: 7px; background: linear-gradient(var(--wb-ink), var(--wb-ink)) center / 3px 100% no-repeat, radial-gradient(circle at 50% 7px, var(--wb-ink) 6.5px, transparent 7px); }
+
+#wp-tm-bar.is-loading .wp-tm-track, #wp-tm-bar.is-loading .wp-tm-now > *, #wp-tm-bar.is-loading .wp-tm-bar-top > :not(.is-exit, .wp-tm-now) { opacity: .25; pointer-events: none; }
+#wp-tm-bar.is-loading::after { content: attr(data-loading); position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-weight: 600; }
+
+/* ══ Cosa si ritira mentre si è nel passato ══
+   Battaglie, legenda e crediti raccontano oggi, o stanno dove sta la barra. */
+body.wp-tm-open .battle-marker, body.wp-tm-open .battle-cluster-bubble, body.wp-tm-open #wp-battle-tip { display: none !important; }
+body.wp-tm-open #wp-bottom-credits:not(.wp-credits-in-drawer), body.wp-tm-open #wp-deploy-badge { display: none; }
+
+/* ══ Riquadro al passaggio del mouse ══ */
+.wp-tm-tip { pointer-events: none; z-index: 600; }
+.wp-tm-tip .maplibregl-popup-tip { display: none; }
+.wp-tm-tip .maplibregl-popup-content { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 8px 11px; border-radius: 8px; background: var(--wb-card); color: var(--wb-ink); box-shadow: 0 0 0 1px var(--wb-line), 0 6px 20px rgba(0, 0, 0, .4); font: 14px/1.35 Inter, system-ui, sans-serif; }
+.wp-tm-tip img { width: 22px; height: 15px; object-fit: cover; border-radius: 2px; }
+.wp-tm-tip span { grid-column: 1 / -1; font-size: 12.5px; color: var(--wb-dim); }
+
+/* ══ Pannello ══ */
+#wp-tm-panel { background: var(--wb-card); color: var(--wb-ink); border-left-color: var(--wb-line); font: 14px/1.4 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; visibility: hidden; transition: transform .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s; }
+#wp-tm-panel.open { visibility: visible; transition-delay: 0s; }
+#wp-tm-panel [hidden] { display: none; }
+#wp-tm-panel button { font-family: inherit; }
+#wp-tm-panel p { margin: 0 0 6px; }
+.wp-tm-title { display: flex; align-items: center; gap: 10px; min-height: 32px; margin: 0 44px 12px 0; font-size: 20px; line-height: 1.3; font-weight: 700; }
+.wp-tm-flag { flex: none; width: 24px; height: 16px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(128, 140, 160, .35); }
+.wp-tm-flag.is-big { width: 33px; height: 22px; }
+.wp-tm-figs { display: flex; gap: 24px; margin: 0 0 14px; }
+.wp-tm-figs dd { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 700; }
+.wp-tm-figs dt { font-size: 12.5px; line-height: 1.3; color: var(--wb-dim); }
+.wp-tm-listhead { padding: 0 8px 4px; font-size: 12.5px; text-align: end; color: var(--wb-dim); }
+.wp-tm-row { display: grid; grid-template-columns: 24px 24px minmax(0, 1fr) auto 28px; align-items: center; gap: 0 9px; width: 100%; min-height: 36px; margin: 0 0 2px; padding: 4px 9px 4px 11px; border: 0; border-radius: 5px; text-align: start; font-size: 14px; color: var(--wb-ink); cursor: pointer; background: linear-gradient(to right, color-mix(in srgb, var(--c) 26%, transparent) var(--w), transparent var(--w)); box-shadow: inset 4px 0 0 var(--c); }
+.wp-tm-row:hover, button.wp-tm-batt:hover { background-color: var(--wb-soft); }
+#wp-tm-panel button:focus-visible { outline: 2px solid var(--wb-ink); outline-offset: 1px; }
+.wp-tm-rank { font-size: 12.5px; text-align: end; color: var(--wb-dim); }
+.wp-tm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.wp-tm-row b { text-align: end; }
+.wp-tm-delta { font-size: 12.5px; }
+.is-up { color: var(--tm-up); }
+.is-down { color: var(--tm-down); }
+.wp-tm-all { display: block; width: 100%; margin: 8px 0 0; padding: 9px; border: 0; border-radius: 7px; background: var(--wb-soft); color: var(--wb-ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.wp-tm-all:hover { box-shadow: inset 0 0 0 1px var(--wb-dim); }
+#wp-tm-panel h3 { display: flex; align-items: center; gap: 7px; margin: 22px 0 6px; font-size: 15px; font-weight: 700; }
+#wp-tm-panel h3::first-letter { text-transform: uppercase; }
+#wp-tm-panel h3 i { width: 10px; height: 10px; border-radius: 3px; }
+#wp-tm-panel h3 span, .wp-tm-dim { color: var(--wb-dim); font-weight: 400; }
+.wp-tm-dim { font-size: 13px; }
+.wp-tm-batt { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; color: inherit; font-size: 13.5px; text-align: start; }
+button.wp-tm-batt { cursor: pointer; }
+.wp-tm-batt i { flex: none; font-style: normal; color: var(--wb-dim); }
+.wp-tm-num { margin-inline-start: auto; padding-inline-start: 6px; white-space: nowrap; font-weight: 600; }
+.wp-tm-num small { font-size: 12.5px; font-weight: 400; color: var(--wb-dim); }
+.wp-tm-back { margin: 0 0 8px; padding: 4px 0; border: 0; background: none; color: var(--wb-dim); font-size: 14px; cursor: pointer; }
+.wp-tm-back:hover { color: var(--wb-ink); }
+.wp-tm-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.wp-tm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 9px; border: 0; border-radius: 6px; background: var(--wb-soft); color: var(--wb-ink); font-size: 13px; cursor: pointer; }
+.wp-tm-chip:hover { box-shadow: inset 0 0 0 1px var(--wb-dim); }
+.wp-tm-chip .wp-tm-flag { width: 18px; height: 12px; }
+.wp-tm-credit { display: block; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--wb-line); font-size: 13px; color: var(--wb-dim); text-decoration: none; }
+.wp-tm-credit:hover { color: var(--wb-ink); }
+
+@media (min-width: 769px) {
+  /* Sotto barra e ticker, come #wp-country-panel (menubar.css). */
+  #wp-tm-panel { top: calc(var(--wp-bar-h, 42px) + 30px); height: calc(100vh - var(--wp-bar-h, 42px) - 30px); }
+  body.wp-tm-panel-open #wp-tm-bar { right: calc(min(var(--wp-panel-width, 380px), 100vw) + 16px); }
+}
+/* Con il pannello aperto su uno schermo piccolo la riga dei comandi è stretta. */
+@media (max-width: 1180px) {
+  #wp-tm-bar .is-exit span, .wp-tm-now [data-k="count"] { display: none; }
+  #wp-tm-bar .is-exit { padding: 0 8px; }
+}
+@media (max-width: 768px) {
+  #wp-tm-bar { left: 8px; right: 8px; bottom: calc(var(--wp-mbottom-h, 58px) + env(safe-area-inset-bottom, 0px) + 8px); padding: 8px 10px 4px; }
+  .wp-tm-bar-top { flex-wrap: wrap; justify-content: space-between; gap: 2px; }
+  #wp-tm-bar button, #wp-tm-bar select { height: 40px; min-width: 40px; }
+  #wp-tm-bar select { font-size: 16px; }
+  .wp-tm-now { order: -1; flex-basis: 100%; }
+  .wp-tm-now [data-k="count"] { display: inline; }
+  .wp-tm-row { min-height: 44px; }
+  .wp-tm-chip, .wp-tm-batt { min-height: 38px; }
+  .wp-tm-back { min-height: 40px; }
+  /* Il pannello è un foglio sopra la barra: la mappa resta visibile. */
+  #wp-tm-panel { top: auto; bottom: calc(var(--wp-mbottom-h, 58px) + env(safe-area-inset-bottom, 0px) + 172px); left: 8px; right: 8px; width: auto; height: 42vh; padding: 14px 14px 18px; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--wb-line), 0 10px 32px rgba(0, 0, 0, .45); transform: translateY(24px); opacity: 0; }
+  #wp-tm-panel.open { transform: none; opacity: 1; }
+}
+body.wp-no-motion :is(#wp-tm-bar, #wp-tm-panel, .wp-tm-clock line) { transition: none; }

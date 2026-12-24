@@ -104,4 +104,15 @@ export const state = {
   // nazione live mentre si sta guardando lo storico — nessun altro punto del
   // codice esistente lo tocca, additivo con fallback (default false = comportamento invariato).
   timeMachineActive: false,
+  // WarEra+ (2026-12-24): la time machine disegna su QUESTA mappa. Mentre è
+  // aperta: i nomi di allora (labels.js), la nazione selezionata con chi ha
+  // rapporti con lei ({ self, near: Set }), e tre agganci: ridipingere
+  // l'istante mostrato (renderMap), uscire (cambio vista), selezionare una
+  // nazione (ricerca e preferiti). Tutti null a time machine chiusa.
+  timeMachinePlaying: false,  // in riproduzione i trattini delle frecce stanno fermi
+  timeMachineLabels: null,
+  timeMachineFocus: null,
+  timeMachineRender: null,
+  timeMachineExit: null,
+  timeMachineSelect: null,
 };

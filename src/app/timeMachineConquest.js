@@ -9,9 +9,8 @@
    timeMachine.js li carica già una volta per sessione per il salto
    "evento precedente/successivo" e per il "dal —" del popup. A ogni
    fotogramma applicato gli si passano quelli caduti fra l'istante di
-   prima e quello nuovo, e si disegnano qui sopra la mappa DEDICATA della
-   time machine (timeMachineMap.js) — la principale è nascosta e non si
-   tocca.
+   prima e quello nuovo, e si disegnano sulla mappa, sopra ai colori di
+   allora (timeMachineMap.js).
 
    ── Da dove parte la freccia ───────────────────────────────────
    Dalla capitale ORIGINARIA del conquistatore (la regione con isCapital
@@ -218,10 +217,15 @@ function paintFront(now) {
   }
 }
 
+let _tickAt = 0;
 function tick() {
   _raf = null;
   if (!state.timeMachineActive) { clearConquests(); return; }
   const now = performance.now();
+  // Un fotogramma sì e uno no: ogni setData sveglia il worker della mappa, e
+  // 30 al secondo bastano all'occhio.
+  if (now - _tickAt < 30) { _raf = requestAnimationFrame(tick); return; }
+  _tickAt = now;
   setData(frameFeatures(now));
   paintFront(now);
   if (_effects.length || _front.size) _raf = requestAnimationFrame(tick);
@@ -284,7 +288,7 @@ let _askedAlliances = false;
 function allyLabel(map, at, text, color) {
   const el = document.createElement('div');
   el.style.pointerEvents = 'none';
-  el.style.zIndex = '5';
+  el.style.zIndex = '600';   // sopra ai nomi (labels.js: canvas a 500)
   const inner = document.createElement('div');
   inner.className = 'wp-ping-label';
   inner.style.setProperty('--ping-c', color);

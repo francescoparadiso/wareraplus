@@ -54,6 +54,13 @@ function labelView() {
   const nation = (id) => state.nationMap.get(id);
   const plain = { tier: () => MAIN, value: () => null, text: () => null };
 
+  // WarEra+: nel passato contano la nazione selezionata e chi quel giorno
+  // aveva rapporti con lei; senza selezione, la grandezza.
+  if (state.timeMachineActive) {
+    const f = state.timeMachineFocus;
+    return f ? { ...plain, tier: (id) => (id === f.self ? TOP : f.near.has(id) ? MAIN : REST) } : plain;
+  }
+
   if (mode === 'population') {
     return { ...plain, value: (id) => pop(nation(id)), text: (id) => (pop(nation(id)) > 0 ? pop(nation(id)).toLocaleString() : null) };
   }
@@ -202,7 +209,7 @@ export function layoutLabels(labels, opts) {
     const p = label.properties;
     if (!label.coordinates || !p.countryId || (only && !only.has(p.countryId))) return;
     items.push({
-      key: `${p.countryId}:${i}`, label, id: p.countryId,
+      key: label.key || `${p.countryId}:${i}`, label, id: p.countryId,
       extra: main.get(p.countryId) !== label,
       tier: view.tier(p.countryId), value: view.value(p.countryId),
       flag: p.flagSize || 0, pop: pop(state.nationMap.get(p.countryId)),
@@ -216,7 +223,7 @@ export function layoutLabels(labels, opts) {
   // Da lontano i nomi hanno bisogno di più aria: sono tanti e il mondo è piccolo.
   const gap = (zoom < 2.5 ? 7 : zoom < 3.5 ? 5 : zoom < 5 ? 3 : 2) * (mobile ? 0.6 : 1);
   // Con una battaglia aperta punti e schede sono spenti: niente da scansare.
-  const spots = state.coloringMode === 'battleHeatmap' && !state.bonusHeatmap ? [] : state.battleSpots || [];
+  const spots = state.timeMachineActive || (state.coloringMode === 'battleHeatmap' && !state.bonusHeatmap) ? [] : state.battleSpots || [];
   const dots = spots.map((d) => {
     const c = worldPoint(d.at, size, sin, cos);
     return { card: d.card, x0: c.x + d.x0, x1: c.x + d.x1, y0: c.y + d.y0, y1: c.y + d.y1 };

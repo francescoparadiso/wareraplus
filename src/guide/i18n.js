@@ -90,8 +90,8 @@ export const GUIDE_DICT = {
         t: "Time machine",
         b: [
           "The slider at the bottom rewinds the map and shows who owned each region at that moment.",
-          "Region ownership only: historical population or wealth were never recorded, so showing them would be misleading.",
-          "It draws on a separate lightweight map, so the main map is left exactly as it was.",
+          "The regional data shown is ownership only: a region's past population or development were never recorded, so showing them would be misleading.",
+          "It runs on the main map: click a nation, or search for it, to follow it through time, with its wars, pacts and alliance of that day where they were recorded.",
         ],
       },
       tools: {
@@ -186,8 +186,8 @@ export const GUIDE_DICT = {
         t: "Time machine",
         b: [
           "Lo slider in basso riavvolge la mappa e mostra chi possedeva ogni regione in quel momento.",
-          "Solo il possesso delle regioni: popolazione e ricchezza storiche non sono mai state registrate, mostrarle sarebbe fuorviante.",
-          "Disegna su una mappa separata e leggera, così la mappa principale resta com'era.",
+          "Delle regioni mostra solo il possesso: la loro popolazione e il loro sviluppo di allora non sono mai stati registrati, mostrarli sarebbe fuorviante.",
+          "Gira sulla mappa principale: clicca una nazione, o cercala, per seguirla nel tempo, con guerre, patti e alleanza di quel giorno dove sono stati registrati.",
         ],
       },
       tools: {
@@ -282,8 +282,8 @@ export const GUIDE_DICT = {
         t: "Time machine",
         b: [
           "El deslizador inferior rebobina el mapa y muestra quién poseía cada región en ese momento.",
-          "Solo la posesión de regiones: la población o la riqueza históricas nunca se registraron, mostrarlas sería engañoso.",
-          "Dibuja en un mapa aparte y ligero, así el mapa principal queda intacto.",
+          "De las regiones muestra solo la posesión: su población y su desarrollo de entonces nunca se registraron, mostrarlos sería engañoso.",
+          "Funciona en el mapa principal: haz clic en una nación, o búscala, para seguirla en el tiempo, con las guerras, los pactos y la alianza de ese día cuando quedaron registrados.",
         ],
       },
       tools: {
@@ -378,8 +378,8 @@ export const GUIDE_DICT = {
         t: "Zeitmaschine",
         b: [
           "Der Regler unten spult die Karte zurück und zeigt, wem jede Region damals gehörte.",
-          "Nur der Regionsbesitz: historische Bevölkerung oder Vermögen wurden nie gespeichert, sie zu zeigen wäre irreführend.",
-          "Zeichnet auf einer eigenen, leichten Karte, die Hauptkarte bleibt unangetastet.",
+          "Bei Regionen nur der Besitz: ihre damalige Bevölkerung und Entwicklung wurden nie gespeichert, sie zu zeigen wäre irreführend.",
+          "Läuft auf der Hauptkarte: Klicke auf eine Nation oder suche sie, um ihr durch die Zeit zu folgen, mit Kriegen, Pakten und Allianz jenes Tages, soweit aufgezeichnet.",
         ],
       },
       tools: {
@@ -474,8 +474,8 @@ export const GUIDE_DICT = {
         t: "Time machine",
         b: [
           "Le curseur du bas rembobine la carte et montre qui possédait chaque région à ce moment-là.",
-          "Uniquement la possession des régions : la population ou la richesse historiques n'ont jamais été enregistrées, les afficher serait trompeur.",
-          "Le rendu se fait sur une carte séparée et légère : la carte principale reste telle quelle.",
+          "Pour les régions, seulement la possession : leur population et leur développement d'alors n'ont jamais été enregistrés, les afficher serait trompeur.",
+          "Tout se passe sur la carte principale : clique sur une nation, ou cherche-la, pour la suivre dans le temps, avec ses guerres, ses pactes et son alliance de ce jour-là quand ils ont été enregistrés.",
         ],
       },
       tools: {
@@ -570,8 +570,8 @@ export const GUIDE_DICT = {
         t: "Tijdmachine",
         b: [
           "De schuif onderaan spoelt de kaart terug en toont wie elke regio toen bezat.",
-          "Alleen regiobezit: historische bevolking of rijkdom zijn nooit vastgelegd, ze tonen zou misleiden.",
-          "Tekent op een aparte, lichte kaart, zodat de hoofdkaart onaangeroerd blijft.",
+          "Van regio's alleen het bezit: hun bevolking en ontwikkeling van toen zijn nooit vastgelegd, ze tonen zou misleiden.",
+          "Werkt op de hoofdkaart: klik op een land, of zoek het, om het door de tijd te volgen, met de oorlogen, pacten en alliantie van die dag waar die zijn vastgelegd.",
         ],
       },
       tools: {
@@ -666,8 +666,8 @@ export const GUIDE_DICT = {
         t: "Tidsmaskin",
         b: [
           "Reglaget längst ned spolar tillbaka kartan och visar vem som ägde varje region då.",
-          "Endast regionägande: historisk befolkning eller förmögenhet har aldrig sparats, att visa dem vore vilseledande.",
-          "Ritas på en separat, lätt karta, så huvudkartan lämnas orörd.",
+          "För regioner visas bara ägandet: deras dåtida befolkning och utveckling har aldrig sparats, att visa dem vore vilseledande.",
+          "Körs på huvudkartan: klicka på en nation, eller sök efter den, för att följa den genom tiden, med den dagens krig, pakter och allians där de har sparats.",
         ],
       },
       tools: {
@@ -762,8 +762,8 @@ export const GUIDE_DICT = {
         t: "Máquina do tempo",
         b: [
           "O cursor em baixo rebobina o mapa e mostra quem possuía cada região nesse momento.",
-          "Apenas a posse das regiões: a população ou a riqueza históricas nunca foram registadas, mostrá-las seria enganador.",
-          "Desenha num mapa separado e leve, deixando o mapa principal intacto.",
+          "Das regiões mostra apenas a posse: a população e o desenvolvimento de então nunca foram registados, mostrá-los seria enganador.",
+          "Funciona no mapa principal: clica numa nação, ou procura-a, para a seguir no tempo, com as guerras, os pactos e a aliança desse dia quando foram registados.",
         ],
       },
       tools: {
@@ -858,8 +858,8 @@ export const GUIDE_DICT = {
         t: "آلة الزمن",
         b: [
           "المؤشر في الأسفل يعيد الخريطة إلى الوراء ويبيّن من كان يملك كل إقليم حينها.",
-          "ملكية الأقاليم فقط: السكان والثروة تاريخياً لم تُسجَّل قط، وعرضها سيكون مضللاً.",
-          "يرسم على خريطة منفصلة وخفيفة، فتبقى الخريطة الرئيسية كما هي.",
+          "من الأقاليم تُعرض الملكية فقط: سكانها وتطورها آنذاك لم يُسجَّلا قط، وعرضهما سيكون مضللاً.",
+          "تعمل على الخريطة الرئيسية: انقر على دولة أو ابحث عنها لمتابعتها عبر الزمن، مع حروبها ومواثيقها وتحالفها في ذلك اليوم حيثما سُجّلت.",
         ],
       },
       tools: {

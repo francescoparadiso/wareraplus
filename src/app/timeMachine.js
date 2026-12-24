@@ -1,880 +1,704 @@
 /* ══════════════════════════════════════════════════════════════
    WarEra+ — Time machine
    ------------------------------------------------------------------
-   Bottone dedicato ("🕰️", accanto agli altri controlli fissi in alto) che
-   apre uno slider in basso e mostra l'ownership STORICA delle regioni a un
-   istante passato, ricostruita dal server di cache (vedi cacheClient.js:
-   fetchRegionHistoryRangeViaCache / fetchRegionHistoryAtViaCache — tutto
-   il lavoro di keyframe+replay lo fa il server, qui c'è solo una fetch per
-   ogni posizione dello slider).
+   Riporta la mappa a un istante passato: di chi erano le regioni, chi era
+   in guerra o alleato con chi, che battaglie erano aperte, chi era
+   presidente. Dal 2026-12-24 è una vista della mappa come le altre, non
+   più una seconda mappa con riquadri suoi (richiesta dell'utente: «è
+   lenta, bloccata, arriva in ritardo… sembra una cosa a parte»):
 
-   Scope deliberatamente ridotto (decisione esplicita): mostra SOLO
-   ownership regione + nome nazione + bandiera al click. Niente
-   popolazione/ricchezza/sviluppo del momento storico — quei dati non sono
-   mai stati salvati nel tempo, mostrarli sarebbe fuorviante (sembrerebbero
-   valori storici ma sarebbero quelli di OGGI).
+   · stessa mappa, stesso punto, stessi nomi e bordi  → timeMachineMap.js
+   · storico tutto in memoria, si va avanti e indietro senza rete
+                                                      → timeMachineHistory.js
+   · il pannello a destra delle altre viste           → timeMachinePanel.js
+   · guerre, patti e battaglie giorno per giorno      → timeMachineDay.js
+   Questo file tiene insieme i pezzi: barra in basso, riproduzione,
+   tastiera, nazione selezionata, link ?tm=.
 
-   RENDERING (riscritto — richiesto esplicitamente dall'utente dopo che il
-   disegno restava troppo lento anche dopo diversi giri di ottimizzazione):
-   prima ridisegnava DENTRO alla mappa Diplomacy principale (sostituendo
-   temporaneamente le sue sorgenti regioni/confini, mutando state.labelsData
-   e ripristinando tutto alla chiusura) — competeva ad ogni frame con la
-   decina di layer sempre attivi lì (alleanze, blocchi, sfera d'influenza,
-   marker/heatmap battaglie, rotte navali, badge doppi, danni settimanali,
-   popolazione, pattern SVG...). Ora usa una SECONDA mappa MapLibre dedicata
-   e alleggerita (src/app/timeMachineMap.js — 3 layer in tutto, mappa fissa
-   non a scorrimento infinito), mostrata al posto della principale (che
-   viene semplicemente nascosta, non toccata) mentre la time machine è
-   aperta. Questo file resta responsabile di TUTTA la logica (fetch, stato,
-   playback, eventi, tastiera, popup, share) — timeMachineMap.js sa solo
-   "disegnare quello che gli viene passato".
+   ── COSA SI RIFÀ A OGNI FOTOGRAMMA ─────────────────────────────────
+   _show(ts) è l'unica strada per cambiare istante (riproduzione,
+   trascinamento, tasti, date). Subito, a ogni fotogramma: le regioni
+   passate di mano, la posizione della barra, l'ora. Il resto (nomi,
+   classifica, frecce) al massimo ogni SIDE_MS mentre ci si muove, e di
+   sicuro quando ci si ferma.
+
+   ── ENTRARE E USCIRE ───────────────────────────────────────────────
+   Entrando si passa alla vista Diplomazia (le altre viste raccontano
+   oggi), e uscendo si torna a quella di prima. Se era selezionata una
+   nazione si continua a guardare lei, in tutti e due i sensi. Scegliere
+   un'altra vista dal menù esce dalla time machine (map.js:
+   state.timeMachineExit).
+
+   Resta fuori ciò che nel tempo non è mai stato salvato: popolazione,
+   sviluppo o ricchezza di una regione sarebbero i valori di OGGI.
    ══════════════════════════════════════════════════════════════ */
 
+import maplibregl from 'maplibre-gl';
 import { state } from '../diplomacy/state.js';
-import { escapeHtml, showToast } from '../diplomacy/utils.js';
-import {
-  fetchRegionHistoryRangeViaCache,
-  fetchRegionHistoryAtViaCache,
-  fetchRegionHistoryEventsViaCache,
-} from '../diplomacy/cacheClient.js';
-import { pauseShipAnimation as pauseShipAnimationDark, resumeShipAnimation as resumeShipAnimationDark } from '../diplomacy/oceanBackground.js';
-import { pauseShipAnimation as pauseShipAnimationAntique, resumeShipAnimation as resumeShipAnimationAntique } from '../diplomacy/antiqueTheme.js';
-import {
-  activateTimeMachineMap,
-  deactivateTimeMachineMap,
-  renderTimeMachineFrame,
-  captureFrame,
-  getTimeMachineMap,
-  TM_LYR_FILL,
-  setTimeMachineFocus,
-} from './timeMachineMap.js';
 import { COLORS } from '../diplomacy/config.js';
-import { lightenForLabel } from '../diplomacy/gameColors.js';
+import { escapeHtml, showToast } from '../diplomacy/utils.js';
+import { renderMap } from '../diplomacy/map.js';
 import { BORDER_COLORS } from '../diplomacy/borderStyle.js';
-import { loadAllianceHistory, alliancesAt } from './timeMachineAlliances.js';
+import { hide as hideNationTooltip } from '../diplomacy/nationTooltip.js';
+import { pauseBattleMarkersPolling, resumeBattleMarkersPolling } from '../diplomacy/main.js';
+import { pauseShipAnimation as pauseShipsDark, resumeShipAnimation as resumeShipsDark } from '../diplomacy/oceanBackground.js';
+import { pauseShipAnimation as pauseShipsAntique, resumeShipAnimation as resumeShipsAntique } from '../diplomacy/antiqueTheme.js';
+import { closePanel, getCurrentNationId, selectNationInPanel } from '../panel/countryPanel.js';
+import { fetchPresidents } from '../political/plusApi.js';
 import { trackEvent } from '../shared/analytics.js';
 import { t } from '../shared/i18n.js';
-// WarEra+ la giornata storica: patti, guerre, nemico giurato e battaglie
-// aperte di QUEL giorno. Vedi il blocco in testa a timeMachineDay.js per
-// il motivo per cui questi quattro campi non cadono piu' sotto il limite
-// dichiarato qui sopra.
-import { dayKey, fetchDay, cachedDay, fuoriPortata } from './timeMachineDay.js';
-// WarEra+ storico politico: il presidente in carica in quel giorno. Viene
-// dalle elezioni archiviate (server/politicalHistory.js), che sono complete
-// dal lancio del gioco: a differenza della diplomazia, qui non esiste un
-// "fuori portata". Una richiesta per sessione, nessun ripiego.
-import { fetchPresidents } from '../political/plusApi.js';
-// WarEra+: le conquiste animate durante la riproduzione (freccia + onda).
-import { animateConquests, animateAlliances, clearConquests } from './timeMachineConquest.js';
-// WarEra+: guerre e patti della nazione selezionata come archi animati.
-import { setTimeMachineLinks, clearTimeMachineLinks } from './timeMachineLinks.js';
-// WarEra+: le battaglie del giorno come frecce dall'attaccante alla regione.
-import { setTimeMachineBattles, clearTimeMachineBattles } from './timeMachineBattles.js';
 import { pushBack, dropBack } from './backNav.js';
+import {
+  DAY_MS, loadHistory, moveTo, currentOwners, historyRange, historyEvents, eventsPerDay, neighbourEvent, ownedSince, netChange,
+} from './timeMachineHistory.js';
+import {
+  activateTimeMachineMap, deactivateTimeMachineMap, paintOwners, repaintAll, setRelations, setTimeMachineFocus,
+  updateLabels, captureFrame, TM_LYR_FILL,
+} from './timeMachineMap.js';
+import { ensurePanel, refreshPanelTexts, renderNation, renderRanking, showPanel, panelIsOpen } from './timeMachinePanel.js';
+import { dayKey, fetchDay, cachedDay, fuoriPortata } from './timeMachineDay.js';
+import { loadAllianceHistory, allianceHistoryReady, alliancesAt, blocIdAt } from './timeMachineAlliances.js';
+import { animateConquests, animateAlliances, clearConquests } from './timeMachineConquest.js';
+import { setTimeMachineLinks, clearTimeMachineLinks } from './timeMachineLinks.js';
+import { setTimeMachineBattles, clearTimeMachineBattles } from './timeMachineBattles.js';
+import { tmT } from './timeMachineI18n.js';
 
-let _presidents;          // undefined = mai chiesto, null = non disponibile
+// Giorni di gioco al secondo. ¼x è la partenza: il tempo perché il lampo di
+// una conquista finisca prima della successiva (richiesta dell'utente).
+const SPEEDS = [0.1, 0.25, 0.5, 1, 2];
+const speedLabel = s => (s === 0.25 ? '¼x' : s === 0.5 ? '½x' : `${s}x`);
+const SIDE_MS = 200;           // ogni quanto si rifanno nomi e pannello in movimento
+const LABELS_MS = 600;         // e i nomi, in riproduzione
+const DAY_WAIT_MS = 150;       // quiete prima di chiedere un giorno, trascinando
+const PREFETCH_DAYS = 3;       // giorni chiesti in anticipo durante la riproduzione
+const WEEK_MS = 7 * DAY_MS;
+const isMobile = () => window.innerWidth <= 768;
 
-function _ensurePresidents() {
-  if (_presidents !== undefined) return;
-  _presidents = null;
-  fetchPresidents().then(d => {
-    _presidents = d;
-    if (d && _focusId && _active) _updateFocus(Number(_slider.value));
-  });
-}
-
-/** Il presidente eletto più recente PRIMA di `ts` (in carica fino alla
- *  successiva elezione). `null` prima della prima elezione. */
-function _presidentAt(countryId, ts) {
-  const rows = _presidents?.data?.[countryId];
-  if (!rows?.length) return null;
-  let cur = null;
-  for (const r of rows) { if (r[0] <= ts) cur = r; else break; }
-  if (!cur) return null;
-  return { id: cur[1], name: _presidents.names?.[cur[1]] || null };
-}
-
-// Passo di uno "step" discreto (frecce tastiera) — un giorno di gioco.
-const STEP_MS = 24 * 60 * 60 * 1000;
-// PLAY_TICK_MS: cadenza NOMINALE del loop di playback, non la velocità
-// (vedi _playLoop — la velocità è calcolata sul tempo reale trascorso, non
-// su questo). 1x/2x/3x = 1/2/3 giorni di gioco al SECONDO reale.
-// WarEra+: con la riproduzione locale (vedi _localRegionsAt) un fotogramma
-// costa un millisecondo, quindi la cadenza può salire: 60 ms invece di 150
-// rende lo scorrimento fluido invece che a scatti.
-const PLAY_TICK_MS = 60;
-// giorni/secondo — 4x rimosso su richiesta esplicita; ¼x e ½x aggiunti
-// (richiesta dell'utente: "si muove troppo velocemente ed è caotica"), e ½x
-// è la partenza: a 1x i primi mesi, pieni di conquiste, passavano in un lampo.
-// WarEra+ (2026-10-15, di nuovo richiesta dell'utente: "va rallentata di
-// molto", le animazioni non tenevano il passo): via il 3x, aggiunto 0,1x,
-// e la partenza scende a ¼x — un giorno di gioco ogni quattro secondi, il
-// tempo perché il lampo di una conquista (~1,7 s) finisca prima della
-// successiva.
-const PLAY_SPEEDS = [0.1, 0.25, 0.5, 1, 2];
-const DEFAULT_SPEED_IDX = 1;
-const speedLabel = (s) => (s === 0.25 ? '¼x' : s === 0.5 ? '½x' : `${s}x`);
-
-// Il server semina la genesi (keyframe più vecchio) al 1 maggio 2025 — vedi
-// GENESIS_TS in server/warera-cache-server.js. Non serve duplicare la
-// costante qui: /region-history/range ritorna già `min` come quella data
-// reale (non più una sentinella ts:0), quindi _fmtDate la formatta come
-// una data qualunque, senza bisogno di un caso speciale.
-function _fmtDate(ts) {
-  return new Date(ts).toLocaleString(undefined, {
-    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  });
-}
-
-// "Day 145/470" — giorno corrente dalla genesi su giorni totali coperti
-// dallo storico. Giorno 1 = genesi (_range.min), non 0.
-function _fmtDay(ts) {
-  if (!_range) return '';
-  const dayNum = Math.floor((ts - _range.min) / STEP_MS) + 1;
-  const totalDays = Math.floor((_range.max - _range.min) / STEP_MS) + 1;
-  return t('tm_day', { n: dayNum, total: totalDays });
-}
-
-// Data in formato compatto/filesystem-safe (YYYY-MM-DD_HHmm), per il nome
-// del file PNG condiviso — _fmtDate usa slash/virgole non adatti a un nome
-// file su tutti i sistemi.
-function _fmtDateForFilename(ts) {
-  const d = new Date(ts);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
-}
-
-// Data in formato <input type="date"> (YYYY-MM-DD) nel fuso LOCALE —
-// toISOString() qui sarebbe sbagliato: converte in UTC e a seconda del fuso
-// e dell'ora mostrata restituirebbe il giorno prima o quello dopo.
-function _toDateInputValue(ts) {
-  const d = new Date(ts);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-// YYYY-MM-DD scelto dall'utente -> istante da mostrare. Si conserva l'ORA
-// della posizione corrente (cambiare giorno non deve anche far saltare
-// l'orologio a mezzanotte) e si resta dentro il range coperto dallo
-// storico. Ritorna null se la data non è interpretabile.
-function _dateInputValueToTs(value, currentTs) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m || !_range) return null;
-  const cur = new Date(Number.isFinite(currentTs) ? currentTs : _range.max);
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), cur.getHours(), cur.getMinutes(), 0, 0);
-  const ts = d.getTime();
-  if (!Number.isFinite(ts)) return null;
-  return Math.min(Math.max(ts, _range.min), _range.max);
-}
-
-function _syncDateInput(ts) {
-  if (!_dateInput) return;
-  const v = _toDateInputValue(ts);
-  if (_dateInput.value !== v) _dateInput.value = v;
-}
-
-let _btn, _panel, _slider, _label, _dayLabel, _dateInput;
-let _playBtn, _prevEventBtn, _nextEventBtn, _speedBtn, _shareBtn;
-// Indicatore "sei nella time machine" (badge + orologio analogico + data) e
-// classifica territorio ("hall of fame" + lista regioni per nazione).
-let _indicator, _clockHour, _clockMin, _clockHM, _clockDate;
-let _standings, _standingsList, _standingsBtn, _dayBattlesEl;
-let _standingsVisible = !window.matchMedia('(max-width: 768px)').matches; // di default aperta su desktop, chiusa su mobile (poco spazio)
-
-// Nettrix ha reso possibile lo storico della time machine (server di cache):
-// una card di ringraziamento nell'indicatore linka al suo profilo.
-const NETTRIX_URL = 'https://app.warera.io/user/69baf405edc9a346931b27c5';
+let _btn, _bar, _ui = {};
 let _active = false;
-let _range = null;
-let _debounceTimer = null;
-// Giornata storica: il giorno mostrato adesso, il suo timer e l'ultimo
-let _dayTimer = null;
-let _dayShown = null;
-let _lastRegions = null; // { regionId: countryId } della posizione slider corrente, per il click
-let _labelRegionId = null; // Map: indice in state.labelsData -> regionId "sotto" quella label (calcolato una volta, posizione fissa — sola lettura, non muta più state.labelsData)
+let _session = 0;              // cambia a ogni apertura/chiusura: chi aspettava una fetch se ne accorge
+let _ts = 0;
+let _day = null;               // il giorno di gioco mostrato
+let _prevMode = null;
+let _focusId = null, _focusRegion = null;
+let _presidents;               // undefined = mai chiesti, null = non disponibili
 
-// Playback (play/pausa + velocità 1x-3x, in giorni/secondo REALI)
-let _playing = false;
-let _playTimer = null;
-let _playLastTickAt = null; // Date.now() dell'ultimo frame applicato — vedi _playLoop
-let _speedIdx = DEFAULT_SPEED_IDX; // indice in PLAY_SPEEDS
-
-// Eventi (salto prossimo/precedente + "dal —" nel popup): UNA fetch sola
-// per sessione (l'intero storico), non una per interazione — vedi
-// cacheClient.js:fetchRegionHistoryEventsViaCache. Se fallisce, i bottoni
-// prossimo/precedente restano disabilitati e il popup non mostra "dal —":
-// degrado grazioso, il resto della time machine funziona comunque.
-let _eventTsSorted = null; // number[] ordinato, per il salto prossimo/precedente
-let _eventsByRegion = null; // Map<regionId, {ts,toCountry}[]> ordinato per ts, per "dal —"
-let _eventsSorted = null; // WarEra+: gli stessi eventi in un elenco solo, per le conquiste animate
-let _lastRenderedTs = null; // istante dell'ultimo fotogramma applicato: le conquiste animate sono quelle in mezzo
+// ==================== APRIRE E CHIUDERE ====================
 
 export function initTimeMachine() {
   _btn = document.getElementById('wp-time-machine-btn');
   if (!_btn) return;
-  _btn.addEventListener('click', () => (_active ? _deactivate() : _activate()));
+  _btn.addEventListener('click', () => (_active ? _close() : _open()));
+  // Chi si avvicina al bottone sta per aprirla: lo storico parte ora.
+  document.querySelectorAll('#wp-time-machine-btn, .wp-mb-timemachine').forEach(el =>
+    el.addEventListener('pointerenter', () => loadHistory().catch(() => {}), { once: true }));
+  window.addEventListener('wareraplus:langchange', () => {
+    if (!_bar) return;
+    _refreshTexts();
+    refreshPanelTexts();
+    if (_active && historyRange()) { _drawTrack(); _side(); }
+  });
 }
 
-// Apre la time machine già posizionata su un istante specifico invece che
-// sull'ultimo (oggi) — usata dal deep-link ?tm=<epoch ms> in ingresso
-// (vedi main.js:handleIncomingDeepLink, stesso principio del deep-link
-// ?country= già esistente). Se la time machine è già aperta non fa nulla
-// (evita di riattivarla due volte se il deep-link viene richiamato più
-// volte per errore).
+/** Link ?tm=<epoch ms>: apre già su quell'istante. */
 export function openTimeMachineAt(ts) {
-  if (_active || !Number.isFinite(ts)) return;
-  _activate(ts);
+  if (!_active && Number.isFinite(ts)) _open(ts);
 }
 
-async function _activate(initialTs) {
-  // Basta che i dati di base siano pronti (baseGeoJSON/topologia) — non
-  // serve più che state.map specificamente esista già "aperta": la mappa
-  // dedicata (timeMachineMap.js) si crea/mostra da sé qui sotto.
-  if (!state.baseGeoJSON) return;
-  try {
-    _range = await fetchRegionHistoryRangeViaCache();
-  } catch (err) {
-    console.warn('WarEra+ time machine: storico non disponibile:', err.message);
-    showToast(t('tm_unavailable_now'), 'warning');
-    trackEvent('data-unavailable', { source: 'time-machine' });
-    return; // niente panello se il server non ha ancora nessuno storico
-  }
-
+async function _open(initialTs) {
+  if (_active || !state.baseGeoJSON || !state.map) return;
+  const session = ++_session;
   _active = true;
-  state.timeMachineActive = true;
-  // Indietro del browser/telefono chiude la time machine (vedi backNav.js).
-  pushBack('tm', _deactivate, () => _active);
   _btn.classList.add('wp-time-machine-btn-active');
-  // PERF: il pallino nave è puramente decorativo (schema seedato sempre
-  // uguale, non dipende da nessun dato) — pausarlo (resta visibile, solo
-  // fermo) evita lavoro JS inutile mentre la sua mappa è nascosta. Solo
-  // uno dei due temi ha un runner attivo, l'altra chiamata è un no-op.
-  pauseShipAnimationDark();
-  pauseShipAnimationAntique();
+  _buildBar();
+  _bar.classList.add('open', 'is-loading');
+  _bar.inert = false;
+  document.body.classList.add('wp-tm-open');
+  pushBack('tm', () => _close(), () => _active);
+  // Da subito: chi cambia vista mentre lo storico arriva ha già rinunciato.
+  state.timeMachineExit = () => _close({ restore: false });
 
-  await activateTimeMachineMap(); // crea/mostra la mappa dedicata, nasconde quella principale
-  _buildPanelIfNeeded();
-  _buildIndicatorIfNeeded();
-  _buildStandingsIfNeeded();
-  _panel.classList.add('open');
-  _indicator.classList.add('open');
-  _applyStandingsVisibility();
-  document.addEventListener('keydown', _onKeydown);
-
-  const startTs = Number.isFinite(initialTs)
-    ? Math.min(Math.max(initialTs, _range.min), _range.max)
-    : _range.max;
-  _slider.min = String(_range.min);
-  _slider.max = String(_range.max);
-  _slider.value = String(startTs);
-  // Il selettore data copre esattamente lo stesso intervallo dello slider.
-  _dateInput.min = _toDateInputValue(_range.min);
-  _dateInput.max = _toDateInputValue(_range.max);
-  const ok = await _applyAt(startTs);
-  if (!ok) {
-    // Il range c'era (spesso nginx serve un file /range stale) ma la
-    // ricostruzione del frame fallisce: non lasciamo una time machine aperta e
-    // vuota senza spiegazione — _fetchAndRender ha già mostrato il toast, qui
-    // chiudiamo tutto e torniamo alla mappa normale.
-    _deactivate();
+  // Barra subito, mappa appena c'è lo storico (un paio di decimi).
+  try { await loadHistory(); }
+  catch (err) {
+    console.warn('WarEra+ time machine: storico non disponibile:', err.message);
+    if (session !== _session) return;
+    showToast(t('tm_server_offline'), 'warning');
+    trackEvent('data-unavailable', { source: 'time-machine' });
+    _close();
     return;
   }
+  if (session !== _session) return;
 
-  getTimeMachineMap().on('click', TM_LYR_FILL, _onHistoricalClick);
-  _loadEvents(); // in background, non blocca l'apertura — vedi commento sopra _eventTsSorted
+  const selected = state.selectedCountryId || getCurrentNationId();
+  _prevMode = state.coloringMode;
+  state.timeMachineExit = null;    // il passaggio a Diplomazia qui sotto è nostro
+  if (_prevMode === 'battleHeatmap') {
+    (await import('../diplomacy/battleHeatmap.js')).exitBattleHeatmap();
+    _prevMode = 'diplomacy';
+    if (session !== _session) return;
+  } else if (_prevMode !== 'diplomacy') document.getElementById('mode-diplomacy')?.click();
+  closePanel();
+  hideNationTooltip();
+  state.selectedCountryId = null;
+  pauseShipsDark();
+  pauseShipsAntique();
+  pauseBattleMarkersPolling();
+
+  state.timeMachineActive = true;
+  state.timeMachineRender = _restyle;
+  state.timeMachineExit = () => _close({ restore: false });
+  state.timeMachineSelect = id => _setFocus(id);
+
+  const { min, max } = historyRange();
+  Object.assign(_ui.slider, { min, max });
+  _ui.date.min = _dateValue(min);
+  _ui.date.max = _dateValue(max);
+  _bar.classList.remove('is-loading');
+  _ts = Number.isFinite(initialTs) ? Math.min(Math.max(initialTs, min), max) : max;
+  moveTo(_ts);
+  _day = null;
+  activateTimeMachineMap(currentOwners());
+  ensurePanel({
+    onFocus: id => _setFocus(id), onBack: () => _clearFocus(), onRefresh: () => _side(),
+    // La ✕ chiude il pannello; dalla time machine si esce con «Torna a oggi».
+    onClose: () => _togglePanel(false),
+    onRegion: _flyToRegion,
+  });
+  _togglePanel(!isMobile());
+  _drawTrack();
+  _show(_ts);
+
+  const map = state.map;
+  map.on('click', _onMapClick);
+  map.on('mousemove', TM_LYR_FILL, _onHover);
+  map.on('mouseleave', TM_LYR_FILL, _hideTip);
+  document.addEventListener('keydown', _onKeydown);
+  window.addEventListener('resize', _drawTrack);
+
+  loadAllianceHistory().then(ok => { if (ok && session === _session) { _applyRelations(); _side(); } });
+  if (selected && state.nationMap.has(selected)) _setFocus(selected);
   trackEvent('time-machine-open', { deepLink: Number.isFinite(initialTs) });
 }
 
-function _deactivate() {
+/** `restore`: falso quando si esce perché è stata scelta un'altra vista. */
+function _close({ restore = true } = {}) {
+  if (!_active) return;
+  _session++;
+  _stop();
+  const wasDrawn = state.timeMachineActive;
+  const focus = _focusId;
   _active = false;
-  state.timeMachineActive = false;
-  dropBack('tm');
-  trackEvent('time-machine-close');
-  clearConquests();
-  clearTimeMachineBattles();
-  _lastRenderedTs = null;
-  _stopPlay();
   _btn.classList.remove('wp-time-machine-btn-active');
-  if (_panel) _panel.classList.remove('open');
-  if (_indicator) _indicator.classList.remove('open');
-  if (_standings) _standings.classList.remove('open');
-  _clearFocus();
-  // La giornata storica: si spegne con la vista. La cache dei giorni in
-  // timeMachineDay.js resta (riaprire la time machine sullo stesso giorno
-  // non deve ripagare la richiesta), ma quello che e' a schermo no.
-  clearTimeout(_dayTimer);
-  _dayShown = null;
-  if (_dayBattlesEl) _dayBattlesEl.innerHTML = '';
-  document.removeEventListener('keydown', _onKeydown);
-  resumeShipAnimationDark();
-  resumeShipAnimationAntique();
+  _bar.classList.remove('open', 'is-loading');
+  _bar.inert = true;
+  document.body.classList.remove('wp-tm-open');
+  dropBack('tm');
   _clearUrl();
+  trackEvent('time-machine-close');
+  state.timeMachineExit = null;
+  if (!wasDrawn) return;          // chiusa mentre lo storico caricava
 
-  const tmMap = getTimeMachineMap();
-  if (tmMap) tmMap.off('click', TM_LYR_FILL, _onHistoricalClick);
-  deactivateTimeMachineMap(); // nasconde la mappa dedicata, mostra quella principale (mai toccata, nessun ripristino da fare)
+  clearTimeout(_sideTimer); _sideTimer = null;
+  clearTimeout(_dayTimer);
+  cancelAnimationFrame(_dragRaf); _dragRaf = 0;
+  _hideTip();
+  _focusId = _focusRegion = null;
+  clearConquests();
+  clearTimeMachineLinks();
+  clearTimeMachineBattles();
+  showPanel(false);
+  const map = state.map;
+  map.off('click', _onMapClick);
+  map.off('mousemove', TM_LYR_FILL, _onHover);
+  map.off('mouseleave', TM_LYR_FILL, _hideTip);
+  document.removeEventListener('keydown', _onKeydown);
+  window.removeEventListener('resize', _drawTrack);
 
-  // BUG FIX (segnalato dall'utente): dopo aver chiuso la time machine lo
-  // "scroll" (drag/pan della mappa) restava bloccato su mobile. Causa più
-  // probabile: #wp-time-machine-panel resta nel DOM (spostato fuori
-  // schermo via transform, mai display:none) con lo slider ancora
-  // focalizzabile — su iOS in particolare, un elemento position:fixed
-  // fuori viewport che riceve un gesto di trascinamento può innescare un
-  // overscroll/rubber-band della pagina che poi non si "sblocca" da solo
-  // (bug noto della combinazione position:fixed + transform + drag su
-  // touch). togliere il focus e forzare un reset dell'overscroll qui è la
-  // difesa più economica indipendentemente dalla causa esatta — vedi anche
-  // touch-action/overscroll-behavior aggiunti in shell.css sullo slider e
-  // pointer-events:none sul pannello quando chiuso (così non intercetta
-  // più eventi nemmeno se un browser lo considerasse ancora "in viewport").
-  if (document.activeElement instanceof HTMLElement && _panel?.contains(document.activeElement)) {
-    document.activeElement.blur();
-  }
+  state.timeMachineActive = false;
+  state.timeMachineRender = state.timeMachineExit = state.timeMachineSelect = null;
+  deactivateTimeMachineMap();
+  resumeShipsDark();
+  resumeShipsAntique();
+  resumeBattleMarkersPolling();
+  if (!restore) return;           // chi ha cambiato vista ridisegna da sé
+  if (_prevMode && _prevMode !== 'diplomacy') { renderMap(); document.getElementById(`mode-${_prevMode}`)?.click(); return; }
+  if (focus) state.selectedCountryId = focus;
+  renderMap();
+  if (focus && !isMobile()) selectNationInPanel(focus);
 }
 
-function _buildPanelIfNeeded() {
-  if (_panel) return;
+/** renderMap() mentre si è nel passato (tema, dati nuovi): si ridipinge
+ *  l'istante mostrato, la mappa di oggi si rifà uscendo. */
+function _restyle() {
+  repaintAll();
+  state.map.triggerRepaint();
+  requestAnimationFrame(_drawTrack);   // le barre sono disegnate coi colori del tema
+}
 
-  _panel = document.createElement('div');
-  _panel.id = 'wp-time-machine-panel';
-  _panel.innerHTML = `
-    <div class="wp-tm-row wp-tm-controls">
-      <button id="wp-tm-close" data-i18n-title="tm_close" data-i18n-aria="tm_close" title="${t('tm_close')}" aria-label="${t('tm_close')}">✕</button>
-      <button id="wp-tm-prev-event" data-i18n-title="tm_prev_event" data-i18n-aria="tm_prev_event" title="${t('tm_prev_event')}" aria-label="${t('tm_prev_event')}" disabled>⏮</button>
-      <button id="wp-tm-play" data-i18n-title="tm_play" data-i18n-aria="tm_play" title="${t('tm_play')}" aria-label="${t('tm_play')}">▶</button>
-      <button id="wp-tm-next-event" data-i18n-title="tm_next_event" data-i18n-aria="tm_next_event" title="${t('tm_next_event')}" aria-label="${t('tm_next_event')}" disabled>⏭</button>
-      <button id="wp-tm-speed" data-i18n-title="tm_speed_title" data-i18n-aria="tm_speed_title" title="${t('tm_speed_title')}" aria-label="${t('tm_speed_title')}">${speedLabel(PLAY_SPEEDS[_speedIdx])}</button>
-      <!-- WarEra+ (richiesto): scelta diretta della data. Con ~490 giorni
-           di storico su una traccia larga poche centinaia di pixel, lo
-           slider non permette di "beccare" un giorno preciso; questo lo
-           affianca (non lo sostituisce) e su telefono apre il selettore
-           di data nativo. min/max sono impostati in _activate dal range
-           reale dello storico. -->
-      <input id="wp-tm-date" type="date" data-i18n-title="tm_pick_date" data-i18n-aria="tm_pick_date" title="${t('tm_pick_date')}" aria-label="${t('tm_pick_date')}" />
-      <button id="wp-tm-standings-toggle" data-i18n-title="tm_standings" data-i18n-aria="tm_standings" title="${t('tm_standings')}" aria-label="${t('tm_standings')}">🏆</button>
-      <button id="wp-tm-share" data-i18n-title="tm_share" data-i18n-aria="tm_share" title="${t('tm_share')}" aria-label="${t('tm_share')}">📤</button>
-    </div>
-    <div class="wp-tm-row wp-tm-slider-row">
-      <input id="wp-tm-slider" type="range" min="0" max="1000" value="1000" />
-      <div class="wp-tm-info">
-        <span id="wp-tm-day">${t('tm_day', { n: '—', total: '—' })}</span>
-        <span id="wp-tm-label">—</span>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(_panel);
+// ==================== UN ISTANTE ====================
 
-  _slider = _panel.querySelector('#wp-tm-slider');
-  _label = _panel.querySelector('#wp-tm-label');
-  _dayLabel = _panel.querySelector('#wp-tm-day');
-  _playBtn = _panel.querySelector('#wp-tm-play');
-  _prevEventBtn = _panel.querySelector('#wp-tm-prev-event');
-  _nextEventBtn = _panel.querySelector('#wp-tm-next-event');
-  _speedBtn = _panel.querySelector('#wp-tm-speed');
-  _shareBtn = _panel.querySelector('#wp-tm-share');
-  _standingsBtn = _panel.querySelector('#wp-tm-standings-toggle');
-  _dateInput = _panel.querySelector('#wp-tm-date');
+let _sideTimer = null, _sideAt = 0, _labelsAt = 0;
 
-  _panel.querySelector('#wp-tm-close').addEventListener('click', _deactivate);
-  _playBtn.addEventListener('click', _togglePlay);
-  _prevEventBtn.addEventListener('click', () => _jumpToEvent(-1));
-  _nextEventBtn.addEventListener('click', () => _jumpToEvent(1));
-  _speedBtn.addEventListener('click', _cycleSpeed);
-  _standingsBtn.addEventListener('click', _toggleStandings);
-  _shareBtn.addEventListener('click', _shareScreenshot);
+/** `moving`: si sta ancora andando (riproduzione, trascinamento);
+ *  `animate`: le conquiste in mezzo si vedono come lampi. */
+function _show(ts, { moving = false, animate = false } = {}) {
+  const { min, max } = historyRange();
+  const prev = _ts;
+  _ts = Math.min(Math.max(ts, min), max);
+  const touched = moveTo(_ts);
+  if (touched.size) paintOwners(currentOwners(), touched);
+  if (animate && _ts > prev) {
+    animateConquests(historyEvents(), prev, _ts);
+    animateAlliances(prev, _ts);
+  } else if (_ts < prev) clearConquests();
+  _updateBar(moving);
 
-  // Scelta diretta della data: si comporta come un salto manuale (ferma il
-  // playback) e riusa _applyAt, quindi slider, etichette e URL condivisibile
-  // restano allineati come per qualunque altro spostamento.
-  _dateInput.addEventListener('change', () => {
-    if (!_range || !_dateInput.value) return;
-    const ts = _dateInputValueToTs(_dateInput.value, Number(_slider.value));
-    if (ts === null) { _syncDateInput(Number(_slider.value)); return; }
-    _stopPlay();
-    clearTimeout(_debounceTimer);
-    _slider.value = String(ts);
-    _applyAt(ts);
-    trackEvent('time-machine-pick-date');
+  const day = dayKey(_ts);
+  if (day !== _day) { _day = day; _applyRelations(); _wantDay(moving && !_playing); }
+
+  if (!moving) { _side(); return; }
+  if (_sideTimer) return;
+  _sideTimer = setTimeout(_side, Math.max(0, SIDE_MS - (performance.now() - _sideAt)));
+}
+
+/** Nomi, pannello e frecce dell'istante mostrato. */
+function _side() {
+  clearTimeout(_sideTimer);
+  _sideTimer = null;
+  if (!state.timeMachineActive) return;
+  _sideAt = performance.now();
+  const owners = currentOwners(), day = cachedDay(_day);
+  // In riproduzione i nomi cambiano più di rado del resto: la dissolvenza di
+  // uno deve finire prima che arrivi il successivo.
+  if (!_playing || _sideAt - _labelsAt > LABELS_MS) { _labelsAt = _sideAt; updateLabels(); }
+  _paintFocus(owners, day);
+  setTimeMachineBattles(day?.battles || null, owners, _focusId);
+  if (!panelIsOpen()) return;
+  const change = netChange(_ts, WEEK_MS);
+  if (_focusId) _renderFocus(owners, day, change);
+  else { renderNation(null); renderRanking({ owners, change, day, dayKey: _day }); }
+}
+
+// ==================== IL GIORNO ====================
+// Guerre, patti e battaglie: una richiesta per giorno (~9 KB), tenuta per la
+// sessione. In riproduzione si chiedono i giorni che stanno per arrivare,
+// così quando il tempo ci passa sopra ci sono già.
+
+let _dayTimer = null;
+let _archiveFrom = null;       // primo giorno in archivio: prima non si chiede niente
+
+function _askDay(day) {
+  if (cachedDay(day) !== undefined || (_archiveFrom && day < _archiveFrom)) return;
+  const session = _session;
+  fetchDay(day).then(d => {
+    if (d?.coverageFrom) _archiveFrom = Object.values(d.coverageFrom).filter(Boolean).sort()[0] || null;
+    if (session === _session && day === _day) { _applyRelations(); _side(); }
   });
+}
 
-  _slider.addEventListener('input', () => {
-    _stopPlay(); // trascinamento manuale = l'utente prende il controllo, ferma il playback
-    const ts = Number(_slider.value);
-    _label.textContent = _fmtDate(ts);
-    _dayLabel.textContent = _fmtDay(ts);
-    _syncDateInput(ts);
-    // Debounce: la fetch server-side (ricostruzione keyframe+replay) non ha
-    // senso rifarla per OGNI pixel trascinato — solo quando l'utente si ferma.
-    clearTimeout(_debounceTimer);
-    _debounceTimer = setTimeout(() => _applyAt(ts), 180);
+function _wantDay(wait) {
+  clearTimeout(_dayTimer);
+  if (wait) { _dayTimer = setTimeout(() => _askDay(_day), DAY_WAIT_MS); return; }
+  _askDay(_day);
+  if (_playing) for (let k = 1; k <= PREFETCH_DAYS; k++) if (_ts + k * DAY_MS <= historyRange().max) _askDay(dayKey(_ts + k * DAY_MS));
+}
+
+/** Il colore del confine fra due nazioni quel giorno, nello stesso ordine
+ *  della mappa di oggi: nemico giurato, guerra, alleanza, patto. */
+function _applyRelations() {
+  if (!state.timeMachineActive) return;
+  const day = cachedDay(_day), ts = _ts;
+  const dip = day && !fuoriPortata(day, _day) ? day.diplomacy : null;
+  // Il giorno sta arrivando: si tengono i confini di prima, un lampo grigio
+  // sembrerebbe la pace nel mondo.
+  if (day === undefined && !(_archiveFrom && _day < _archiveFrom)) return;
+  const pairs = new Map();
+  const allied = (a, b) => {
+    if (!allianceHistoryReady()) return false;
+    const bloc = blocIdAt(a, ts);
+    if (bloc !== undefined) return Boolean(bloc) && bloc === blocIdAt(b, ts);
+    if (!pairs.has(a)) pairs.set(a, new Set(alliancesAt(a, ts)?.alleati || []));
+    return pairs.get(a).has(b);
+  };
+  setRelations((a, b) => {
+    if (!a || !b) return null;
+    const da = dip?.get(a), db = dip?.get(b);
+    if (da?.sworn === b || db?.sworn === a) return BORDER_COLORS.SWORN_ENEMY;
+    if (da?.wars.includes(b) || db?.wars.includes(a)) return BORDER_COLORS.WAR;
+    if (allied(a, b)) return BORDER_COLORS.ALLIANCE;
+    if (da?.pacts.includes(b) || db?.pacts.includes(a)) return BORDER_COLORS.DEFENSIVE_PACT;
+    return null;
   });
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Indicatore "sei nella time machine": badge lampeggiante + orologio
-// analogico le cui lancette si muovono all'ora dell'ISTANTE mostrato (non
-// l'ora reale) + data. Card di ringraziamento a Nettrix (server storico) in
-// fondo. Creato una volta, mostrato/nascosto in _activate/_deactivate.
-// ─────────────────────────────────────────────────────────────────────────
-function _buildIndicatorIfNeeded() {
-  if (_indicator) return;
-  _indicator = document.createElement('div');
-  _indicator.id = 'wp-tm-indicator';
-  _indicator.innerHTML = `
-    <div class="wp-tm-ind-head"><span class="wp-tm-ind-dot"></span><span data-i18n="tm_indicator_label">${t('tm_indicator_label')}</span></div>
-    <div class="wp-tm-ind-body">
-      <svg class="wp-tm-clock" viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="46" class="wp-tm-clock-face"/>
-        <g class="wp-tm-clock-ticks">
-          <line x1="50" y1="6" x2="50" y2="13"/><line x1="50" y1="94" x2="50" y2="87"/>
-          <line x1="6" y1="50" x2="13" y2="50"/><line x1="94" y1="50" x2="87" y2="50"/>
-        </g>
-        <line x1="50" y1="50" x2="50" y2="29" class="wp-tm-hand-hour"/>
-        <line x1="50" y1="50" x2="50" y2="19" class="wp-tm-hand-min"/>
-        <circle cx="50" cy="50" r="3" class="wp-tm-clock-pin"/>
-      </svg>
-      <div class="wp-tm-ind-time">
-        <div class="wp-tm-ind-hm">--:--</div>
-        <div class="wp-tm-ind-date">—</div>
-      </div>
-    </div>
-    <a class="wp-tm-credit" href="${NETTRIX_URL}" target="_blank" rel="noopener">
-      <span data-i18n="tm_credit_prefix">${t('tm_credit_prefix')}</span> <strong>Nettrix</strong> ↗
-    </a>
-  `;
-  document.body.appendChild(_indicator);
-  _clockHour = _indicator.querySelector('.wp-tm-hand-hour');
-  _clockMin = _indicator.querySelector('.wp-tm-hand-min');
-  _clockHM = _indicator.querySelector('.wp-tm-ind-hm');
-  _clockDate = _indicator.querySelector('.wp-tm-ind-date');
-}
+// ==================== LA NAZIONE SELEZIONATA ====================
 
-// ─────────────────────────────────────────────────────────────────────────
-// Orologio analogico — rotazione SEMPRE nel verso del tempo
-//
-// BUG FIX (segnalato due volte dall'utente: "le lancette saltano invece di
-// girare in senso orario", poi "continuano a saltare, vorrei desse l'idea
-// del correre del tempo"). Due cause distinte, entrambe risolte qui:
-//
-// 1. Angolo riportato in [0,360). La transizione CSS interpola i due valori
-//    NUMERICAMENTE: da 354° a 0° (minuto 59 -> 00) anima all'indietro di
-//    354° invece che avanti di 6°. Risolto tenendo un angolo CONTINUO,
-//    accumulato, che può superare i 360° (rotate() accetta 725° senza
-//    problemi).
-// 2. Percorso più breve (±180°). Era il rimedio del primo giro, ma resta
-//    "a scatti": un avanzamento di 50 minuti di gioco è più breve percorso
-//    ALL'INDIETRO (-60°), quindi la lancetta tornava comunque indietro pur
-//    andando avanti nel tempo. Ora il verso della rotazione lo decide il
-//    SEGNO dell'avanzamento temporale, non la distanza angolare: tempo che
-//    avanza = lancette sempre orarie, tempo che torna indietro (slider
-//    trascinato a sinistra) = sempre antiorarie.
-//
-// "Idea del correre del tempo" sui salti: per un balzo di ore/giorni non
-// basta la posizione finale — si aggiungono GIRI INTERI extra proporzionali
-// al tempo saltato (fino a un tetto, altrimenti un salto di un anno
-// vorrebbe 8760 giri) e si allunga la durata della transizione, così la
-// lancetta si vede vorticare prima di fermarsi. Durante il playback
-// continuo, invece, gli aggiornamenti arrivano ogni ~150ms: lì i giri extra
-// sono soppressi (CLOCK_DENSE_MS) — la lancetta gira già da sé ad ogni
-// frame, aggiungerne altri la trasformerebbe in una macchia e la
-// accumulerebbe sempre più in ritardo sulla posizione reale.
-// ─────────────────────────────────────────────────────────────────────────
-const CLOCK_DENSE_MS = 260;        // sotto questa distanza REALE fra due update = playback continuo, non un salto
-const CLOCK_MAX_EXTRA_MIN = 2;     // giri interi extra massimi, lancetta dei minuti
-const CLOCK_MAX_EXTRA_HOUR = 1;    // idem, lancetta delle ore (12h a giro, ne bastano meno)
-
-let _clockHourAng = 0, _clockMinAng = 0;
-let _clockLastTs = null;       // istante di GIOCO dell'ultimo frame mostrato
-let _clockLastUpdateAt = 0;    // Date.now() REALE dell'ultimo aggiornamento
-
-// Nuovo angolo continuo per una lancetta: raggiunge `targetDeg` (posizione
-// 0-360 sul quadrante) muovendosi SOLO nel verso `dir`, più `extraTurns`
-// giri interi nello stesso verso.
-function _handAngle(curAng, targetDeg, dir, extraTurns) {
-  // Quanto manca al bersaglio andando in avanti: sempre in [0,360).
-  const fwd = (((targetDeg - curAng) % 360) + 360) % 360;
-  // Andando indietro: lo stesso punto, ma raggiunto in senso antiorario.
-  const base = dir >= 0 ? fwd : (fwd === 0 ? 0 : fwd - 360);
-  return curAng + base + extraTurns * 360 * (dir >= 0 ? 1 : -1);
-}
-
-function _updateClock(ts) {
-  if (!_clockHour) return;
-  const d = new Date(ts);
-  const h = d.getHours(), m = d.getMinutes();
-  const targetMin = m * 6;                     // 360/60
-  const targetHour = (h % 12) * 30 + m * 0.5;  // 360/12 + drift al minuto
-
-  const now = Date.now();
-  const dense = (now - _clockLastUpdateAt) < CLOCK_DENSE_MS;
-  const deltaMs = _clockLastTs == null ? 0 : ts - _clockLastTs;
-  const dir = deltaMs < 0 ? -1 : 1;
-  const jumpedMs = Math.abs(deltaMs);
-  _clockLastTs = ts;
-  _clockLastUpdateAt = now;
-
-  // Giri "pieni" che quel salto vale davvero per ciascuna lancetta (un giro
-  // = 1h per i minuti, 12h per le ore), tagliati al tetto.
-  const extraMin = dense ? 0 : Math.min(Math.floor(jumpedMs / 3600000), CLOCK_MAX_EXTRA_MIN);
-  const extraHour = dense ? 0 : Math.min(Math.floor(jumpedMs / (12 * 3600000)), CLOCK_MAX_EXTRA_HOUR);
-
-  const nextMin = _handAngle(_clockMinAng, targetMin, dir, extraMin);
-  const nextHour = _handAngle(_clockHourAng, targetHour, dir, extraHour);
-
-  // Durata proporzionale a quanto c'è da percorrere (ma limitata): un
-  // aggiustamento di pochi gradi resta immediato, un vortice di due giri si
-  // prende il tempo di farsi vedere. In playback resta corta e fissa, per
-  // non accumulare ritardo sul tick successivo.
-  const spin = Math.max(Math.abs(nextMin - _clockMinAng), Math.abs(nextHour - _clockHourAng));
-  const durSec = dense ? 0.15 : Math.min(0.25 + (spin / 360) * 0.32, 1.2);
-  _clockMin.style.transitionDuration = `${durSec}s`;
-  _clockHour.style.transitionDuration = `${durSec}s`;
-
-  _clockMinAng = nextMin;
-  _clockHourAng = nextHour;
-  _clockMin.setAttribute('transform', `rotate(${_clockMinAng} 50 50)`);
-  _clockHour.setAttribute('transform', `rotate(${_clockHourAng} 50 50)`);
-  _clockHM.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  _clockDate.textContent = d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// Classifica territorio ("hall of fame" + lista regioni): nazioni ordinate
-// per numero di regioni possedute NELL'ISTANTE mostrato. Podio top-3 in
-// cima, poi la lista completa. Si aggiorna ad ogni frame applicato (vedi
-// _fetchAndRender) — dati già in memoria (_lastRegions + state.nationMap),
-// nessuna fetch. Toggle 🏆 nella barra controlli (di default aperta su
-// desktop, chiusa su mobile).
-// ─────────────────────────────────────────────────────────────────────────
-function _buildStandingsIfNeeded() {
-  if (_standings) return;
-  _standings = document.createElement('div');
-  _standings.id = 'wp-tm-standings';
-  _standings.innerHTML = `
-    <div class="wp-tm-st-title">🏆 <span data-i18n="tm_hall_of_fame">${t('tm_hall_of_fame')}</span></div>
-    <div class="wp-tm-st-list"></div>
-    <div class="wp-tm-day-battles"></div>
-  `;
-  document.body.appendChild(_standings);
-  _standingsList = _standings.querySelector('.wp-tm-st-list');
-  _dayBattlesEl = _standings.querySelector('.wp-tm-day-battles');
-}
-
-function _flagImg(nation) {
-  const code = nation?.code?.toLowerCase();
-  return code ? `<img class="wp-tm-st-flag" src="https://media.warera.io/images/flags/${code}.svg?v=16" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>` : '<span class="wp-tm-st-flag"></span>';
-}
-
-function _updateStandings(regionsMap) {
-  if (!_standings || !_standingsList || !regionsMap) return;
-  const counts = new Map();
-  for (const rid in regionsMap) {
-    const cid = regionsMap[rid];
-    if (cid) counts.set(cid, (counts.get(cid) || 0) + 1);
+function _setFocus(id, regionId = null) {
+  if (!state.nationMap.has(id)) return;
+  _focusId = id;
+  _focusRegion = regionId;
+  trackEvent('time-machine-focus');
+  // Indietro toglie prima la nazione, poi chiude la time machine.
+  pushBack('tm/focus', _clearFocus, () => Boolean(_focusId));
+  if (_presidents === undefined) {
+    _presidents = null;
+    fetchPresidents().then(d => { _presidents = d; if (d && _focusId) _side(); });
   }
-  const rows = [...counts.entries()]
-    .map(([cid, n]) => ({ cid, n, nation: state.nationMap.get(cid) }))
-    .sort((a, b) => b.n - a.n);
-  if (!rows.length) { _standingsList.innerHTML = '<div class="wp-tm-st-empty">—</div>'; return; }
-  const max = rows[0].n || 1;
-  const medal = ['🥇', '🥈', '🥉'];
-
-  const podium = rows.slice(0, 3).map((r, i) => `
-    <div class="wp-tm-st-podium-item wp-tm-st-p${i + 1}">
-      <div class="wp-tm-st-medal">${medal[i]}</div>
-      ${_flagImg(r.nation)}
-      <div class="wp-tm-st-pname">${escapeHtml(r.nation?.name || '—')}</div>
-      <div class="wp-tm-st-pcount">${r.n}</div>
-    </div>`).join('');
-
-  const list = rows.map((r, i) => `
-    <div class="wp-tm-st-row">
-      <span class="wp-tm-st-rank">${i + 1}</span>
-      <span class="wp-tm-st-dot" style="background:${state.nationBaseColorMap.get(r.cid) || '#888'}"></span>
-      ${_flagImg(r.nation)}
-      <span class="wp-tm-st-name">${escapeHtml(r.nation?.name || String(r.cid))}</span>
-      <span class="wp-tm-st-bar"><span class="wp-tm-st-fill" style="width:${(r.n / max * 100).toFixed(1)}%;background:${state.nationBaseColorMap.get(r.cid) || '#58a6ff'}"></span></span>
-      <span class="wp-tm-st-count">${r.n}</span>
-    </div>`).join('');
-
-  _standingsList.innerHTML = `<div class="wp-tm-st-podium">${podium}</div>${list}`;
+  _side();
+  document.getElementById('wp-tm-panel')?.scrollTo({ top: 0 });
 }
 
-/* Le battaglie APERTE quel giorno, sotto la classifica del territorio.
-   Non e' l'archivio battaglie (quello ha danno, taglie e contratti, e sta
-   in Approfondimenti): qui c'e' "chi stava combattendo chi", che e' la
-   domanda che viene guardando la mappa di un giorno passato.
+function _clearFocus() {
+  _focusId = _focusRegion = null;
+  dropBack('tm/focus');
+  if (state.timeMachineActive) _side();
+}
 
-   Le due meta' della serie portano colonne diverse — i giorni importati
-   hanno i colpi, i nostri scatti il danno — quindi si mostra quello che la
-   riga ha davvero, e il resto non si scrive. */
-const DAY_BATTLES_TOP = 8;
+const _allies = al => (al?.tipo === 'blocco' ? al.membri : al?.alleati) || [];
 
-function _updateDayBattles(giorno) {
-  if (!_dayBattlesEl) return;
-  const dati = cachedDay(giorno);
+function _dipOf(day) {
+  return day && !fuoriPortata(day, _day) ? day.diplomacy?.get(_focusId) || null : null;
+}
 
-  // Mai chiesto o server che non ce l'ha: nessuna sezione. Un blocco
-  // vuoto direbbe "quel giorno non si combatteva".
-  if (dati === undefined || dati === null || !dati.battles) { _dayBattlesEl.innerHTML = ''; return; }
+function _paintFocus(owners, day) {
+  if (!_focusId) { setTimeMachineFocus(null); clearTimeMachineLinks(); return; }
+  if (day === undefined && state.timeMachineFocus?.self === _focusId && !(_archiveFrom && _day < _archiveFrom)) return;   // sta arrivando: restano i colori di ieri
+  const al = alliancesAt(_focusId, _ts), dip = _dipOf(day);
+  const focus = { self: _focusId, wars: dip?.wars, pacts: dip?.pacts, sworn: dip?.sworn };
+  setTimeMachineFocus({ ...focus, allies: _allies(al), alliesColor: al?.tipo === 'blocco' ? BORDER_COLORS.ALLIANCE : COLORS.ALLY_DIRECT });
+  if (dip) setTimeMachineLinks(focus, owners);
+  else clearTimeMachineLinks();
+}
 
-  const titolo = `<div class="wp-tm-st-title wp-tm-db-title">⚔️ <span>${escapeHtml(t('tm_day_battles'))}</span></div>`;
+/** Il presidente eletto più di recente prima di `ts`. */
+function _presidentAt(id, ts) {
+  let cur = null;
+  for (const r of _presidents?.data?.[id] || []) { if (r[0] <= ts) cur = r; else break; }
+  return cur && (_presidents.names?.[cur[1]] || `#${String(cur[1]).slice(-6)}`);
+}
 
-  if (fuoriPortata(dati, giorno, 'battles')) {
-    _dayBattlesEl.innerHTML = `${titolo}<div class="wp-tm-st-empty">${escapeHtml(t('tm_day_out_of_range'))}</div>`;
-    return;
+function _sinceText(regionId) {
+  const since = ownedSince(regionId, _ts);
+  const name = state.regionData?.[regionId]?.name;
+  return since == null ? '' : `${name ? `${name} · ` : ''}${t('tm_since', { date: _fmtDay(since) })}`;
+}
+
+function _renderFocus(owners, day, change) {
+  renderNation({
+    id: _focusId, owners, change, day, dayKey: _day, dip: _dipOf(day),
+    alliance: alliancesAt(_focusId, _ts), president: _presidentAt(_focusId, _ts),
+    since: _focusRegion && owners[_focusRegion] === _focusId ? _sinceText(_focusRegion) : '',
+  });
+}
+
+// ==================== MAPPA: CLIC E PASSAGGIO DEL MOUSE ====================
+
+function _regionAt(point) {
+  return state.map.queryRenderedFeatures(point, { layers: [TM_LYR_FILL] })[0]?.properties?.regionId || null;
+}
+
+function _onMapClick(e) {
+  const rid = _regionAt(e.point), owner = rid && currentOwners()[rid];
+  if (owner && state.nationMap.has(owner)) {
+    _setFocus(owner, rid);
+    if (isMobile()) _togglePanel(true);
+  } else if (_focusId) _clearFocus();
+}
+
+let _tip = null;
+function _onHover(e) {
+  if (state.map.isMoving() || isMobile()) { _hideTip(); return; }
+  const rid = e.features?.[0]?.properties?.regionId, owner = rid && currentOwners()[rid];
+  const nation = owner && state.nationMap.get(owner);
+  if (!nation) { _hideTip(); return; }
+  _tip ||= new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: 'wp-tm-tip', maxWidth: '280px' });
+  const key = `${rid}|${owner}`;
+  if (_tip.key !== key || !_tip.isOpen()) {
+    _tip.key = key;
+    _tip.setHTML(`<img src="https://media.warera.io/images/flags/${escapeHtml((nation.code || '').toLowerCase())}.svg?v=16" alt=""><b>${escapeHtml(nation.name)}</b><span>${escapeHtml(_sinceText(rid))}</span>`);
   }
-  if (!dati.battles.length) {
-    _dayBattlesEl.innerHTML = `${titolo}<div class="wp-tm-st-empty">${escapeHtml(t('tm_day_no_battles'))}</div>`;
-    return;
-  }
-
-  const bandiera = (code) => (code
-    ? `<img class="wp-tm-st-flag" src="https://media.warera.io/images/flags/${escapeHtml(code)}.svg?v=16" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>`
-    : '<span class="wp-tm-st-flag"></span>');
-
-  // Per colpi quando ci sono (giorni importati), per danno totale quando
-  // invece c'e' quello (scatti nostri): due ordinamenti per due meta', ma
-  // la domanda e' la stessa — quale battaglia contava di piu'.
-  const peso = (b) => b.hits ?? ((b.attackerDamage || 0) + (b.defenderDamage || 0));
-  const ordinate = [...dati.battles].sort((a, b) => peso(b) - peso(a));
-  const mostrate = ordinate.slice(0, DAY_BATTLES_TOP);
-
-  const righe = mostrate.map(b => {
-    const numero = b.hits != null
-      ? `<span class="wp-tm-db-num">${_fmtCompatto(b.hits)} <span class="wp-tm-db-unit">${escapeHtml(t('tm_day_hits'))}</span></span>`
-      : (peso(b) > 0 ? `<span class="wp-tm-db-num">${_fmtCompatto(peso(b))} <span class="wp-tm-db-unit">${escapeHtml(t('tm_day_damage'))}</span></span>` : '');
-    return `
-      <div class="wp-tm-db-row">
-        <span class="wp-tm-db-side">${bandiera(b.attackerCode)}<span class="wp-tm-db-name">${escapeHtml(b.attackerName || '—')}</span></span>
-        <span class="wp-tm-db-vs">→</span>
-        <span class="wp-tm-db-side">${bandiera(b.defenderCode)}<span class="wp-tm-db-name">${escapeHtml(b.defenderName || '—')}</span></span>
-        ${numero}
-      </div>`;
-  }).join('');
-
-  const resto = ordinate.length > mostrate.length
-    ? `<div class="wp-tm-st-empty">+${ordinate.length - mostrate.length}</div>`
-    : '';
-  _dayBattlesEl.innerHTML = `${titolo}<div class="wp-tm-db-count">${ordinate.length}</div>${righe}${resto}`;
+  _tip.setLngLat(e.lngLat);
+  if (!_tip.isOpen()) _tip.addTo(state.map);
+  state.map.getCanvas().style.cursor = 'pointer';
+}
+function _hideTip() {
+  if (_tip?.isOpen()) _tip.remove();
+  if (state.map) state.map.getCanvas().style.cursor = '';
 }
 
-/** Migliaia e milioni accorciati: i colpi di una battaglia grossa sono
- *  cinque cifre, e qui la colonna e' stretta. */
-function _fmtCompatto(v) {
-  const n = Number(v) || 0;
-  if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
-  return String(Math.round(n));
+function _flyToRegion(rid) {
+  const at = state.regionData?.[rid]?.position;
+  if (!Array.isArray(at)) return;
+  if (isMobile()) _togglePanel(false);
+  state.map.flyTo({ center: at, zoom: Math.max(state.map.getZoom(), 4) });
 }
 
-function _applyStandingsVisibility() {
-  if (_standings) _standings.classList.toggle('open', _standingsVisible);
-  if (_standingsBtn) _standingsBtn.classList.toggle('wp-tm-btn-active', _standingsVisible);
-}
-function _toggleStandings() {
-  _standingsVisible = !_standingsVisible;
-  _applyStandingsVisibility();
-  trackEvent('time-machine-standings-toggle', { visible: _standingsVisible });
+function _togglePanel(on = !panelIsOpen()) {
+  showPanel(on);
+  document.body.classList.toggle('wp-tm-panel-open', on);
+  _ui.list.setAttribute('aria-pressed', String(on));
+  if (on) _side();
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Playback (play/pausa + velocità 1x-3x, in giorni/secondo reali).
-//
-// L'avanzamento NON è un passo fisso per tick, ma è calcolato sul TEMPO
-// REALE trascorso dall'ultimo frame applicato (`elapsedMs`) — `giorni
-// avanzati = secondi reali trascorsi × velocità`. Così la velocità
-// dichiarata (1x = 1 giorno/sec, 2x = 2, 3x = 3) è rispettata IN MEDIA a
-// prescindere da quanto ci mette il rendering di ogni singolo passo: un
-// frame lento produce solo un salto più grande al giro dopo, non un
-// rallentamento della velocità dichiarata. Il loop si ripianifica da sé
-// con setTimeout SOLO dopo che il frame precedente si è risolto (mai più
-// di una fetch in volo), e _fetchAndRender scarta le risposte "superate"
-// (vedi _applyToken) — così anche se una fetch è più lenta del previsto
-// non si accumulano rendering fuori ordine né si vede il playback
-// "continuare da solo" dopo aver premuto pausa.
-// ─────────────────────────────────────────────────────────────────────────
-function _togglePlay() {
-  if (_playing) _stopPlay();
-  else _startPlay();
+// ==================== RIPRODUZIONE ====================
+// Un fotogramma dello schermo = un passo, lungo quanto il tempo vero
+// trascorso: la velocità dichiarata vale anche se un fotogramma tarda.
+
+let _playing = false, _playRaf = 0, _playLast = 0;
+
+function _play() {
+  if (_playing || !historyRange()) return;
+  // Alla fine si riparte da capo. Un salto secco: niente lampi.
+  if (_ts >= historyRange().max) _show(historyRange().min);
+  _playing = state.timeMachinePlaying = true;
+  _setPlayIcon();
+  _playLast = performance.now();
+  _wantDay(false);
+  _playRaf = requestAnimationFrame(_frame);
 }
 
-function _startPlay() {
-  if (!_range || _playing) return;
-  _playing = true;
-  _playBtn.textContent = '⏸';
-  _playBtn.title = t('tm_pause');
-  _playBtn.setAttribute('aria-label', t('tm_pause'));
-  _playBtn.dataset.i18nTitle = 'tm_pause';
-  _playBtn.dataset.i18nAria = 'tm_pause';
-  // Se siamo già alla fine, ripartire da capo è più utile che restare fermi.
-  if (Number(_slider.value) >= _range.max) _slider.value = String(_range.min);
-  // Azzerato: il primissimo tick non deve "recuperare" il tempo passato da
-  // PRIMA di premere play (userebbe un intervallo enorme se non fosse null).
-  _playLastTickAt = null;
-  _playLoop();
-}
-
-function _stopPlay() {
-  if (_playTimer) clearTimeout(_playTimer);
-  _playTimer = null;
+function _frame(now) {
   if (!_playing) return;
-  _playing = false;
-  // L'URL in riproduzione si aggiorna una volta al secondo (_syncUrl):
-  // alla pausa si porta sul punto vero.
-  if (_slider && _active) _syncUrl(Number(_slider.value));
-  if (_playBtn) {
-    _playBtn.textContent = '▶';
-    _playBtn.title = t('tm_play');
-    _playBtn.setAttribute('aria-label', t('tm_play'));
-    _playBtn.dataset.i18nTitle = 'tm_play';
-    _playBtn.dataset.i18nAria = 'tm_play';
-  }
+  // Una sezione aperta sopra la mappa: nessuno sta guardando.
+  if (document.body.classList.contains('wp-subview-open')) { _stop(); return; }
+  // Tetto a un quarto di secondo: tornando da un'altra scheda del browser si
+  // riprende da dov'era, non si salta avanti di mezz'ora.
+  const dt = Math.min(Math.max(now - _playLast, 0), 250);
+  _playLast = now;
+  const next = _ts + dt / 1000 * Number(_ui.speed.value) * DAY_MS;
+  const end = next >= historyRange().max;
+  _show(next, { moving: !end, animate: true });
+  if (end) _stop();
+  else _playRaf = requestAnimationFrame(_frame);
 }
 
-async function _playLoop() {
+function _stop() {
+  cancelAnimationFrame(_playRaf);
   if (!_playing) return;
-  const now = Date.now();
-  const elapsedMs = _playLastTickAt ? (now - _playLastTickAt) : PLAY_TICK_MS;
-  _playLastTickAt = now;
-
-  const cur = Number(_slider.value);
-  const advanceMs = (elapsedMs / 1000) * PLAY_SPEEDS[_speedIdx] * STEP_MS;
-  const next = cur + advanceMs;
-  const atEnd = next >= _range.max;
-  const target = atEnd ? _range.max : next;
-
-  const rendered = await _fetchAndRender(target);
-  // Slider/label/giorno si spostano SOLO se e quando il rendering è
-  // realmente arrivato: la posizione visibile avanza alla vera velocità
-  // del rendering, mai prima. Se la fetch fallisce/viene superata
-  // (rendered:false), non si avanza — il prossimo tick riparte dalla
-  // stessa posizione invece di saltarla.
-  if (rendered) {
-    _slider.value = String(target);
-    _label.textContent = _fmtDate(target);
-    _dayLabel.textContent = _fmtDay(target);
-    _updateClock(target);
-    _syncUrl(target);
-  }
-  if (atEnd) { _stopPlay(); return; }
-  if (!_playing) return; // l'utente può aver premuto pausa MENTRE aspettavamo la fetch
-  _playTimer = setTimeout(_playLoop, PLAY_TICK_MS);
+  _playing = state.timeMachinePlaying = false;
+  _setPlayIcon();
+  if (!state.timeMachineActive) return;
+  _updateBar(false);
+  _side();
 }
 
-function _cycleSpeed() {
-  _speedIdx = (_speedIdx + 1) % PLAY_SPEEDS.length;
-  _speedBtn.textContent = speedLabel(PLAY_SPEEDS[_speedIdx]);
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// Frecce tastiera (±1 giorno) e barra spaziatrice (play/pausa) — solo
-// mentre la time machine è attiva (listener aggiunto/rimosso in
-// _activate/_deactivate) e solo se il focus non è su un campo di testo
-// altrove nell'app (es. "Cerca nazione…"), per non rubargli i tasti. La
-// mappa dedicata è creata con `keyboard:false` (timeMachineMap.js), quindi
-// non c'è più un gestore tastiera concorrente che pana la mappa sotto i
-// piedi di queste frecce.
-// ─────────────────────────────────────────────────────────────────────────
-function _onKeydown(e) {
-  const ae = document.activeElement;
-  if (ae && ae.tagName === 'INPUT' && ae.type === 'text') return;
-  if (e.key === 'ArrowLeft') { e.preventDefault(); _stopPlay(); _stepBy(-STEP_MS); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); _stopPlay(); _stepBy(STEP_MS); }
-  else if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); _togglePlay(); }
-  else if (e.key === 'Escape' && _focusId) { e.preventDefault(); _clearFocus(); }
-}
-
-function _stepBy(deltaMs) {
-  if (!_range) return;
-  clearTimeout(_debounceTimer); // niente apply "vecchio" in debounce che sovrascrive questo più recente
-  const next = Math.min(Math.max(Number(_slider.value) + deltaMs, _range.min), _range.max);
-  _slider.value = String(next);
-  _applyAt(next);
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// Eventi: caricati UNA volta per sessione (vedi commento su _eventTsSorted
-// in testa al file), abilitano prossimo/precedente e il "dal —" nel popup.
-// ─────────────────────────────────────────────────────────────────────────
-async function _loadEvents() {
-  try {
-    const events = (await fetchRegionHistoryEventsViaCache(_range.min, _range.max))
-      .slice()
-      .sort((a, b) => a.ts - b.ts);
-    _eventTsSorted = events.map(e => e.ts);
-    _eventsSorted = events;
-    _eventsByRegion = new Map();
-    for (const e of events) {
-      if (!_eventsByRegion.has(e.regionId)) _eventsByRegion.set(e.regionId, []);
-      _eventsByRegion.get(e.regionId).push(e);
-    }
-    if (_prevEventBtn) _prevEventBtn.disabled = false;
-    if (_nextEventBtn) _nextEventBtn.disabled = false;
-  } catch (err) {
-    console.warn('WarEra+ time machine: eventi non disponibili (salto evento/"dal —" disattivati):', err.message);
-  }
+/** Uno spostamento deciso a mano: ferma la riproduzione. */
+function _goTo(ts, opts) {
+  if (!state.timeMachineActive) return;
+  _stop();
+  _show(ts, opts);
 }
 
 function _jumpToEvent(dir) {
-  if (!_eventTsSorted?.length) return;
-  _stopPlay();
-  clearTimeout(_debounceTimer);
-  const cur = Number(_slider.value);
-  let target;
-  if (dir > 0) {
-    target = _eventTsSorted.find(ts => ts > cur);
-  } else {
-    for (let i = _eventTsSorted.length - 1; i >= 0; i--) {
-      if (_eventTsSorted[i] < cur) { target = _eventTsSorted[i]; break; }
-    }
-  }
-  if (target === undefined) return; // già al primo/ultimo evento noto
-  _slider.value = String(target);
-  _applyAt(target);
+  const ts = historyRange() && neighbourEvent(_ts, dir);
+  if (ts == null) return;
+  _goTo(ts, { animate: dir > 0 });
   trackEvent('time-machine-jump-event', { direction: dir > 0 ? 'next' : 'prev' });
 }
 
-// Nazione che deteneva `regionId` più di recente, a `ts` o prima — null se
-// _eventsByRegion non è (ancora) disponibile, `_range.min` se non risulta
-// nessun trasferimento noto per quella regione (la possiede dalla genesi).
-function _ownedSince(regionId, ts) {
-  if (!regionId || !_eventsByRegion || !_range) return null;
-  const evs = _eventsByRegion.get(regionId);
-  if (!evs?.length) return _range.min;
-  let since = _range.min;
-  for (const e of evs) {
-    if (e.ts > ts) break;
-    since = e.ts;
-  }
-  return since;
+function _onKeydown(e) {
+  const at = document.activeElement;
+  if (e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('wp-subview-open')) return;
+  if (at?.matches('input:not([type=range]), select, textarea, [contenteditable=true]')) return;
+  if (e.key === 'ArrowLeft') _goTo(_ts - DAY_MS);
+  else if (e.key === 'ArrowRight') _goTo(_ts + DAY_MS, { animate: true });
+  else if (e.key === ' ' && !at?.matches('button, a')) { if (_playing) _stop(); else _play(); }
+  else if (e.key === 'Escape' && _focusId) _clearFocus();
+  else return;
+  e.preventDefault();
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Deep-link condivisibile (?tm=<epoch ms>) — sincronizzato ad ogni
-// posizione applicata, rimosso alla chiusura (vedi _deactivate). replaceState
-// (non pushState): muovere lo slider non deve riempire la cronologia del
-// browser di una entry per pixel trascinato.
-// ─────────────────────────────────────────────────────────────────────────
-// In riproduzione al massimo una volta al secondo: un replaceState ogni 60
-// ms supera il tetto dei browser (Safari lancia un errore dopo 100 in 30
-// secondi, e l'errore fermerebbe il ciclo di riproduzione).
-let _urlSyncedAt = 0;
-function _syncUrl(ts) {
-  const now = Date.now();
-  if (_playing && now - _urlSyncedAt < 1000) return;
-  _urlSyncedAt = now;
+// ==================== LA BARRA ====================
+
+const ICON = {
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>',
+  prev: '<path d="M18 5v14L8 12z" fill="currentColor"/><path d="M6 5v14"/>',
+  next: '<path d="M6 5v14l10-7z" fill="currentColor"/><path d="M18 5v14"/>',
+  list: '<path d="M4 19V11M10 19V5M16 19v-6M21 19H3"/>',
+  share: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5 13v6h14v-6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+
+function _buildBar() {
+  if (_bar) return;
+  _bar = document.createElement('div');
+  _bar.id = 'wp-tm-bar';
+  _bar.innerHTML = `
+    <div class="wp-tm-bar-top">
+      <button type="button" data-k="play" class="is-main">${svg('play')}</button>
+      <button type="button" data-k="prev">${svg('prev')}</button>
+      <button type="button" data-k="next">${svg('next')}</button>
+      <select data-k="speed">${SPEEDS.map(s => `<option value="${s}"${s === 0.25 ? ' selected' : ''}>${speedLabel(s)}</option>`).join('')}</select>
+      <div class="wp-tm-now">
+        <svg class="wp-tm-clock" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/><line x1="50" y1="50" x2="50" y2="27" data-k="hour"/><line x1="50" y1="50" x2="50" y2="15" data-k="min"/></svg>
+        <input type="date" data-k="date">
+        <span data-k="time"></span><span data-k="count"></span>
+      </div>
+      <button type="button" data-k="list">${svg('list')}</button>
+      <button type="button" data-k="share">${svg('share')}</button>
+      <button type="button" data-k="close" class="is-exit">${svg('close')}<span></span></button>
+    </div>
+    <div class="wp-tm-track">
+      <canvas data-k="past"></canvas><canvas data-k="done"></canvas>
+      <div class="wp-tm-months"></div>
+      <input type="range" data-k="slider" step="any" min="0" max="1" value="1">
+    </div>`;
+  document.body.appendChild(_bar);
+  _bar.querySelectorAll('[data-k]').forEach(el => { _ui[el.dataset.k] = el; });
+  _refreshTexts();
+
+  _ui.play.addEventListener('click', () => (_playing ? _stop() : _play()));
+  _ui.prev.addEventListener('click', () => _jumpToEvent(-1));
+  _ui.next.addEventListener('click', () => _jumpToEvent(1));
+  _ui.list.addEventListener('click', () => _togglePanel());
+  _ui.share.addEventListener('click', _share);
+  _ui.close.addEventListener('click', () => _close());
+  _ui.date.addEventListener('change', () => {
+    const [y, m, d] = _ui.date.value.split('-').map(Number);
+    if (!y || !historyRange()) return;
+    // Si cambia giorno, non ora.
+    const now = new Date(_ts);
+    _goTo(new Date(y, m - 1, d, now.getHours(), now.getMinutes()).getTime());
+    trackEvent('time-machine-pick-date');
+  });
+  // Trascinando, un aggiornamento per fotogramma dello schermo: la mappa
+  // segue il dito, non arriva dopo.
+  _ui.slider.addEventListener('input', () => {
+    _stop();
+    _dragRaf ||= requestAnimationFrame(() => { _dragRaf = 0; _goTo(Number(_ui.slider.value), { moving: true }); });
+  });
+  _ui.slider.addEventListener('change', () => {
+    cancelAnimationFrame(_dragRaf); _dragRaf = 0;
+    _goTo(Number(_ui.slider.value));
+  });
+}
+let _dragRaf = 0;
+
+function _refreshTexts() {
+  const label = (el, s) => { el.title = s; el.setAttribute('aria-label', s); };
+  _setPlayIcon();
+  label(_ui.prev, t('tm_prev_event'));
+  label(_ui.next, t('tm_next_event'));
+  label(_ui.speed, t('tm_speed_title'));
+  label(_ui.date, t('tm_pick_date'));
+  label(_ui.list, tmT('panel'));
+  label(_ui.share, t('tm_share'));
+  label(_ui.close, tmT('today'));
+  _ui.close.querySelector('span').textContent = tmT('today');
+  _ui.slider.setAttribute('aria-label', tmT('position'));
+  _ui.slider.title = tmT('activity');
+  _bar.dataset.loading = tmT('loading');
+}
+
+function _setPlayIcon() {
+  _ui.play.innerHTML = svg(_playing ? 'pause' : 'play');
+  _ui.play.title = t(_playing ? 'tm_pause' : 'tm_play');
+  _ui.play.setAttribute('aria-label', _ui.play.title);
+}
+
+const pad = n => String(n).padStart(2, '0');
+const _dateValue = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const _fmtDay = ts => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const _put = (el, key, v) => { if (el[key] !== v) el[key] = v; };
+
+const BAR_MS = 32;
+let _barAt = 0;
+function _updateBar(moving) {
+  const now = performance.now();
+  if (_playing && moving && now - _barAt < BAR_MS) return;   // 30 volte al secondo bastano
+  _barAt = now;
+  const { min, max } = historyRange(), d = new Date(_ts);
+  if (Number(_ui.slider.value) !== _ts) _ui.slider.value = String(_ts);
+  _bar.style.setProperty('--p', ((_ts - min) / (max - min)).toFixed(4));
+  const date = _dateValue(_ts);
+  if (_ui.date.value !== date) {
+    _ui.date.value = date;
+    _ui.slider.setAttribute('aria-valuetext', _fmtDay(_ts));
+  }
+  _put(_ui.time, 'textContent', `${pad(d.getHours())}:${pad(d.getMinutes())}`);
+  _put(_ui.count, 'textContent', t('tm_day', { n: Math.floor((_ts - min) / DAY_MS) + 1, total: Math.floor((max - min) / DAY_MS) + 1 }));
+  _turnClock(d, moving);
+  _syncUrl(moving);
+}
+
+/* Le lancette girano sempre nel verso del tempo (richiesta dell'utente):
+   l'angolo si accumula invece di ripartire da zero, altrimenti da 59 a 00 la
+   transizione tornerebbe indietro di un giro. In movimento la lancetta dei
+   minuti non supera un giro al secondo: più veloce sarebbe una macchia. */
+let _hourAng = 0, _minAng = 0, _clockTs = 0, _clockAt = 0;
+function _turnClock(d, moving) {
+  const dir = _ts < _clockTs ? -1 : 1, now = performance.now();
+  const to = (cur, deg) => { const f = (((deg - cur) % 360) + 360) % 360; return cur + (dir > 0 ? f : f && f - 360); };
+  const mins = d.getMinutes() + d.getSeconds() / 60;
+  const nextMin = to(_minAng, mins * 6);
+  const cap = Math.min(now - _clockAt, 250) * 0.36;
+  _minAng = moving && Math.abs(nextMin - _minAng) > cap ? _minAng + dir * cap : nextMin;
+  _hourAng = to(_hourAng, (d.getHours() % 12) * 30 + mins * 0.5);
+  _clockTs = _ts;
+  _clockAt = now;
+  for (const [el, a] of [[_ui.min, _minAng], [_ui.hour, _hourAng]]) {
+    el.style.transitionDuration = moving ? '0s' : '.45s';
+    el.style.transform = `rotate(${a.toFixed(1)}deg)`;
+  }
+}
+
+/** Le barre sotto il cursore: quante regioni sono passate di mano ogni
+ *  giorno. Dicono dove vale la pena andare a guardare. Due copie: quella
+ *  accesa si scopre col cursore (CSS, --p), senza ridisegnare niente. */
+function _drawTrack() {
+  const days = eventsPerDay(), range = historyRange();
+  if (!_active || !days || !range) return;
+  const w = _ui.past.clientWidth, h = _ui.past.clientHeight, r = window.devicePixelRatio || 1;
+  if (!w) return;
+  const step = Math.max(2, w / days.length), n = Math.floor(w / step);
+  const sums = Array.from({ length: n }, (_, i) => {
+    const a = Math.floor(i / n * days.length), b = Math.max(a + 1, Math.floor((i + 1) / n * days.length));
+    let s = 0;
+    for (let k = a; k < b; k++) s += days[k];
+    return s / (b - a);
+  });
+  // Il tetto è il 98° percentile: un giorno fuori scala schiaccerebbe gli altri.
+  const top = [...sums].sort((a, b) => a - b)[Math.floor(n * 0.98)] || 1;
+  const css = getComputedStyle(_bar);
+  for (const [cv, color] of [[_ui.past, css.getPropertyValue('--tm-bar-off')], [_ui.done, css.getPropertyValue('--tm-gold')]]) {
+    cv.width = Math.round(w * r);
+    cv.height = Math.round(h * r);
+    const ctx = cv.getContext('2d');
+    ctx.scale(r, r);
+    ctx.fillStyle = color.trim();
+    sums.forEach((v, i) => { const bh = Math.max(1, Math.min(1, v / top) * h); ctx.fillRect(i * step, h - bh, Math.max(1, step - 1), bh); });
+  }
+  // I mesi, quanti ce ne stanno; a gennaio l'anno.
+  const span = range.max - range.min, every = [1, 2, 3, 6].find(k => w / (span / (30.4 * DAY_MS)) * k > 46) || 12;
+  const out = [], d = new Date(range.min);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(1);
+  for (d.setMonth(d.getMonth() + 1); d.getTime() < range.max; d.setMonth(d.getMonth() + 1)) {
+    const m = d.getMonth();
+    if (m % every) continue;
+    const x = (d.getTime() - range.min) / span * 100;
+    if (x > 97) continue;
+    out.push(`<span style="left:${x.toFixed(2)}%"${m ? '' : ' class="is-year"'}>${escapeHtml(m ? d.toLocaleDateString(undefined, { month: 'short' }) : String(d.getFullYear()))}</span>`);
+  }
+  _bar.querySelector('.wp-tm-months').innerHTML = out.join('');
+}
+
+// ==================== LINK E IMMAGINE ====================
+
+// In movimento al massimo una volta al secondo: Safari lancia un errore dopo
+// 100 replaceState in 30 secondi.
+let _urlAt = 0;
+function _syncUrl(moving) {
+  if (moving && Date.now() - _urlAt < 1000) return;
+  _urlAt = Date.now();
   const url = new URL(window.location.href);
-  url.searchParams.set('tm', String(Math.round(ts)));
-  // history.state e non null: la voce può essere la sentinella del tasto
-  // Indietro (backNav.js), e azzerarne lo stato la renderebbe anonima.
-  // WarEra+: nello sfondo di Wallpaper Engine la pagina è un file:// e lì
-  // replaceState verso un altro URL lancia (shared/wallpaper.js): l'URL non
-  // è un dato che conti, si salta.
+  url.searchParams.set('tm', String(Math.round(_ts)));
+  // history.state e non null: la voce può essere la sentinella di backNav.js.
   try { history.replaceState(history.state, '', url); } catch { /* file:// */ }
 }
-
 function _clearUrl() {
   const url = new URL(window.location.href);
   if (!url.searchParams.has('tm')) return;
@@ -882,528 +706,21 @@ function _clearUrl() {
   try { history.replaceState(history.state, '', url); } catch { /* file:// */ }
 }
 
-// _applyToken: ogni chiamata a _fetchAndRender si prende un numero
-// incrementale, e scarta il proprio risultato se nel frattempo ne è
-// partita una più recente (arrivata prima o dopo non importa: quello che
-// conta è "sono ancora l'ultima richiesta partita?").
-let _applyToken = 0;
-
-// Nucleo: fetch + rendering sulla mappa dedicata, SENZA toccare
-// slider/label/URL — il chiamante decide QUANDO riflettere la nuova
-// posizione nell'interfaccia (vedi _applyAt sotto per l'uso interattivo,
-// _playLoop per l'autoplay). Ritorna true se il rendering è stato
-// applicato, false se scartato (superato o fetch fallita).
-/* WarEra+: la riproduzione IN LOCALE. Prima ogni fotogramma del playback
-   (ogni 150 ms) chiedeva /region-history/at al server e aspettava: con una
-   risposta lenta il fotogramma dopo recuperava il tempo perso con un salto
-   lungo, e la mappa andava a strappi, con le conquiste animate di un
-   intervallo che la mappa aveva già superato. Ma gli eventi di passaggio
-   di mano sono già tutti in memoria (_eventsSorted, una fetch per sessione)
-   e il server non fa altro che applicarli alla fotografia di partenza —
-   verificato: fotografia del server + eventi in mezzo = fotografia del
-   server, zero differenze su 726 regioni a 20 e 60 giorni di distanza.
-   Quindi andando AVANTI da un fotogramma già mostrato si applicano gli
-   eventi in (ultimo, ts] e basta: niente rete, niente attese. Indietro, o
-   senza eventi caricati, si chiede al server come prima. */
-function _localRegionsAt(ts) {
-  if (!_lastRegions || !_eventsSorted || _lastRenderedTs == null || ts < _lastRenderedTs) return null;
-  const ev = _eventsSorted;
-  let lo = 0, hi = ev.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (ev[mid].ts <= _lastRenderedTs) lo = mid + 1; else hi = mid; }
-  const out = { ..._lastRegions };
-  for (let i = lo; i < ev.length && ev[i].ts <= ts; i++) out[ev[i].regionId] = ev[i].toCountry;
-  return out;
-}
-
-/* WarEra+ in riproduzione la gran parte dei fotogrammi (uno ogni 60 ms)
-   non cambia nessun proprietario: classifica (un innerHTML con cento
-   bandiere), frecce delle battaglie e legami della nazione selezionata si
-   rifanno solo quando qualcosa è passato di mano o è cambiato il giorno.
-   Fermi, o trascinando, si rifà tutto come prima. */
-let _sideDay = null;
-
-async function _fetchAndRender(ts) {
-  const token = ++_applyToken;
-  try {
-    const local = _localRegionsAt(ts);
-    const { regions } = local ? { regions: local } : await fetchRegionHistoryAtViaCache(ts);
-    if (token !== _applyToken) return false; // superata da una richiesta più recente, scartata
-    _lastRegions = regions;
-    const changed = renderTimeMachineFrame(regions, _buildLabelEntries(regions));
-    // WarEra+: i passaggi di mano fra il fotogramma di prima e questo, come
-    // lampi dalla capitale del conquistatore (timeMachineConquest.js).
-    // Solo in avanti, e il modulo stesso si limita sui salti lunghi.
-    if (_lastRenderedTs != null && _eventsSorted) animateConquests(_eventsSorted, _lastRenderedTs, ts);
-    // WarEra+: e ingressi/uscite dai blocchi d'alleanza nello stesso intervallo.
-    if (_lastRenderedTs != null) animateAlliances(_lastRenderedTs, ts);
-    _lastRenderedTs = ts;
-    const giorno = dayKey(ts);
-    if (!_playing || changed || giorno !== _sideDay) {
-      _sideDay = giorno;
-      // WarEra+: le battaglie del giorno, se quel giorno è già in memoria; se
-      // non lo è (durante il playback non si scarica) via le frecce, invece di
-      // lasciare quelle di un altro giorno.
-      const giornoFrame = cachedDay(giorno);
-      setTimeMachineBattles(giornoFrame?.battles || null, regions, _focusId);
-      _updateStandings(regions);
-      _updateFocus(ts);
-    }
-    return true;
-  } catch (err) {
-    console.warn('WarEra+ time machine: ricostruzione fallita:', err.message);
-    _notifyHistoryError();
-    return false;
-  }
-}
-
-// BUG FIX (segnalato dall'utente: col server di cache giù la time machine
-// resta "de facto inutilizzabile" e NON esce alcun errore). Lo storico
-// regioni è calcolato solo dal server di cache (nessun fallback diretto
-// possibile, vedi cacheClient.js): quando risponde a metà (es. nginx serve un
-// /range stale ma /at fallisce) la mappa restava vuota senza segnale. Qui un
-// toast visibile, throttlato per non spammare durante il playback/scrub.
-let _lastErrorToastAt = 0;
-function _notifyHistoryError() {
-  const now = Date.now();
-  if (now - _lastErrorToastAt < 8000) return;
-  _lastErrorToastAt = now;
-  showToast(t('tm_server_offline'), 'warning');
-}
-
-// Uso interattivo (trascinamento/frecce/salto evento/deep-link): riflette
-// SUBITO la nuova posizione nell'interfaccia (slider/label/URL) — per un
-// singolo movimento lo scarto rispetto al rendering (che arriva un attimo
-// dopo, via fetch) è impercettibile, esattamente come uno slider normale.
-async function _applyAt(ts) {
-  _label.textContent = _fmtDate(ts);
-  _dayLabel.textContent = _fmtDay(ts);
-  _syncDateInput(ts);
-  _updateClock(ts);
-  _syncUrl(ts);
-  _scheduleDay(ts);
-  return await _fetchAndRender(ts);
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// La giornata storica (patti, guerre, nemico giurato, battaglie aperte).
-//
-// UNA fetch per giorno FERMATO, mai una per fotogramma: durante un playback
-// lo slider attraversa centocinquanta giorni, e il pannello che questi dati
-// riempiono nessuno lo legge mentre scorre. Quindi niente durante il play, e
-// mezzo secondo di quiete dopo un trascinamento.
-// ─────────────────────────────────────────────────────────────────────────
-const DAY_DEBOUNCE_MS = 500;
-
-function _scheduleDay(ts) {
-  const giorno = dayKey(ts);
-  if (giorno === _dayShown && cachedDay(giorno) !== undefined) { _renderDay(giorno); return; }
-  clearTimeout(_dayTimer);
-  if (_playing) return;
-  _dayTimer = setTimeout(() => {
-    if (!_active) return;
-    _dayShown = giorno;
-    // Quello che c'e' gia' si disegna subito; il resto quando arriva, e
-    // solo se nel frattempo l'utente non si e' spostato altrove.
-    _renderDay(giorno);
-    fetchDay(giorno).then(() => { if (_active && _dayShown === giorno) _renderDay(giorno); });
-  }, DAY_DEBOUNCE_MS);
-}
-
-function _renderDay(giorno) {
-  _updateDayBattles(giorno);
-  // WarEra+: il giorno è arrivato, le sue battaglie diventano frecce.
-  if (_slider && dayKey(Number(_slider.value)) === giorno) setTimeMachineBattles(cachedDay(giorno)?.battles || null, _lastRegions, _focusId);
-  // Nazione selezionata: si riempie da se' quando i dati arrivano, senza
-  // chiedere all'utente di ricliccare.
-  if (_focusId && dayKey(Number(_slider.value)) === giorno) _updateFocus(Number(_slider.value));
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// Etichette: dove cade ciascuna (regionId sotto al punto fisso della
-// label) si calcola UNA SOLA VOLTA per sessione (posizione fissa, non
-// cambia mai) — poi ad ogni mossa dello slider basta un lookup O(1) per
-// sapere quale nazione mostrare in quel punto. A differenza della vecchia
-// versione, questa NON muta più state.labelsData (che appartiene alla
-// mappa principale, mai toccata ora): produce un array indipendente che
-// timeMachineMap.js si limita a disegnare sul proprio canvas dedicato —
-// niente più backup/ripristino alla chiusura.
-// ─────────────────────────────────────────────────────────────────────────
-function _pointInRing(pt, ring) {
-  const [x, y] = pt;
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-function _pointInPolygon(pt, rings) {
-  // rings[0] = contorno esterno, i successivi = buchi (regola even-odd: un
-  // punto dentro un buco esce fuori dalla forma).
-  let inside = false;
-  for (const ring of rings) if (_pointInRing(pt, ring)) inside = !inside;
-  return inside;
-}
-function _pointInFeature(pt, geometry) {
-  if (!geometry) return false;
-  if (geometry.type === 'Polygon') return _pointInPolygon(pt, geometry.coordinates);
-  if (geometry.type === 'MultiPolygon') return geometry.coordinates.some(poly => _pointInPolygon(pt, poly));
-  return false;
-}
-
-function _ensureLabelRegionMap() {
-  if (_labelRegionId || !state.labelsData?.length || !state.baseGeoJSON?.features) return;
-  _labelRegionId = new Map();
-
-  // Raggruppa le regioni per countryId ATTUALE una sola volta — ogni label
-  // si trova per costruzione dentro il territorio OGGI del proprio paese,
-  // quindi basta testare contro le (poche) regioni di QUEL paese invece che
-  // contro tutte le migliaia di regioni del mondo.
-  const regionsByCountry = new Map();
-  state.baseGeoJSON.features.forEach(f => {
-    const cId = f.properties?.countryId;
-    if (!cId) return;
-    if (!regionsByCountry.has(cId)) regionsByCountry.set(cId, []);
-    regionsByCountry.get(cId).push(f);
-  });
-
-  state.labelsData.forEach((label, idx) => {
-    const cId = label.properties?.countryId;
-    const pt = label.coordinates;
-    if (!cId || !pt) return;
-    const candidates = regionsByCountry.get(cId) || [];
-    const hit = candidates.find(f => _pointInFeature(pt, f.geometry));
-    if (hit?.properties?.regionId) _labelRegionId.set(idx, hit.properties.regionId);
-  });
-}
-
-// BUG FIX (segnalato dall'utente: "nella time machine i nomi delle nazioni
-// risultano più scuri rispetto alla mappa base"). Qui si usava
-// state.nationBaseColorMap come colore del TESTO, ma quello è il colore di
-// RIEMPIMENTO del poligono: è pensato per stare sotto a un'etichetta, non
-// per essere l'etichetta. La mappa base infatti disegna i nomi con
-// `label.properties.textColor` (vedi labels.js:drawLabels), che è una
-// versione schiarita dello stesso colore. Misurato su 188 label:
-// luminanza media 190 per textColor contro 43 per il colore base — 4,4
-// volte più scuro, esattamente lo scarto che si vedeva.
-//
-// Il textColor però appartiene alla nazione che possiede quel punto OGGI:
-// per un istante storico in cui la regione era di qualcun altro serve il
-// textColor di QUELLA nazione. Si costruisce quindi una volta sola una
-// mappa countryId -> textColor leggendola dalle label esistenti (ogni
-// nazione ne ha almeno una), e per le poche nazioni che non compaiono in
-// nessuna label si schiarisce il colore base fino alla stessa luminanza
-// che la mappa base usa per il testo.
-// La schiaritura sta in diplomacy/gameColors.js (lightenForLabel): dalla
-// v0.27 serve anche alla mappa base.
-let _textColorByCountry = null;
-
-function _ensureTextColorMap() {
-  if (_textColorByCountry) return;
-  _textColorByCountry = new Map();
-  for (const label of state.labelsData || []) {
-    const id = label.properties?.countryId;
-    const color = label.properties?.textColor;
-    if (id && color && !_textColorByCountry.has(id)) _textColorByCountry.set(id, color);
-  }
-}
-
-// Ritorna [{ coordinates, countryName, textColor }] per il frame corrente
-// — sola lettura di state.labelsData, nessuna mutazione.
-function _buildLabelEntries(regionsMap) {
-  _ensureLabelRegionMap();
-  _ensureTextColorMap();
-  if (!_labelRegionId || !state.labelsData?.length) return [];
-
-  return state.labelsData.map((label, idx) => {
-    const regionId = _labelRegionId.get(idx);
-    const fallbackCountryId = label.properties.countryId;
-    const historicalCountryId = regionId && Object.prototype.hasOwnProperty.call(regionsMap, regionId)
-      ? regionsMap[regionId]
-      : fallbackCountryId; // punto non ricadeva in nessuna regione nota (raro): resta il dato live
-    const nation = state.nationMap.get(historicalCountryId);
-    const textColor = _textColorByCountry.get(historicalCountryId)
-      || lightenForLabel(state.nationBaseColorMap.get(historicalCountryId))
-      || label.properties.textColor;
-    return {
-      coordinates: label.coordinates,
-      countryName: nation?.name || label.properties.countryName,
-      textColor,
-    };
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// WarEra+ — La nazione selezionata (richiesta dell'utente: «cliccando sulla
-// nazione mi dia i dati che ho in quel giorno, e la diplomazia relativa, in
-// modo che posso vedere la diplomazia cambiare mentre il tempo va avanti»).
-//
-// Prima era un popup attaccato al punto cliccato, che si chiudeva a ogni
-// mossa dello slider: andava bene per UN giorno fermo, non per guardare una
-// nazione attraverso il tempo. Ora un click SELEZIONA: una scheda fissa in
-// basso a sinistra segue la nazione giorno dopo giorno (playback compreso),
-// e la mappa si ricolora sulla sua diplomazia di quel giorno — la vedi
-// cambiare mentre il tempo scorre. Click sul mare, ✕ o Esc la deselezionano.
-//
-// Costo: la giornata storica (/day-history, 7-15 KB gzip) si chiede anche
-// durante il play, ma SOLO con una nazione selezionata, con tre giorni di
-// anticipo, e senza che il playback aspetti mai la rete. Senza selezione
-// resta la regola di prima: una fetch per giorno fermato.
-//
-// Finché il giorno nuovo non è arrivato la mappa tiene i colori del giorno
-// prima invece di spegnersi: un lampo grigio a ogni giorno si leggerebbe
-// come "ha perso tutti gli alleati".
-// ─────────────────────────────────────────────────────────────────────────
-let _focusEl = null;
-let _focusId = null;      // countryId selezionato
-let _focusRegion = null;  // regione cliccata, per la riga "sua dal —"
-const DAY_MS = 24 * 60 * 60 * 1000;
-const PREFETCH_DAYS = 3;
-
-function _onHistoricalClick(e) {
-  if (!e.features?.length || !_lastRegions) return;
-  const regionId = e.features[0].properties?.regionId;
-  const countryId = regionId ? _lastRegions[regionId] : null;
-  if (!countryId || !state.nationMap.get(countryId)) { _clearFocus(); return; }
-  _setFocus(countryId, regionId);
-}
-
-function _setFocus(countryId, regionId = null) {
-  _focusId = countryId;
-  _focusRegion = regionId;
-  trackEvent('time-machine-focus');
-  // Come Esc: Indietro toglie prima la nazione evidenziata, poi chiude.
-  pushBack('tm/focus', _clearFocus, () => !!_focusId);
-  _updateFocus(Number(_slider.value));
-  _redrawDayBattles();
-  // Le alleanze arrivano con una fetch per sessione (vedi
-  // timeMachineAlliances.js): alla prima selezione, e poi si ridisegna.
-  loadAllianceHistory().then(ok => { if (ok && _focusId) _updateFocus(Number(_slider.value)); });
-}
-
-function _clearFocus() {
-  _focusId = null;
-  _focusRegion = null;
-  dropBack('tm/focus');
-  if (_focusEl) _focusEl.classList.remove('visible');
-  document.body.classList.remove('wp-tm-has-focus');
-  setTimeMachineFocus(null);
-  clearTimeMachineLinks();
-  _redrawDayBattles();
-}
-
-/* Le frecce delle battaglie dipendono anche dalla selezione (con una
-   nazione a fuoco solo le sue, senza le più pesanti del giorno): si
-   rifanno quando la selezione cambia. Mai a time machine chiusa — la
-   chiusura passa da _clearFocus dopo aver già spento le frecce. */
-function _redrawDayBattles() {
-  if (!_active || !_slider || !_lastRegions) return;
-  setTimeMachineBattles(cachedDay(dayKey(Number(_slider.value)))?.battles || null, _lastRegions, _focusId);
-}
-
-/** Chiamata a ogni fotogramma applicato (_fetchAndRender) e quando arriva
- *  un giorno: aggiorna scheda e colori per l'istante `ts`. */
-function _updateFocus(ts) {
-  if (!_focusId || !_active) return;
-  const giorno = dayKey(ts);
-  const dati = cachedDay(giorno);
-  if (dati === undefined) {
-    fetchDay(giorno).then(() => {
-      if (_focusId && dayKey(Number(_slider.value)) === giorno) _updateFocus(Number(_slider.value));
-    });
-  }
-  if (_playing) {
-    for (let k = 1; k <= PREFETCH_DAYS; k++) {
-      const g = dayKey(ts + k * DAY_MS);
-      if (cachedDay(g) === undefined) fetchDay(g);
-    }
-  }
-
-  const fuori = dati && fuoriPortata(dati, giorno);
-  const d = !fuori ? dati?.diplomacy?.get(_focusId) : null;
-  // Le alleanze hanno il loro registro, completo dal lancio del gioco:
-  // valgono anche prima dell'archivio della diplomazia (13 aprile 2026).
-  const al = alliancesAt(_focusId, ts);
-  const alleati = al?.tipo === 'blocco' ? (al.membri || []) : (al?.alleati || []);
-  const coloreAlleati = al?.tipo === 'blocco' ? BORDER_COLORS.ALLIANCE : COLORS.ALLY_DIRECT;
-  const base = { self: _focusId, allies: alleati, alliesColor: coloreAlleati };
-  if (d) {
-    setTimeMachineFocus({ ...base, wars: d.wars, pacts: d.pacts, sworn: d.sworn });
-    // WarEra+: gli stessi legami come archi dalla sua capitale di quel giorno.
-    setTimeMachineLinks({ self: _focusId, wars: d.wars, pacts: d.pacts, sworn: d.sworn }, _lastRegions);
-  } else if (dati !== undefined) {
-    setTimeMachineFocus(base);
-    clearTimeMachineLinks();
-  }
-  // dati === undefined: si tengono i colori del giorno prima (vedi testa).
-
-  _renderFocus(ts, giorno, dati, d, fuori, al);
-}
-
-/** Bandiera + nome, cliccabile: seleziona quella nazione. */
-function _chip(countryId) {
-  const n = state.nationMap.get(countryId);
-  const code = n?.code?.toLowerCase();
-  const flag = code ? `<img src="https://media.warera.io/images/flags/${code}.svg?v=16" alt="" />` : '';
-  return `<button type="button" class="wp-tm-focus-chip" data-cid="${escapeHtml(countryId)}">${flag}${escapeHtml(_nomeDi(countryId))}</button>`;
-}
-
-function _gruppo(label, ids, colore, vuoto = '') {
-  if (!ids?.length && !vuoto) return '';
-  const corpo = ids?.length
-    ? `<div class="wp-tm-focus-chips">${ids.map(_chip).join('')}</div>`
-    : `<div class="wp-tm-focus-dim">${escapeHtml(vuoto)}</div>`;
-  return `<div class="wp-tm-focus-group">
-      <div class="wp-tm-focus-lab"><span class="wp-tm-focus-dot" style="background:${colore}"></span>${escapeHtml(label)}${ids?.length ? ` · ${ids.length}` : ''}</div>
-      ${corpo}
-    </div>`;
-}
-
-function _renderFocus(ts, giorno, dati, d, fuori, al) {
-  if (!_focusEl) {
-    _focusEl = document.createElement('div');
-    _focusEl.id = 'wp-tm-focus';
-    _focusEl.addEventListener('click', (ev) => {
-      if (ev.target.closest('.wp-tm-focus-close')) { _clearFocus(); return; }
-      const chip = ev.target.closest('.wp-tm-focus-chip');
-      if (chip?.dataset.cid) _setFocus(chip.dataset.cid);
-    });
-    document.body.appendChild(_focusEl);
-  }
-  const nation = state.nationMap.get(_focusId);
-  const code = nation?.code?.toLowerCase();
-  const flag = code ? `<img class="wp-tm-popup-flag" src="https://media.warera.io/images/flags/${code}.svg?v=16" alt="" />` : '';
-
-  // Quante regioni aveva IN QUEL MOMENTO: dall'ownership del fotogramma.
-  let regioni = 0;
-  for (const cid of Object.values(_lastRegions || {})) if (cid === _focusId) regioni += 1;
-
-  // "Sua dal —" solo se la regione cliccata e' ancora sua in questo istante.
-  let sinceHtml = '';
-  if (_focusRegion && _lastRegions?.[_focusRegion] === _focusId) {
-    const since = _ownedSince(_focusRegion, ts);
-    const nomeReg = state.regionData?.[_focusRegion]?.name;
-    if (since != null) sinceHtml = `<div class="wp-tm-focus-dim">${nomeReg ? `${escapeHtml(nomeReg)} · ` : ''}${escapeHtml(t('tm_since', { date: _fmtDate(since) }))}</div>`;
-  }
-
-  const stats = [`<span><strong>${regioni}</strong> ${escapeHtml(t('tm_focus_regions'))}</span>`];
-
-  // WarEra+: chi era presidente quel giorno (vedi _presidentAt).
-  _ensurePresidents();
-  const pres = _presidentAt(_focusId, ts);
-  const presHtml = pres
-    ? `<div class="wp-tm-focus-dim">👤 ${escapeHtml(t('tm_focus_president'))}: <strong>${escapeHtml(pres.name || `#${String(pres.id).slice(-6)}`)}</strong></div>`
-    : '';
-  if (d?.wealth != null) stats.push(`<span><strong>${_fmtCompatto(d.wealth)}</strong> ${escapeHtml(t('tm_focus_treasury'))}</span>`);
-
-  // L'alleanza, nella forma del sistema in vigore quel giorno. Senza dati
-  // (server vecchio, o prima del lancio del gioco) la sezione non c'e'.
-  let allHtml = '';
-  if (al?.tipo === 'blocco') {
-    if (!al.id) allHtml = _gruppo(t('tm_focus_alliance'), [], BORDER_COLORS.ALLIANCE, t('tm_focus_no_alliance'));
-    else {
-      const allora = al.allora ? ` <span class="wp-tm-focus-dim">${escapeHtml(t('tm_focus_then', { name: al.allora }))}</span>` : '';
-      allHtml = `<div class="wp-tm-focus-group">
-          <div class="wp-tm-focus-lab"><span class="wp-tm-focus-dot" style="background:${BORDER_COLORS.ALLIANCE}"></span>${escapeHtml(t('tm_focus_alliance'))} · ${al.membri.length + 1}</div>
-          <div class="wp-tm-focus-allname"><strong>${escapeHtml(al.nome || '—')}</strong>${allora}</div>
-          ${al.membri.length ? `<div class="wp-tm-focus-chips">${al.membri.map(_chip).join('')}</div>` : ''}
-        </div>`;
-    }
-  } else if (al?.tipo === 'bilaterale') {
-    allHtml = _gruppo(t('tm_focus_allies'), al.alleati, COLORS.ALLY_DIRECT, t('tm_focus_no_allies'));
-  }
-
-  let dipl;
-  if (fuori) dipl = `<div class="wp-tm-focus-dim">${escapeHtml(t('tm_day_out_of_range'))}</div>`;
-  else if (dati === undefined) dipl = '<div class="wp-tm-focus-dim">…</div>';
-  else if (!d) dipl = '';
-  else {
-    dipl = _gruppo(t('tm_day_wars'), d.wars, COLORS.WAR_DIRECT, t('tm_day_no_wars'))
-      + _gruppo(t('tm_day_sworn'), d.sworn ? [d.sworn] : [], COLORS.SWORN_ENEMY)
-      + _gruppo(t('tm_day_pacts'), d.pacts, COLORS.DEFENSIVE_PACT);
-  }
-
-  // Le battaglie aperte quel giorno in cui c'era lei, da una parte o dall'altra.
-  let battHtml = '';
-  if (code && dati?.battles && !fuoriPortata(dati, giorno, 'battles')) {
-    const sue = dati.battles.filter(b => b.attackerCode === code || b.defenderCode === code);
-    const righe = sue.slice(0, 6).map(b => {
-      const attacca = b.attackerCode === code;
-      const altro = attacca ? b.defenderName : b.attackerName;
-      return `<div class="wp-tm-focus-batt">${attacca ? '⚔' : '🛡'} ${escapeHtml(altro || '—')}</div>`;
-    }).join('');
-    const resto = sue.length > 6 ? `<div class="wp-tm-focus-dim">+${sue.length - 6}</div>` : '';
-    battHtml = `<div class="wp-tm-focus-group">
-        <div class="wp-tm-focus-lab">${escapeHtml(t('tm_day_battles'))}${sue.length ? ` · ${sue.length}` : ''}</div>
-        ${sue.length ? righe + resto : `<div class="wp-tm-focus-dim">${escapeHtml(t('tm_day_no_battles'))}</div>`}
-      </div>`;
-  }
-
-  _focusEl.innerHTML = `
-    <div class="wp-tm-focus-head">
-      ${flag}<span class="wp-tm-popup-name">${escapeHtml(nation?.name || _focusId)}</span>
-      <button type="button" class="wp-tm-focus-close" aria-label="${escapeHtml(t('tm_focus_close'))}" title="${escapeHtml(t('tm_focus_close'))}">✕</button>
-    </div>
-    <div class="wp-tm-focus-day">${escapeHtml(_fmtDate(ts))}</div>
-    ${sinceHtml}
-    <div class="wp-tm-focus-stats">${stats.join('')}</div>
-    ${presHtml}
-    ${allHtml}
-    ${dipl}
-    ${battHtml}
-    <div class="wp-tm-focus-hint">${escapeHtml(t('tm_focus_hint'))}</div>`;
-  _focusEl.classList.add('visible');
-  // Su telefono la classifica, se aperta, si accorcia per finire sopra la
-  // scheda invece di esserne coperta (vedi shell.css).
-  document.body.classList.add('wp-tm-has-focus');
-}
-
-/** Il nome di una nazione da un id, per le liste del popup. Se non la
- *  conosciamo resta l'id: e' brutto ma e' vero. */
-function _nomeDi(countryId) {
-  return state.nationMap.get(countryId)?.name || String(countryId);
-}
-
-
-// ─────────────────────────────────────────────────────────────────────────
-// Share (📤): esporta "quel momento" come PNG — la cattura vera e propria
-// (mappa + etichette, workaround preserveDrawingBuffer) vive in
-// timeMachineMap.js, che possiede i due canvas; qui solo la UX di
-// condivisione/download.
-// ─────────────────────────────────────────────────────────────────────────
-async function _shareScreenshot() {
+async function _share() {
   const canvas = await captureFrame();
-  if (!canvas) { showToast(t('tm_screenshot_failed'), 'warning'); return; }
-
-  canvas.toBlob(async (blob) => {
-    if (!blob) { showToast(t('tm_screenshot_failed'), 'warning'); return; }
-    const ts = Number(_slider.value);
-    const filename = `warera-time-machine-${_fmtDateForFilename(ts)}.png`;
-    const file = new File([blob], filename, { type: 'image/png' });
-    trackEvent('time-machine-share', { method: (navigator.canShare && navigator.canShare({ files: [file] })) ? 'share-sheet' : 'download' });
-
-    // Web Share API (mobile e alcuni desktop): apre il pannello di
-    // condivisione nativo del sistema — quello che l'utente ha chiesto
-    // ("un tasto share"). Se non disponibile o l'utente annulla, ricade su
-    // un download diretto: la PNG resta comunque ottenuta.
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'WarEra+ Time Machine', text: _fmtDate(ts) });
-        return;
-      } catch (err) {
-        if (err?.name === 'AbortError') return; // utente ha annullato la condivisione, non è un errore
-        // altro errore (raro): ricadi sul download sotto
-      }
-    }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
+  const blob = canvas && await new Promise(r => canvas.toBlob(r, 'image/png'));
+  if (!blob) { showToast(t('tm_screenshot_failed'), 'warning'); return; }
+  const name = `warera-time-machine-${_dateValue(_ts)}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  const sheet = Boolean(navigator.canShare?.({ files: [file] }));
+  trackEvent('time-machine-share', { method: sheet ? 'share-sheet' : 'download' });
+  if (sheet) {
+    try { await navigator.share({ files: [file], title: 'WarEra+ Time Machine', text: _fmtDay(_ts) }); return; }
+    catch (err) { if (err?.name === 'AbortError') return; /* altrimenti si scarica */ }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

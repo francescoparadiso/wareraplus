@@ -50,7 +50,7 @@ const LYR_DASH = 'wp-tm-battles-dash';
 const LYR_TARGET = 'wp-tm-battles-target';
 const COLOR = '#ff7b39';
 const MIN_ARC_DEG = 0.8;
-const TOP_N = 8;           // = DAY_BATTLES_TOP in timeMachine.js
+const TOP_N = 8;           // = BATTLES_TOP in timeMachinePanel.js
 
 const DASH_SEQ = [
   [0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0],
@@ -127,7 +127,9 @@ function tick(now) {
   const map = getTimeMachineMap();
   if (!_has || !state.timeMachineActive || !map?.getLayer(LYR_DASH) || !animationsOn()) return;
   const step = Math.floor(now / DASH_STEP_MS) % DASH_SEQ.length;
-  if (step !== _step) {
+  // In riproduzione è il tempo a muoversi: trattini fermi, e la mappa si
+  // ridisegna solo quando cambia qualcosa (conta sui telefoni).
+  if (step !== _step && !state.timeMachinePlaying) {
     _step = step;
     map.setPaintProperty(LYR_DASH, 'line-dasharray', DASH_SEQ[step]);
   }

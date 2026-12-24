@@ -722,12 +722,14 @@ function goToDetail(type, id) {
     return;
   }
   if (type === 'nation') {
-    state.selectedCountryId = id;
+    if (!state.timeMachineActive) state.selectedCountryId = id;
     lastSelectedCountryId = id;
     renderMap();
     const label = state.labelsData?.find(l => l.properties?.countryId === id);
     if (label && state.map) state.map.flyTo({ center: label.coordinates, zoom: Math.max(state.map.getZoom(), 3) });
-    import('../panel/countryPanel.js').then(m => m.selectNationInPanel(id)).catch(() => {});
+    // WarEra+: nel passato si segue lei a quella data.
+    if (state.timeMachineActive) state.timeMachineSelect?.(id);
+    else import('../panel/countryPanel.js').then(m => m.selectNationInPanel(id)).catch(() => {});
   } else {
     setColoringMode('blocs');
     state.selectedBlocId = id;
@@ -753,8 +755,7 @@ function buildBottombar() {
   timeMachineTab.appendChild(iconEl('history'));
   timeMachineTab.appendChild(regSpan('timeMachine'));
   timeMachineTab.addEventListener('click', () => {
-    // Vedi desktopMenuBar: la mappa dedicata della time machine finirebbe
-    // sotto una sub-view aperta (Political/Statistiche/Eco). Chiudila prima.
+    // Vedi desktopMenuBar: finirebbe sotto una sezione aperta. Chiudila prima.
     closeAnySubview();
     document.getElementById('wp-time-machine-btn')?.click();
   });
@@ -923,12 +924,14 @@ function pinToggle(type, id, meta) {
 }
 function selectNation(n) {
   closeAnySubview();
-  state.selectedCountryId = n._id;
+  if (!state.timeMachineActive) state.selectedCountryId = n._id;
   lastSelectedCountryId = n._id;
   renderMap();
   const label = state.labelsData?.find(l => l.properties?.countryId === n._id);
   if (label && state.map) state.map.flyTo({ center: label.coordinates, zoom: Math.max(state.map.getZoom(), 3) });
-  import('../panel/countryPanel.js').then(m => m.selectNationInPanel(n._id)).catch(() => {});
+  // WarEra+: nel passato si segue lei a quella data.
+  if (state.timeMachineActive) state.timeMachineSelect?.(n._id);
+  else import('../panel/countryPanel.js').then(m => m.selectNationInPanel(n._id)).catch(() => {});
   trackEvent('search-nation', { query: n.name.toLowerCase(), found: true, source: 'mobile' });
   closeSearchOverlay();
 }

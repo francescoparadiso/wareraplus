@@ -1255,15 +1255,23 @@ wareraPlus/
     │   ├── newsView.js         ← vista "News": lo STESSO materiale del ticker, completo,
     │   │                         fermo e raggruppato per categoria. Zero fetch nuove —
     │   │                         riusa getNewsGroups() del ticker.
-    │   ├── timeMachine.js      ← ownership storica delle regioni a uno slider temporale
-    │   │                         (dati dal server: keyframe + replay lato VPS). Scope
-    │   │                         volutamente ridotto: solo ownership + nome + bandiera.
-    │   │                         Deep-link ?tm=<epoch ms>.
-    │   │                         Il PLAYBACK in avanti si ricostruisce IN LOCALE
-    │   │                         (fotogramma precedente + eventi in mezzo, già in
-    │   │                         memoria): zero richieste, fluido, conquiste in
-    │   │                         sincrono. Verificato identico a /region-history/at.
-    │   │                         Velocità ¼x ½x 1x 2x 3x giorni/secondo, si parte a ½x.
+    │   ├── timeMachine.js      ← la time machine: barra in basso, riproduzione, selezione,
+    │   │                         ?tm=<epoch ms>. Dal 2026-12-24 sta SULLA mappa principale
+    │   │                         (prima ne apriva una seconda) e non aspetta più il server:
+    │   │                         la storia è tutta in memoria, quindi trascinare e riprodurre
+    │   │                         non fanno richieste. ⚠️ Qualunque cambio di vista passa da
+    │   │                         state.timeMachineExit: una vista nuova che non usa
+    │   │                         setColoringMode / setMapSource deve chiamarlo.
+    │   ├── timeMachineHistory.js ← NUOVO — la storia delle regioni in memoria: fotografia
+    │   │                         iniziale (/region-history/at?ts=0) + ~15.800 eventi, con un
+    │   │                         cursore che va avanti e indietro. Dà solo le regioni
+    │   │                         CAMBIATE: la mappa ridipinge quelle. Verificato identico
+    │   │                         a /region-history/at.
+    │   ├── timeMachinePanel.js ← NUOVO — il pannello a destra nel passato: classifica del
+    │   │                         territorio (con variazione a 7 giorni), battaglie del
+    │   │                         giorno, scheda della nazione selezionata. Stesso guscio
+    │   │                         (.wp-panel) di quello di oggi.
+    │   ├── timeMachineI18n.js  ← NUOVO — i testi propri della time machine, 9 lingue.
     │   ├── timeMachineDay.js   ← NUOVO — la giornata storica per la time machine
     │   │                         (/day-history): patti, guerre, nemico giurato nel
     │   │                         popup del click e battaglie aperte sotto la
@@ -1293,9 +1301,11 @@ wareraPlus/
     │   │                         spesse quanto il danno (o la potenza, nei giorni
     │   │                         importati). La regione la aggiunge /day-history in
     │   │                         lettura dall'archivio battaglie: c'è da luglio 2026.
-    │   ├── timeMachineMap.js   ← SECONDA mappa MapLibre dedicata e alleggerita (3 layer)
-    │   │                         usata dalla time machine; la principale viene nascosta,
-    │   │                         non toccata. timeMachine.js tiene tutta la logica.
+    │   ├── timeMachineMap.js   ← il disegno, sulla mappa principale: un riempimento e un
+    │   │                         bordo sopra le regioni, colorati con feature-state (niente
+    │   │                         setData, che ricalcola la geometria: era il blocco). Nasconde
+    │   │                         i livelli di oggi e li rimette uscendo. I nomi li disegna
+    │   │                         diplomacy/labels.js, con state.timeMachineLabels.
     │   ├── desktopMenuBar.js   ← barra menù desktop (Viste mappa / Approfondimenti /
     │   │                         Impostazioni, ricerca ⌘K, Preferiti)
     │   ├── mobileMenuBar.js    ← equivalente mobile (drawer)

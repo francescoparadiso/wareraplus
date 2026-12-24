@@ -37,10 +37,13 @@ const _inFlight = new Map();
 
 /** Il giorno italiano di un istante: la stessa griglia con cui il server
  *  scatta (02:00 italiane = cambio giorno di gioco). */
+const _fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
+let _hour = null, _hourDay = '';
 export function dayKey(ts) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date(ts));
+  // Chiesto a ogni fotogramma: un formattatore solo, e una risposta per ora.
+  const h = Math.floor(ts / 3600000);
+  if (h !== _hour) { _hour = h; _hourDay = _fmt.format(new Date(ts)); }
+  return _hourDay;
 }
 
 /** Quello che c'è già in memoria per quel giorno, senza chiedere niente.
@@ -100,6 +103,9 @@ export function fetchDay(day) {
       // riaprendo lo stesso giorno non si ripaga il timeout.
       console.warn('[time-machine] giornata storica non disponibile:', err.message);
       _cache.set(day, null);
+      // Ma non per sempre: un errore di un attimo lasciava quel giorno vuoto
+      // fino al ricaricamento della pagina.
+      setTimeout(() => { if (_cache.get(day) === null) _cache.delete(day); }, 60000);
       return null;
     })
     .finally(() => {

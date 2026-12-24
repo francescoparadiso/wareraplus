@@ -69,10 +69,9 @@ export function resumeMapBackgroundWork() {
   if (_depth === 0) return;   // resume senza pause: niente da ripristinare
   _depth--;
   if (_depth > 0) return;
-  // La time machine tiene la mappa principale nascosta dietro la sua e ha
-  // già fermato i pallini nave per conto suo: riavviarli qui li lascerebbe
-  // accesi sotto una mappa che nessuno vede, e la sua _deactivate() non
-  // saprebbe di doverli rifermare.
+  // La time machine ha già fermato i pallini nave per conto suo (nel passato
+  // non si mostrano): riavviarli qui li farebbe ricomparire, e la sua
+  // _deactivate() non saprebbe di doverli rifermare.
   if (!state.timeMachineActive) {
     resumeShipsDark();
     resumeShipsAntique();

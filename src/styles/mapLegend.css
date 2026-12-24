@@ -165,4 +165,4 @@ body.wp-no-motion .wp-bm-dot { transition: none; }
 
 /* La time machine disegna una mappa sua, coi soli colori delle nazioni: la
    scala della vista rimasta sotto non descriverebbe niente di ciò che si vede. */
-body:has(#wp-time-machine-panel.open) #legend-container { display: none; }
+body.wp-tm-open #legend-container { display: none; }

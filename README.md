@@ -32,7 +32,7 @@ Nasce dalla fusione di **Diplomacy View** (mappa) e **Political View**
                                           └──────────────────────────────┘
 ```
 
-Accanto a questo: **Time machine** (seconda mappa MapLibre dedicata,
+Accanto a questo: **Time machine** (sulla mappa principale,
 ownership storica delle regioni su slider), **ticker** delle notizie in cima
 alla mappa, **Preferiti**, **PWA installabile** e un **server di cache** su
 VPS che polla le API WarEra una volta per tutti.
@@ -308,11 +308,12 @@ Tutto quanto segue è nuovo di WarEra+ (dettagli in `CLAUDE.md`, file per file i
 - **News**: ticker in cima alla mappa (battaglie, elezioni, nuove guerre,
   sworn enemy, popolazione, tesoro, con tetto per categoria) e vista "News"
   che mostra lo stesso materiale completo e fermo, senza fetch aggiuntive.
-- **Time machine**: ownership storica delle regioni su slider, con una seconda
-  mappa MapLibre alleggerita (3 layer contro la dozzina della principale) e
-  deep-link `?tm=<epoch ms>`. Scope volutamente ridotto a ownership + nome +
-  bandiera: popolazione/ricchezza storiche non sono mai state salvate, mostrare
-  quelle di oggi sarebbe fuorviante.
+- **Time machine**: ownership storica delle regioni su slider, sulla mappa
+  principale e con la storia tutta in memoria (nessuna richiesta mentre si
+  trascina), con deep-link `?tm=<epoch ms>`. Più guerre, patti, alleanze e
+  battaglie del giorno dove il server li ha archiviati; popolazione e sviluppo
+  storici delle regioni non sono mai stati salvati, mostrare quelli di oggi
+  sarebbe fuorviante.
 - **Barre menù** desktop (ricerca ⌘K, Preferiti) e mobile (drawer),
   **Preferiti** su nazioni/alleanze/unità, **Guida "Come si usa"**.
 - **i18n a 9 lingue** (EN/IT/ES/DE/FR/NL/SV/PT/AR) in tutte le viste, con

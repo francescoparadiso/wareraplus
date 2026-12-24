@@ -258,7 +258,7 @@ export function drawLabels() {
   // che da solo non bastava — riduzione troppo lieve) applicato a fontSize
   // e dimensioni bandiera in labelLayout.js: labelMetrics.
   const isMobile = window.innerWidth <= 768 || 'ontouchstart' in window;
-  const sourceLabels = state.mapSource === 'original' ? state.originalLabelsData : state.labelsData;
+  const sourceLabels = state.timeMachineLabels || (state.mapSource === 'original' ? state.originalLabelsData : state.labelsData);
 
   function intersects(b1, b2) {
     return !(b2.xMin > b1.xMax || b2.xMax < b1.xMin || b2.yMin > b1.yMax || b2.yMax < b1.yMin);
@@ -324,7 +324,7 @@ export function drawLabels() {
     // WarEra+ v0.27: le etichette del gioco non hanno più `textColor` (solo
     // `scheme`): il nome si colora schiarendo il colore della nazione, come
     // la time machine. Senza, tutti i nomi diventerebbero grigi.
-    else textColor = state.selectedCountryId ? '#ffffff'
+    else textColor = (state.selectedCountryId || state.timeMachineFocus) ? '#ffffff'
       : (props.textColor || lightenForLabel(state.nationBaseColorMap.get(cId)) || '#cccccc');
 
     ctx.textAlign = 'center';

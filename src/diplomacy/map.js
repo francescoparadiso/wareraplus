@@ -235,9 +235,10 @@ export async function setupMapLayers() {
   // Alla mappa vanno solo le proprietà che le sue espressioni leggono: le
   // altre (vicini, posizione, codici…) verrebbero ricopiate in ogni tile.
   // Le geometrie sono le stesse di baseGeoJSON, non una copia.
+  // promoteId: la time machine colora le regioni con setFeatureState.
   const regions = state.baseGeoJSON.features.map(({ type, geometry, properties: { countryId, initialCountryId, regionId } }) =>
     ({ type, geometry, properties: { countryId, initialCountryId, regionId } }));
-  _addOrUpdateSource(SRC_REGIONS, { type: 'geojson', data: { type: 'FeatureCollection', features: regions }, buffer: TILE_BUFFER });
+  _addOrUpdateSource(SRC_REGIONS, { type: 'geojson', data: { type: 'FeatureCollection', features: regions }, buffer: TILE_BUFFER, promoteId: 'regionId' });
 
   // WarEra+ — i confini, spezzati in feature con addosso countryId / pairKey
   // così ogni tratto può avere il suo colore (vedi borderStyle.js).
@@ -554,6 +555,8 @@ state.map.on('click', (e) => {
 // ==================== RENDER MAPPA ====================
 export function renderMap() {
   if (!state.map || !state.mapDataGlobal) return;
+  // WarEra+: nel passato si ridipinge l'istante mostrato, non oggi.
+  if (state.timeMachineActive) { state.timeMachineRender?.(); return; }
   if (!state.alliancesList && state.coloringMode === 'blocs') return;
   if (!state.selectedCountryId) {
     hideTooltip();
@@ -1013,7 +1016,8 @@ export function cercaNazione() {
   // cosa gli utenti cercano e non trovano — es. nazioni scritte diverso).
   trackEvent('search-nation', { query: val, found: !!found });
   if (found) {
-    state.selectedCountryId = found._id;
+    if (state.timeMachineActive) state.timeMachineSelect?.(found._id);
+    else state.selectedCountryId = found._id;
     input.value = found.name;
     renderMap();
     const label = state.labelsData.find(l => l.properties?.countryId === found._id);
@@ -1374,6 +1378,7 @@ export function clearBlocFlash() {
 }
 
 export function resetDiplomazia() {
+  state.timeMachineExit?.();
   state.selectedCountryId = null;
   state.selectedBlocId = null;
   state.blocFocusColorMap.clear();
@@ -1403,6 +1408,7 @@ function _syncMapSourceUI(isOriginal) {
 }
 
 export function setMapSource(isOriginal) {
+  state.timeMachineExit?.(); // WarEra+: scegliere una mappa esce dal passato
   state.mapSource = isOriginal ? 'original' : 'actual';
   _syncMapSourceUI(isOriginal);
   renderMap();
@@ -1481,6 +1487,7 @@ export function applyTheme() {
 // map.js - sostituisci la funzione setColoringMode
 
 export function setColoringMode(mode) {
+  state.timeMachineExit?.(); // WarEra+: scegliere una vista esce dal passato
   // WarEra+ — dissolvenza in ingresso su OGNI cambio vista. Il meccanismo è
   // quello nato per la heatmap battaglie (vedi il blocco in fondo al file):
   // il colore di LYR_FILL è data-driven, e MapLibre sulle proprietà

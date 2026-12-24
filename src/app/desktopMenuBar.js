@@ -408,12 +408,14 @@ function goToDetail(type, id) {
     return;
   }
   if (type === 'nation') {
-    state.selectedCountryId = id;
+    if (!state.timeMachineActive) state.selectedCountryId = id;
     lastSelectedCountryId = id;
     renderMap();
     const label = state.labelsData?.find(l => l.properties?.countryId === id);
     if (label && state.map) state.map.flyTo({ center: label.coordinates, zoom: Math.max(state.map.getZoom(), 3) });
-    import('../panel/countryPanel.js').then(m => m.selectNationInPanel(id)).catch(() => {});
+    // WarEra+: nel passato si segue lei a quella data.
+    if (state.timeMachineActive) state.timeMachineSelect?.(id);
+    else import('../panel/countryPanel.js').then(m => m.selectNationInPanel(id)).catch(() => {});
   } else {
     setColoringMode('blocs');
     state.selectedBlocId = id;
@@ -718,9 +720,8 @@ function buildTimeMachineButton() {
   timeMachineBtn.appendChild(iconEl('history'));
   timeMachineBtn.appendChild(regSpan('timeMachine'));
   timeMachineBtn.addEventListener('click', () => {
-    // Time machine usa una mappa dedicata mostrata al posto di #map: se una
-    // sub-view (Political/Statistiche/Eco, z-index 5000-6000) è aperta la
-    // coprirebbe, dando l'impressione che "non si apra". Chiudila prima.
+    // Una sezione aperta (Political/Statistiche/Eco) coprirebbe la mappa,
+    // dando l'impressione che la time machine "non si apra". Chiudila prima.
     closeAnySubview();
     document.getElementById('wp-time-machine-btn')?.click();
   });
@@ -888,7 +889,7 @@ function pinToggle(type, id, meta) {
 }
 function selectNation(n) {
   closeAnySubview();
-  state.selectedCountryId = n._id;
+  if (!state.timeMachineActive) state.selectedCountryId = n._id;
   lastSelectedCountryId = n._id;
   renderMap();
   const label = state.labelsData?.find(l => l.properties?.countryId === n._id);
@@ -899,7 +900,9 @@ function selectNation(n) {
   // gia' una scelta esplicita, quindi apre il pannello come il click. Lo
   // faceva gia' la ricerca mobile (mobileMenuBar.js: selectNation) e i
   // Preferiti qui sopra (goToDetail): era questo il percorso rimasto fuori.
-  import('../panel/countryPanel.js').then(m => m.selectNationInPanel(n._id)).catch(() => {});
+  // WarEra+: nel passato si segue lei a quella data.
+  if (state.timeMachineActive) state.timeMachineSelect?.(n._id);
+  else import('../panel/countryPanel.js').then(m => m.selectNationInPanel(n._id)).catch(() => {});
   trackEvent('search-nation', { query: n.name.toLowerCase(), found: true, source: 'menubar' });
   closeSearch(n.name);
 }
