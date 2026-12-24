@@ -1033,15 +1033,35 @@ function classifyPlaystyle(user) {
   return 'm';
 }
 
+/* WarEra+ 2026-12-24 — GUERRA / ECO / LEVELING. Sotto il livello 20 quasi
+   nessuno ha una build da guerra (sotto il 5 l'87% non ha speso punti, fra il
+   5 e il 19 due terzi o più sono eco), e un giocatore su tre è lì sotto: la
+   quota di guerra di un'alleanza diceva soprattutto quanti nuovi giocatori
+   aveva (P.A.S.T.A. 28%, dal 20 in su 54%). I conteggi dal 20 in su viaggiano
+   ACCANTO a quelli di prima, che il client già pubblicato continua a leggere:
+     g20: [war, eco, mixed, undecided]   solo dal livello 20 in su
+   Chi è in leveling è `known` meno la somma di g20. Il client li converte in
+   src/mu/playstyle.js (fromServer): la soglia sta anche lì, chi la cambia la
+   cambia in tutti e due i posti. Il prestigio AZZERA il livello: chi l'ha
+   fatto conta sempre fra i 20+. */
+const BUILD_LEVEL = 20;
+const PS_IDX = { w: 0, e: 1, m: 2, u: 3 };
+/** @param st la riga di citizenStats (livello in [2], prestigio in [10]) */
+const isGrown = st => (st?.[2] || 0) >= BUILD_LEVEL || (st?.[10] || 0) > 0;
+function addG20(row, entry) {
+  if (isGrown(entry?.[4])) row.g20[PS_IDX[entry[2]] ?? 3]++;
+}
+
 /** Conteggio degli stili fra i membri di una MU. `known` è su quanti membri
  *  è calcolato: finché la mappa utenti si riempie, il totale non torna con
  *  memberCount, e il client deve poterlo dire. */
 function muPlaystyle(members, userCountries) {
-  const out = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0 };
+  const out = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0, g20: [0, 0, 0, 0] };
   for (const id of members || []) {
     const mode = userCountries[id]?.[2];
     if (!mode) continue;
     out.known++;
+    addG20(out, userCountries[id]);
     if (mode === 'w') out.war++;
     else if (mode === 'e') out.eco++;
     else if (mode === 'm') out.mixed++;
@@ -1084,7 +1104,9 @@ const MU_PLAYSTYLE_HISTORY_MAX_IDS = 60;
 
 /** Aggiunge allo storico le nazioni i cui conteggi sono cambiati rispetto
  *  all'ultimo campione salvato. Formato compatto per nazione:
- *  [ts, war, eco, mixed, undecided, known]. */
+ *  [ts, war, eco, mixed, undecided, known, war20, eco20, mixed20, undecided20].
+ *  Le ultime quattro dal 2026-12-24 (vedi g20 qui sopra); le righe di prima ne
+ *  hanno sei e il client nuovo le salta, perché misurano un'altra cosa. */
 // WarEra+ 2026-11-08: dal 7 novembre ~15:20 UTC (aggiornamento del gioco)
 // `getUserLite` non porta più le skills e ogni giocatore riletto finiva
 // "indeciso": i campioni da allora fino a un giro completo dopo il deploy
@@ -1096,10 +1118,34 @@ const PLAYSTYLE_GAP_FROM = Date.UTC(2026, 10, 7, 15, 0);
 const PLAYSTYLE_GAP_TO = SERVER_STARTED_AT < Date.UTC(2026, 10, 12)
   ? SERVER_STARTED_AT + REFRESH_WINDOW_MS + 15 * 60 * 1000 : 0;
 
+/** Le righe rilette dai backup (server/import/stileDaiBackup.js), infilate nello
+ *  storico una volta sola: poi il file si rinomina. Lo fa il server e non lo
+ *  script perché lo storico lo riscrive ogni mezz'ora, e in due si
+ *  sovrascriverebbero. */
+function mergePlaystyleBackfill(history) {
+  const file = path.join(CACHE_DIR, 'playstyle-g20-backfill.json');
+  if (!fs.existsSync(file)) return;
+  try {
+    const { data } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let n = 0;
+    for (const [countryId, rows] of Object.entries(data || {})) {
+      const series = history[countryId] || (history[countryId] = []);
+      const have = new Set(series.map(r => r[0]));
+      for (const row of rows) if (Array.isArray(row) && row.length === 10 && !have.has(row[0])) { series.push(row); n++; }
+      series.sort((a, b) => a[0] - b[0]);
+    }
+    fs.renameSync(file, file + '.fatto');
+    console.log(`[playstyle] storico dal livello 20: ${n} righe rilette dai backup`);
+  } catch (err) {
+    console.warn('[playstyle] recupero dai backup non riuscito:', err.message);
+  }
+}
+
 function appendPlaystyleHistory(byCountry, now) {
   const history = readCache(MU_PLAYSTYLE_HISTORY_FILE, { data: {} }).data || {};
   const cutoff = now - PLAYSTYLE_HISTORY_RETENTION_MS;
   let changed = 0;
+  mergePlaystyleBackfill(history);
   if (now < PLAYSTYLE_GAP_TO) return 0;   // stile ancora in ricostruzione: non si scrive
   if (PLAYSTYLE_GAP_TO) {
     for (const [countryId, series] of Object.entries(history)) {
@@ -1113,9 +1159,10 @@ function appendPlaystyleHistory(byCountry, now) {
     const last = series[series.length - 1];
     const sameAsLast = last
       && last[1] === c.war && last[2] === c.eco
-      && last[3] === c.mixed && last[4] === c.undecided && last[5] === c.known;
+      && last[3] === c.mixed && last[4] === c.undecided && last[5] === c.known
+      && c.g20.every((v, i) => last[6 + i] === v);
     if (sameAsLast) continue;
-    series.push([now, c.war, c.eco, c.mixed, c.undecided, c.known]);
+    series.push([now, c.war, c.eco, c.mixed, c.undecided, c.known, ...c.g20]);
     changed++;
   }
 
@@ -1140,7 +1187,7 @@ function appendPlaystyleHistory(byCountry, now) {
 function playstyleByCountry(userCountries, censusMap, counts) {
   const byCountry = {};
   const row = (country) => byCountry[country]
-    || (byCountry[country] = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0, total: counts?.[country] ?? null });
+    || (byCountry[country] = { war: 0, eco: 0, mixed: 0, undecided: 0, known: 0, total: counts?.[country] ?? null, g20: [0, 0, 0, 0] });
 
   // Con il censimento la nazione di un utente è quella di ADESSO (vedi
   // pollCitizens): si conta lì, non dove lo aveva visto l'ultima
@@ -1155,6 +1202,7 @@ function playstyleByCountry(userCountries, censusMap, counts) {
       const mode = userCountries[userId]?.[2];
       if (!mode) continue;             // cittadino censito ma skill non ancora note
       r.known++;
+      addG20(r, userCountries[userId]);
       if (mode === 'w') r.war++;
       else if (mode === 'e') r.eco++;
       else if (mode === 'm') r.mixed++;
@@ -1170,6 +1218,7 @@ function playstyleByCountry(userCountries, censusMap, counts) {
     if (!country || !mode) continue;
     const r = row(country);
     r.known++;
+    addG20(r, entry);
     if (mode === 'w') r.war++;
     else if (mode === 'e') r.eco++;
     else if (mode === 'm') r.mixed++;
@@ -3128,7 +3177,7 @@ app.get('/damage-history', (req, res) => {
   res.json({ tz: DAILY_DAMAGE_TZ, id: mu || country, kind: mu ? 'mu' : 'country', days: readDamageHistory({ mu, country }) });
 });
 
-// Storico di UNA nazione: [[ts, war, eco, mixed, undecided, known], ...].
+// Storico di UNA nazione: [[ts, war, eco, mixed, undecided, known, ...g20], ...].
 // Una nazione per richiesta e non tutto insieme: il file intero è di qualche
 // MB, la serie di un paese sono decine di KB. `since` (epoch ms) taglia la
 // coda vecchia lato server, così il client non scarica un mese per

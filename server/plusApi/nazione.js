@@ -368,7 +368,15 @@ function formaCittadini(cit, conteggi) {
   const fasce = [[1, 9], [10, 19], [20, 29], [30, 39], [40, Infinity]];
   const livelli = fasce.map(([a, b]) => ({ da: a, a: Number.isFinite(b) ? b : null, n: d.filter((c) => c.lv >= a && c.lv <= b).length }));
   const stile = { war: 0, eco: 0, mixed: 0, undecided: 0 };
-  for (const c of d) if (c.ps && c.ps in stile) stile[c.ps] += 1;
+  // Dal 2026-12-24 anche la forma Guerra / Eco / Leveling: `stile` resta com'era
+  // per il client già pubblicato, `stile20` conta dal livello 20 in su (o col
+  // prestigio, che azzera il livello). Soglia: BUILD_LEVEL in src/mu/playstyle.js.
+  const stile20 = { war: 0, eco: 0, mixed: 0, undecided: 0, leveling: 0 };
+  for (const c of d) {
+    if (!c.ps || !(c.ps in stile)) continue;
+    stile[c.ps] += 1;
+    stile20[(c.lv || 0) >= 20 || (c.pr || 0) > 0 ? c.ps : 'leveling'] += 1;
+  }
   const somma = (k) => d.reduce((t, c) => t + (c[k] || 0), 0);
   const persona = (c) => ({ id: c.id, nome: c.u, avatar: c.a || null, livello: c.lv ?? null, settimana: c.wk ?? null, ricchezza: c.w ?? null, stile: c.ps || null });
   return {
@@ -380,7 +388,7 @@ function formaCittadini(cit, conteggi) {
     attivi72h: visti(3 * GIORNO_MS),
     attivi7g: visti(7 * GIORNO_MS),
     livelli,
-    stile,
+    stile, stile20,
     ricchezzaTotale: somma('w'),
     ricchezzaMedia: d.length ? somma('w') / d.length : null,
     dannoLivelli: formaDannoLivelli(d),
