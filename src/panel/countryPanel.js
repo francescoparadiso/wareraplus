@@ -24,7 +24,10 @@ import { openPoliticalView } from '../app/politicalOverlay.js';
 import { renderParliamentChart, renderParliamentSeats, renderParliamentAvatars, fetchGroupSeatsData, fetchGroupUserData, hasParliamentSeatsCached } from './parliamentChart.js';
 import { initPanelResize } from './panelResize.js';
 import { t } from '../shared/i18n.js';
+import { lT } from '../diplomacy/legendI18n.js';
 import { trackEvent } from '../shared/analytics.js';
+import { highlightOnMap } from '../diplomacy/nationTooltip.js';
+import '../styles/viewPanel.css';
 import { isPinned, togglePin } from '../app/pins.js';
 import { ensureDailyDamage, sumCountryDamageToday, dailyDamageLabel } from '../shared/dailyDamage.js';
 import { allianceDamageBonus, formatBonus, isPenalty, curveTooltip } from '../shared/allianceBonus.js';
@@ -1226,16 +1229,13 @@ function buildSphereOverviewHtml() {
          </label>`
       : '');
 
-  return `
-    <div class="wp-panel-header">
-      <div>
-        <div class="wp-panel-name">${t('sphere_all_label')}</div>
-        <span class="wp-panel-bloc" style="background:#58a6ff22;color:#58a6ff">${spheres.length}</span>
-      </div>
-    </div>
-    <div class="wp-panel-hint">${t('sphere_overview_hint')}</div>
-    <div class="wp-sphere-disclaimer">⚠️ ${sphereDisclaimerHtml()}</div>
+  const topDmg = spheres[0]?.tot.dmg || 1;
+  return `<div class="wp-vo" data-mode="sphereOfInfluence">
+    <div class="wp-panel-header wp-vo-head"><div class="wp-panel-name">${t('sphere_all_label')}</div></div>
+    <div class="wp-vo-sphere-anchor"></div>
     ${radarControlHtml}
+    <details class="wp-vo-about" open><summary>${escapeHtml(lT('how'))}</summary><p>${sphereDisclaimerHtml()}</p></details>
+    <div class="wp-vo-listhead">${escapeHtml(t('vo_stat_week_damage'))}</div>
 
     ${spheres.map(({ group, primary, entries, tot }) => {
       const color = state.nationBaseColorMap.get(group.primaryId) || '#888888';
@@ -1246,20 +1246,17 @@ function buildSphereOverviewHtml() {
       // quello che si tenta per primo. Le pastiglie dei proxy restano
       // cliccabili per conto loro (stessa destinazione, vedi getSphereOf).
       return `
-      <div class="wp-sphere-group" style="border-left-color:${color}" data-sphere-open="${primary._id}">
-        <div class="wp-sphere-group-head">
-          ${flag ? `<img class="wp-sphere-flag" src="${flag}" alt="" onerror="this.style.display='none'">` : ''}
+      <div class="wp-sphere-group" style="--c:${color};--w:${Math.round(tot.dmg / topDmg * 100)}%" data-sphere-open="${primary._id}">
+        <button type="button" class="wp-sphere-group-head" data-sphere-open="${primary._id}">
+          ${flag ? `<img class="wp-vo-flag" src="${flag}" alt="" onerror="this.style.visibility='hidden'">` : '<span></span>'}
           <span class="wp-sphere-name">${escapeHtml(primary.name)}</span>
-          <span class="wp-sphere-share">${proxies.length}</span>
-        </div>
-        <div class="wp-sphere-row-stats">
-          <span>👥 ${fmt(tot.pop)}</span>
-          <span>💥 ${fmt(tot.dmg)}</span>
-        </div>
+          <b>${fmt(tot.dmg)}</b>
+        </button>
+        <div class="wp-sphere-row-stats">${fmt(tot.pop)} ${escapeHtml(t('vo_stat_active').toLocaleLowerCase())}, ${proxies.length} proxy</div>
         <div class="wp-sphere-chips">${proxies.map(chip).join('')}</div>
       </div>`;
     }).join('')}
-  `;
+  </div>`;
 }
 
 export function renderSphereOverviewPanel() {
@@ -1279,7 +1276,7 @@ export function renderSphereOverviewPanel() {
   // WarEra+: i comandi dei fili sulla mappa (sphereLinks.js), sopra l'elenco.
   import('../diplomacy/sphereLinks.js').then(m => {
     if (!sphereOverviewOpen || contentEl.querySelector('.wp-sphere-links-ctl')) return;
-    const anchor = contentEl.querySelector('.wp-sphere-disclaimer');
+    const anchor = contentEl.querySelector('.wp-vo-sphere-anchor');
     if (!anchor) return;
     anchor.insertAdjacentHTML('afterend', m.sphereLinksControlHtml({ inOverview: true }));
     m.wireSphereLinkControls(contentEl.querySelector('.wp-sphere-links-ctl'), () => renderSphereOverviewPanel());
@@ -1297,6 +1294,7 @@ export function renderSphereOverviewPanel() {
   });
 
   wireRadarControl();
+  wireRowHighlight();
 
   // WarEra+: il radar si calcola la prima volta che si entra in vista Sphere
   // (una fetch della directory MU per sessione, condivisa con la vista Unità
@@ -1360,6 +1358,31 @@ function wireOverviewBack() {
   if (btn) btn.addEventListener('click', () => renderViewOverviewPanel(overviewOrigin));
 }
 
+/** WarEra+ 2026-12-24 — le righe dei riepiloghi parlano con la mappa: passarci
+ *  sopra (o arrivarci col Tab) accende la nazione, la regione o l'alleanza.
+ *  Un ascoltatore solo sul contenitore, che resta lo stesso fra i ridisegni. */
+let _hiRow = null;
+function wireRowHighlight() {
+  if (contentEl._voHi) return;
+  contentEl._voHi = true;
+  const on = (e) => {
+    const el = e.target.closest?.('.wp-vo [data-nation-id], .wp-vo [data-bloc-id], .wp-vo [data-vo-political], .wp-vo .wp-vo-row[data-mig-country], .wp-vo [data-fund-country], .wp-vo [data-sphere-open]') || null;
+    if (el === _hiRow) return;
+    _hiRow = el;
+    if (!el) { highlightOnMap(); return; }
+    const d = el.dataset;
+    if (d.regionId) highlightOnMap({ region: d.regionId });
+    else if (d.blocId) highlightOnMap({ nations: (state.allianceMap.get(d.blocId)?.memberCountries || []).map(m => m.country) });
+    else highlightOnMap({ nations: [d.nationId || d.voPolitical || d.migCountry || d.fundCountry || d.sphereOpen] });
+  };
+  const off = () => { if (_hiRow) { _hiRow = null; highlightOnMap(); } };
+  contentEl.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') on(e); });
+  contentEl.addEventListener('focusin', on);
+  contentEl.addEventListener('pointerleave', off);
+  contentEl.addEventListener('focusout', off);
+  contentEl.addEventListener('click', off);
+}
+
 export function renderViewOverviewPanel(mode) {
   if (!contentEl || !hasViewOverview(mode)) return;
   const html = buildViewOverviewHtml(mode);
@@ -1379,6 +1402,13 @@ export function renderViewOverviewPanel(mode) {
     openPanelNow();
   }
   updateBackBar();
+  wireRowHighlight();
+  contentEl.querySelector('[data-vo-all]')?.addEventListener('click', (e) => {
+    trackEvent('view-overview-all', { mode });
+    const first = e.currentTarget.nextElementSibling?.firstElementChild;
+    contentEl.querySelector('.wp-vo').classList.add('show-all');
+    first?.focus({ preventScroll: true });
+  });
 
   contentEl.querySelectorAll('.wp-vo-row[data-nation-id]').forEach(el => {
     el.addEventListener('click', () => {

@@ -35,6 +35,8 @@
    ══════════════════════════════════════════════════════════════ */
 
 import { noteOf } from '../mu/playstyle.js';
+import { lT } from '../diplomacy/legendI18n.js';
+import { getMeMeta } from '../shared/me.js';
 import { state } from '../diplomacy/state.js';
 import { escapeHtml, fmtNumber } from '../diplomacy/utils.js';
 import { t } from '../shared/i18n.js';
@@ -82,53 +84,77 @@ function fmt(n) {
 
 // ══════════════════ PEZZI DI MARKUP COMUNI ══════════════════
 
+/* ── LA FORMA DEL PANNELLO (2026-12-24, richiesta dell'utente) ──────────
+   Prima un terzo del pannello era premessa: un numero in pastiglia che non
+   diceva di cosa, un riquadro di spiegazione, quattro schede di numeri (due
+   ripetevano la prima riga dell'elenco). Le righe erano scatole da 58 px con
+   scritte da 10, e «+161 altre nazioni» non si poteva aprire. Ora: titolo,
+   una riga di tre numeri, e l'elenco. La spiegazione sta sotto «Come si
+   legge». Ogni riga ha a sinistra il colore che la nazione ha sulla mappa e
+   dietro, come riempimento, quanto pesa; passandoci sopra la nazione si
+   accende sulla mappa (countryPanel.js). Stile in viewPanel.css, tutto sotto
+   `.wp-vo`: il pannello della singola nazione non cambia. */
 function headerHtml(title, badge) {
-  return `
-    <div class="wp-panel-header">
-      <div>
-        <div class="wp-panel-name">${escapeHtml(title)}</div>
-        ${badge != null ? `<span class="wp-panel-bloc" style="background:#58a6ff22;color:#58a6ff">${escapeHtml(String(badge))}</span>` : ''}
-      </div>
-    </div>`;
+  // Un numero nudo accanto al titolo non dice di cosa: resta solo il testo
+  // (il periodo, la battaglia scelta).
+  const text = typeof badge === 'string' ? badge : '';
+  return `<div class="wp-panel-header wp-vo-head"><div class="wp-panel-name">${escapeHtml(title)}</div>${text ? `<span>${escapeHtml(text)}</span>` : ''}</div>`;
+}
+
+/** Cosa dice la colonna dei valori, scritto una volta sola in cima. */
+const listHead = (text) => `<div class="wp-vo-listhead">${escapeHtml(text)}</div>`;
+
+/** Quota: una cifra decimale, e mai uno «0,0%» per chi qualcosa ha fatto. */
+const sharePct = (v, tot) => { const p = v / (tot || 1) * 100; return v > 0 && p < 0.1 ? '<0.1%' : `${p.toFixed(1)}%`; };
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+const meCountry = () => getMeMeta()?.countryId || null;
+
+/** Una classifica intera: le prime `top` righe, la TUA nazione se è più giù,
+ *  e il resto dietro un bottone (countryPanel.js: [data-vo-all]).
+ *  `row(e, i, extraClass)` disegna la riga, `idOf` dice di chi è. */
+function rankedHtml(list, top, row, idOf = (e) => e.id) {
+  const me = meCountry(), mine = me ? list.findIndex(e => idOf(e) === me) : -1;
+  const cls = (i) => (i === mine ? 'is-me' : '');
+  const rest = list.slice(top);
+  return list.slice(0, top).map((e, i) => row(e, i, cls(i))).join('')
+    + (mine >= top ? `<div class="wp-vo-mine">${row(list[mine], mine, 'is-me')}</div>` : '')
+    + (rest.length ? `<button type="button" class="wp-vo-all" data-vo-all>${escapeHtml(t('vo_more', { n: rest.length }))}</button>
+      <div class="wp-vo-rest">${rest.map((e, i) => row(e, top + i, cls(top + i))).join('')}</div>` : '');
 }
 
 /** Riga di spiegazione delle viste non ovvie. Classe diversa da
  *  .wp-panel-hint (che è un suggerimento d'uso di una riga): questa è il
  *  "cosa stai guardando", e deve reggere due o tre righe di testo. */
 function aboutHtml(text) {
-  return `<div class="wp-vo-about">${escapeHtml(text)}</div>`;
+  return `<details class="wp-vo-about"><summary>${escapeHtml(lT('how'))}</summary><p>${escapeHtml(text)}</p></details>`;
 }
 
 function statsHtml(cells) {
-  return `<div class="wp-panel-grid wp-vo-grid">${cells.map(c => `
-      <div class="wp-stat">
-        <div class="wp-stat-label">${escapeHtml(c.label)}</div>
-        <div class="wp-stat-value">${escapeHtml(String(c.value))}</div>
-      </div>`).join('')}</div>`;
+  return `<dl class="wp-vo-figs" style="--n:${cells.length}">${cells.map(c => `
+      <div><dd>${escapeHtml(String(c.value))}</dd><dt>${escapeHtml(c.label)}</dt></div>`).join('')}</dl>`;
 }
 
 /**
- * Riga di classifica: posizione, bandiera/pallino colorato, nome, valore,
- * e sotto la barretta proporzionale — è la barra a far capire in un colpo
- * d'occhio se il primo stacca tutti o se sono appaiati, cosa che una
- * colonna di numeri non dice.
+ * Riga di classifica: a sinistra il colore che ha sulla mappa, dietro il
+ * riempimento proporzionale (dice in un colpo d'occhio se il primo stacca
+ * tutti), poi posizione, bandiera, nome e valore. `sub` è la seconda riga,
+ * `note` il dettaglio accanto al valore, `parts` = [[quanto, colore, nome]]
+ * una barretta divisa per dire di cosa è fatto il valore.
  */
-function rowHtml({ rank, icon, name, sub, value, share, color, dataset = '' }) {
-  // <button> e non <div> quando la riga apre qualcosa: su telefono un
-  // riquadro che si puo' toccare deve sembrarlo (chevron in coda, come le
-  // pastiglie del riepilogo sfere) e deve rispondere al tocco senza
-  // dipendere da un listener su un elemento non interattivo.
+function rowHtml({ rank, icon, name, sub, value, note, share, color, parts, dataset = '', cls = '' }) {
+  // <button> e non <div> quando la riga apre qualcosa: deve rispondere anche
+  // alla tastiera e al tocco.
+  const tot = parts ? parts.reduce((s, p) => s + Math.max(0, p[0]), 0) || 1 : 0;
   const tag = dataset ? 'button' : 'div';
   const attrs = dataset ? ` type="button"${dataset}` : '';
   return `
-    <${tag} class="wp-vo-row"${attrs}>
+    <${tag} class="wp-vo-row${cls ? ` ${cls}` : ''}"${attrs} style="--c:${color};--w:${parts ? 0 : Math.round(Math.max(0, Math.min(1, share || 0)) * 100)}%">
       <span class="wp-vo-rank">${rank}</span>
-      ${icon || ''}
+      ${icon || '<span></span>'}
       <span class="wp-vo-name">${escapeHtml(name)}</span>
-      <span class="wp-vo-value">${escapeHtml(String(value))}</span>
-      ${dataset ? '<span class="wp-vo-go" aria-hidden="true">›</span>' : ''}
-      ${sub ? `<span class="wp-vo-sub">${escapeHtml(sub)}</span>` : '<span class="wp-vo-sub"></span>'}
-      <span class="wp-vo-bar"><i style="width:${Math.max(2, Math.round((share || 0) * 100))}%;background:${color}"></i></span>
+      <span class="wp-vo-value">${escapeHtml(String(value))}${note ? `<small>${escapeHtml(note)}</small>` : ''}</span>
+      ${sub ? `<span class="wp-vo-sub">${escapeHtml(sub)}</span>` : ''}
+      ${parts ? `<span class="wp-vo-parts" style="width:${Math.max(4, Math.round((share || 0) * 100))}%" title="${escapeHtml(parts.filter(p => p[0] > 0).map(p => `${p[2]}: ${p[3] ?? fmt(p[0])}`).join(', '))}">${parts.filter(p => p[0] > 0).map(p => `<i style="width:${(p[0] / tot) * 100}%;background:${p[1]}"></i>`).join('')}</span>` : ''}
     </${tag}>`;
 }
 
@@ -163,7 +189,7 @@ function alliancesHtml() {
       pop += nation?.rankings?.countryActivePopulation?.value || 0;
       dmg += nation?.rankings?.weeklyCountryDamages?.value || 0;
     }
-    return { id: b.id, name: b.name, color: b.color, members: members.length, pop, dmg };
+    return { id: b.id, name: b.name, avatar: alliance?.avatarUrl, color: b.color, members: members.length, pop, dmg };
   }).filter(r => r.members > 0);
 
   if (!rows.length) return headerHtml(t('vo_alliances_title')) + emptyHtml(t('vo_no_data'));
@@ -177,20 +203,22 @@ function alliancesHtml() {
   const totalDmg = rows.reduce((s, r) => s + r.dmg, 0);
   const totalPop = rows.reduce((s, r) => s + r.pop, 0);
 
-  return headerHtml(t('vo_alliances_title'), rows.length)
-    + `<div class="wp-panel-hint">${escapeHtml(t('vo_alliances_hint'))}</div>`
+  const mine = state.nationAlliancesMap.get(meCountry());
+  return headerHtml(t('vo_alliances_title'))
     + statsHtml([
+      { label: t('vo_stat_alliances'), value: rows.length },
       { label: t('vo_stat_nations_in_alliances'), value: fmt(totalMembers) },
       { label: t('vo_stat_active'), value: fmt(totalPop) },
-      { label: t('vo_stat_week_damage'), value: fmt(totalDmg) },
-      { label: t('vo_stat_alliances'), value: rows.length },
     ])
+    + listHead(t('vo_stat_week_damage'))
     + rows.map((r, i) => rowHtml({
       rank: i + 1,
-      icon: `<span class="wp-vo-dot" style="background:${r.color}"></span>`,
+      icon: r.avatar ? `<img class="wp-vo-logo" src="${escapeHtml(r.avatar)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '',
       name: r.name,
-      value: `💥 ${fmt(r.dmg)}`,
-      sub: `${r.members} ${t('vo_nations')} · 👥 ${fmt(r.pop)}`,
+      cls: mine?.has(r.id) ? 'is-me' : '',
+      value: fmt(r.dmg),
+      note: sharePct(r.dmg, totalDmg),
+      sub: `${r.members} ${t('vo_nations')}, ${fmt(r.pop)} ${lowerFirst(t('vo_stat_active'))}`,
       share: r.dmg / maxDmg,
       color: r.color,
       dataset: ` data-bloc-id="${r.id}"`,
@@ -205,20 +233,20 @@ function builderPreviewAlliancesHtml() {
   const totalMembers = rows.reduce((s, r) => s + r.memberCount, 0);
   const totalDmg = rows.reduce((s, r) => s + r.dmg, 0);
   const totalPop = rows.reduce((s, r) => s + r.pop, 0);
-  return headerHtml(t('vo_alliances_title'), rows.length)
+  return headerHtml(t('vo_alliances_title'))
     + '<div class="wp-panel-hint">Alliance Builder preview — these blocs do not exist in game.</div>'
     + statsHtml([
       { label: t('vo_stat_nations_in_alliances'), value: fmt(totalMembers) },
       { label: t('vo_stat_active'), value: fmt(totalPop) },
-      { label: t('vo_stat_week_damage'), value: fmt(totalDmg) },
       { label: t('vo_stat_alliances'), value: rows.length },
     ])
+    + listHead(t('vo_stat_week_damage'))
     + rows.map((r, i) => rowHtml({
       rank: i + 1,
-      icon: `<span class="wp-vo-dot" style="background:${r.color}"></span>`,
       name: r.name,
-      value: `💥 ${fmt(r.dmg)}`,
-      sub: `${r.memberCount} ${t('vo_nations')} · 👥 ${fmt(r.pop)}`,
+      value: fmt(r.dmg),
+      note: sharePct(r.dmg, totalDmg),
+      sub: `${r.memberCount} ${t('vo_nations')}, ${fmt(r.pop)} ${lowerFirst(t('vo_stat_active'))}`,
       share: r.dmg / maxDmg,
       color: r.color,
     })).join('');
@@ -228,7 +256,7 @@ function builderPreviewAlliancesHtml() {
 
 /** Popolazione attiva e danno settimanale hanno la stessa forma: un numero
  *  per nazione, già in memoria. Cambia il campo, il colore e le etichette. */
-function nationRankingHtml({ title, hint, field, colorFn, valuePrefix, statLabel }) {
+function nationRankingHtml({ title, field, colorFn, statLabel, headLabel }) {
   const entries = [];
   let min = Infinity, max = -Infinity;
   for (const [id, nation] of state.nationMap) {
@@ -244,27 +272,22 @@ function nationRankingHtml({ title, hint, field, colorFn, valuePrefix, statLabel
   entries.sort((a, b) => b.v - a.v);
   const total = entries.reduce((s, e) => s + e.v, 0);
 
-  return headerHtml(title, entries.length)
-    + `<div class="wp-panel-hint">${escapeHtml(hint)}</div>`
+  return headerHtml(title)
     + statsHtml([
       { label: statLabel, value: fmt(total) },
       { label: t('vo_stat_nations_ranked'), value: entries.length },
-      { label: t('vo_stat_leader'), value: entries[0].nation.name || '—' },
-      { label: t('vo_stat_leader_share'), value: `${Math.round((entries[0].v / total) * 100)}%` },
     ])
-    + entries.slice(0, TOP_NATIONS).map((e, i) => rowHtml({
-      rank: i + 1,
+    + listHead(headLabel)
+    + rankedHtml(entries, TOP_NATIONS, (e, i, cls) => rowHtml({
+      rank: i + 1, cls,
       icon: flagImgHtml(e.id, e.nation, 'wp-vo-flag'),
       name: e.nation.name || '—',
-      value: `${valuePrefix} ${fmt(e.v)}`,
-      sub: `${((e.v / total) * 100).toFixed(1)}%`,
+      value: fmt(e.v),
+      note: sharePct(e.v, total),
       share: e.v / entries[0].v,
       color: colorFn(e.v),
       dataset: ` data-nation-id="${e.id}"`,
-    })).join('')
-    + (entries.length > TOP_NATIONS
-      ? `<div class="wp-vo-more">${escapeHtml(t('vo_more', { n: entries.length - TOP_NATIONS }))}</div>`
-      : '');
+    }));
 }
 
 // ══════════════════ CLASSIFICHE PER REGIONE ══════════════════
@@ -274,20 +297,21 @@ function regionRankingHtml({ title, about, ranked, stats, valueLabel, unavailabl
   if (!ranked.length) return headerHtml(title) + aboutHtml(about) + emptyHtml(t('vo_loading'));
 
   const top = ranked[0].value || 1;
-  return headerHtml(title, stats.regions)
-    + aboutHtml(about)
+  return headerHtml(title)
     + statsHtml(stats.cells)
+    + aboutHtml(about)
+    + listHead(valueLabel)
     + ranked.map((r, i) => {
       const { name, owner } = regionLabel(r.regionId);
       return rowHtml({
         rank: i + 1,
         icon: owner ? flagImgHtml(owner._id, owner, 'wp-vo-flag') : '<span class="wp-vo-dot" style="background:#30363d"></span>',
         name,
-        value: `${fmt(r.value)} ${valueLabel}`,
+        value: fmt(r.value),
         sub: owner?.name || '',
         share: r.value / top,
         color: r.color,
-        dataset: owner ? ` data-nation-id="${owner._id}"` : '',
+        dataset: owner ? ` data-nation-id="${owner._id}" data-region-id="${escapeHtml(r.regionId)}"` : '',
       });
     }).join('');
 }
@@ -301,7 +325,7 @@ function playstyleHtml() {
   const title = t('vo_playstyle_title');
   const about = `${t('vo_playstyle_about')} ${noteOf(Object.values(state.nationPlaystyle || {})[0])}`;
   const trendOn = !!state.playstyleTrendMode;
-  const head = headerHtml(title) + aboutHtml(about) + playstyleToggleHtml(trendOn);
+  const head = headerHtml(title) + playstyleToggleHtml(trendOn);
 
   // Seconda lettura della stessa vista: la variazione a 7 giorni. Il toggle
   // resta in cima, così si torna indietro da dove si è partiti.
@@ -326,18 +350,18 @@ function playstyleHtml() {
   rows.sort((a, b) => b.balance - a.balance);
   const stats = getPlaystyleStats(byCountry);
 
-  const row = (r, i) => {
+  const row = (side) => (r, i) => {
     const warPct = Math.round(((r.entry.war || 0) / r.known) * 100);
     const ecoPct = Math.round(((r.entry.eco || 0) / r.known) * 100);
     return rowHtml({
       rank: i + 1,
       icon: flagImgHtml(r.countryId, r.nation, 'wp-vo-flag'),
       name: r.nation.name || '—',
-      value: `${warPct}% / ${ecoPct}%`,
-      sub: t('vo_sampled', { n: r.known }),
-      // La barra qui non è "quanto è grande" ma "quanto pende": lo zero
-      // sta a metà, quindi si normalizza |balance| su tutta la larghezza.
-      share: Math.abs(r.balance),
+      value: `${side === 'war' ? warPct : ecoPct}%`,
+      note: t('vo_sampled', { n: r.known }),
+      // Tutta la barra è la nazione: guerra, ibridi, economia.
+      share: 1,
+      parts: [[r.entry.war || 0, 'var(--vo-war)', t('ps_war')], [r.entry.mixed || 0, 'var(--vo-mixed)', t('ps_mixed')], [r.entry.eco || 0, 'var(--vo-eco)', t('ps_eco')]],
       color: getBalanceColor(r.balance),
       dataset: ` data-nation-id="${r.countryId}"`,
     });
@@ -351,11 +375,11 @@ function playstyleHtml() {
       { label: t('vo_stat_war_leaning'), value: stats.warLeaning },
       { label: t('vo_stat_balanced'), value: stats.balanced },
       { label: t('vo_stat_eco_leaning'), value: stats.ecoLeaning },
-      { label: t('vo_stat_small_sample'), value: stats.skipped },
     ])
+    + aboutHtml(about)
     + `<div class="wp-panel-section-title">${escapeHtml(t('vo_most_war'))}</div>`
-    + war.map(row).join('')
-    + (eco.length ? `<div class="wp-panel-section-title">${escapeHtml(t('vo_most_eco'))}</div>` + eco.map(row).join('') : '');
+    + listHead(t('ps_war')) + war.map(row('war')).join('')
+    + (eco.length ? `<div class="wp-panel-section-title">${escapeHtml(t('vo_most_eco'))}</div>` + listHead(t('ps_eco')) + eco.map(row('eco')).join('') : '');
 }
 
 /* ── Variazione 7 giorni ──
@@ -376,9 +400,9 @@ function playstyleToggleHtml(trendOn) {
 }
 
 function howHtml(lines) {
-  return `<div class="wp-vo-about"><ol class="wp-vo-how">`
+  return `<details class="wp-vo-about"><summary>${escapeHtml(lT('how'))}</summary><ol class="wp-vo-how">`
     + lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')
-    + `</ol></div>`;
+    + `</ol></details>`;
 }
 
 /** Slider dei giorni: l'estremo destro del confronto è sempre adesso,
@@ -423,7 +447,8 @@ function playstyleTrendBodyHtml() {
       rank: i + 1,
       icon: flagImgHtml(r.countryId, nation, 'wp-vo-flag'),
       name: nation.name || '—',
-      value: `${pts > 0 ? '+' : ''}${pts} ${t('vo_trend_points')}`,
+      value: `${pts > 0 ? '+' : ''}${pts}`,
+      note: t('vo_trend_points'),
       sub: t('vo_trend_sub', { war: pctNow, n: r.knownNow }),
       share: Math.abs(r.z),
       color: getTrendColor(r.z),
@@ -460,7 +485,7 @@ function playstyleTrendBodyHtml() {
 function revenueHtml() {
   const title = t('vo_revenue_title');
   const about = t('vo_revenue_about');
-  const rows = productionRankedList(TOP_NATIONS);
+  const rows = productionRankedList(0);
   if (!rows.length) return headerHtml(title) + aboutHtml(about) + emptyHtml(t('vo_no_data'));
   const s = getProductionStats();
   const top = rows[0].bonus || 1;
@@ -470,32 +495,31 @@ function revenueHtml() {
   const quota = (v) => (s.total > 0 ? `${Math.round(v / s.total * 100)}%` : '—');
   const regioni = topRevenueRegions(TOP_REGIONS);
   const { colorOf } = productionScale();
+  // Di cosa è fatta: le quattro voci della nota tradotta, nello stesso ordine
+  // (sviluppo, risorse, tasse, governo), come barretta divisa e legenda.
+  const names = t('vo_revenue_note').split('. ')[0].split('·').map(x => x.replace(/^[^\p{L}]+/u, '').trim());
+  const PART = ['var(--vo-p1)', 'var(--vo-p2)', 'var(--vo-p3)', 'var(--vo-p4)'];
+  const partsOf = (r) => [r.development, r.strategic, r.employeeTax + r.managerTax, r.govType]
+    .map((v, i) => [v || 0, PART[i], names[i] || '', k(v || 0)]);
 
-  return headerHtml(title, s.withBonus)
-    + aboutHtml(about)
+  return headerHtml(title)
     + statsHtml([
       { label: t('vo_stat_world_revenue'), value: k(s.total) },
-      { label: t('vo_stat_best_revenue'), value: k(s.best) },
       { label: t('vo_stat_revenue_dev'), value: quota(s.parts.development + s.parts.strategic) },
       { label: t('vo_stat_revenue_tax'), value: quota(tasse) },
     ])
-    + rows.map((r, i) => rowHtml({
-      rank: i + 1,
+    + aboutHtml(about)
+    + `<div class="wp-vo-key">${names.slice(0, 4).map((n, i) => `<span><i style="background:${PART[i]}"></i>${escapeHtml(n)}</span>`).join('')}</div>`
+    + rankedHtml(rows, TOP_NATIONS, (r, i, cls) => rowHtml({
+      rank: i + 1, cls,
       icon: flagImgHtml(r.id, r.nation, 'wp-vo-flag'),
       name: r.nation.name || '—',
       value: k(r.bonus),
-      // 🏗 sviluppo · 💎 risorse strategiche · 💼 tasse (dipendenti +
-      // manager): le tre leve, nell'ordine in cui si muovono più piano.
-      sub: [
-        `🏗 ${k(r.revenue.development)}`,
-        r.revenue.strategic ? `${r.types.map(x => x.icon).join('') || '💎'} ${k(r.revenue.strategic)}` : '',
-        (r.revenue.employeeTax + r.revenue.managerTax) ? `💼 ${k(r.revenue.employeeTax + r.revenue.managerTax)}` : '',
-        r.revenue.govType ? `🏛 ${k(r.revenue.govType)}` : '',
-      ].filter(Boolean).join('  '),
+      parts: partsOf(r.revenue),
       share: r.bonus / top,
       color: colorOf(r.bonus),
       dataset: ` data-nation-id="${r.id}"`,
-    })).join('')
+    }))
     + (regioni.length
       ? `<div class="wp-panel-section-title">${escapeHtml(t('vo_revenue_regions'))}</div>`
         + regioni.map((r, i) => {
@@ -508,11 +532,10 @@ function revenueHtml() {
             sub: owner?.name || '',
             share: r.total / (regioni[0].total || 1),
             color: colorOf(r.total * (s.best / (regioni[0].total || 1))),
-            dataset: owner ? ` data-nation-id="${owner._id}"` : '',
+            dataset: owner ? ` data-nation-id="${owner._id}" data-region-id="${escapeHtml(r.id)}"` : '',
           });
         }).join('')
-      : '')
-    + `<div class="wp-vo-more">${escapeHtml(t('vo_revenue_note'))}</div>`;
+      : '');
 }
 
 function productionHtml() {
@@ -531,7 +554,7 @@ function productionHtml() {
     .map(r => `${r.icon} ${s.byResource[r.key] || 0}`)
     .join('  ');
 
-  return headerHtml(title, s.withBonus)
+  return headerHtml(title)
     + aboutHtml(about)
     + statsHtml([
       { label: t('vo_stat_nations_with_bonus'), value: fmt(s.withBonus) },
@@ -588,13 +611,12 @@ function politicsHtml() {
   const rows = openElectionRows();
   const s = getPoliticsStats();
   const now = Date.now();
-  const head = headerHtml(title, rows.length) + aboutHtml(t('vo_politics_about'))
+  const head = headerHtml(title)
     + statsHtml([
       { label: t('vo_stat_voting'), value: fmt(s.voting) },
       { label: t('vo_stat_candidacy'), value: fmt(s.candidacy) },
       { label: t('vo_stat_avg_turnout'), value: s.avgTurnout != null ? `${Math.round(s.avgTurnout * 100)}%` : '—' },
-      { label: t('vo_stat_votes_cast'), value: fmt(s.votes) },
-    ]);
+    ]) + aboutHtml(t('vo_politics_about'));
   if (!rows.length) return head + emptyHtml(t('vo_politics_empty')) + recentResultsHtml(now);
   // Prima chi vota, dal più partecipato: la barra è l'affluenza (su scala
   // 0–100%), con la stessa tinta della nazione sulla mappa. Le
@@ -606,12 +628,13 @@ function politicsHtml() {
     icon: r.nation ? flagImgHtml(r.countryId, r.nation, 'wp-vo-flag') : '',
     name: r.nation?.name || '—',
     value: r.phase === 'voting'
-      ? (r.turnout != null ? `${Math.round(r.turnout * 100)}% · ` : '') + t('vo_votes_n', { n: fmt(r.votes) })
+      ? (r.turnout != null ? `${Math.round(r.turnout * 100)}%` : t('vo_votes_n', { n: fmt(r.votes) }))
       : t('vo_cand_n', { n: fmt(r.candidates) }),
-    sub: `${r.type === 'president' ? t('vo_pres') : t('vo_cong')} · ${r.phase === 'voting'
+    note: r.phase === 'voting' && r.turnout != null ? t('vo_votes_n', { n: fmt(r.votes) }) : '',
+    sub: `${r.type === 'president' ? t('vo_pres') : t('vo_cong')}, ${r.phase === 'voting'
       ? t('vo_closes', { t: _politicsLeft((r.end || 0) - now) })
       : t('vo_opens', { t: _politicsLeft((r.start || 0) - now) })}`,
-    share: r.phase === 'voting' ? (r.turnout ?? 0) : 0.04,
+    share: r.phase === 'voting' ? (r.turnout ?? 0) : 0,
     color: r.phase === 'voting' ? turnoutColor(r.turnout) : POLITICS_COLORS[r.phase],
     dataset: ` data-vo-political="${escapeHtml(r.countryId)}"`,
   })).join('') + recentResultsHtml(now);
@@ -624,14 +647,14 @@ function recentResultsHtml(now) {
   const rows = recentResults().slice(0, 12);
   if (!rows.length) return '';
   return `<div class="wp-panel-section-title">${escapeHtml(t('vo_recent_results'))}</div>`
-    + aboutHtml(t('vo_recent_hint'))
+    + `<p class="wp-vo-hint">${escapeHtml(t('vo_recent_hint'))}</p>`
     + rows.map((r, i) => rowHtml({
       rank: i + 1,
       icon: state.nationMap.get(r.countryId) ? flagImgHtml(r.countryId, state.nationMap.get(r.countryId), 'wp-vo-flag') : '',
       name: state.nationMap.get(r.countryId)?.name || '—',
       value: r.e.type === 'president' ? t('vo_pres') : t('vo_cong'),
       sub: t('vo_closed_ago', { t: _politicsLeft(now - (r.end || now)) }),
-      share: 0.04,
+      share: 0,
       color: '#e3b341',
       dataset: ` data-vo-result="${escapeHtml(r.e._id)}"`,
     })).join('');
@@ -764,7 +787,7 @@ function migrationHtml() {
   const maxAbs = Math.max(1e-9, ...[...gaining, ...losing].map(r => Math.abs(r.value)));
   const nationRow = (r, i) => {
     const nation = state.nationMap.get(r.id);
-    const sub = mT('in {i} · out {o}', { i: fmt(r.in), o: fmt(r.out) })
+    const sub = mT('in {i} · out {o}', { i: fmt(r.in), o: fmt(r.out) }).replace(' ·', ',')
       + (metric === 'rate' ? ` · ${migSigned(r.net, 'net')}` : '');
     return rowHtml({
       rank: i + 1,
@@ -794,13 +817,12 @@ function migrationHtml() {
   const section = (title, body) => body
     ? `<div class="wp-panel-section-title wp-mig-title">${escapeHtml(title)}</div>${body}` : '';
 
-  const badge = s.day ? migDayLabel(s.day) : (s.days === 1 ? mT('24 hours') : mT('{n} days', { n: s.days }));
+  const badge = s.day ? migDayLabel(s.day) : null;   // la finestra è già nei bottoni
   return headerHtml(mT('Migration'), badge)
     + controls + metricSeg
     + migTimelineHtml(s)
     + statsHtml([
       { label: mT('Moves'), value: fmt(st.moves) },
-      { label: mT('Players'), value: st.people == null ? '—' : fmt(st.people) },
       { label: mT('Nations gaining'), value: fmt(st.gaining) },
       { label: mT('Nations losing'), value: fmt(st.losing) },
     ])
@@ -911,7 +933,7 @@ function fundingHtml() {
       icon: nation ? flagImgHtml(r.id, nation, 'wp-vo-flag') : '',
       name: nation?.name || '—',
       value: fundSigned(r.net),
-      sub: fT('received {i} · sent {o}', { i: fmt(r.in), o: fmt(r.out) }),
+      sub: fT('received {i} · sent {o}', { i: fmt(r.in), o: fmt(r.out) }).replace(' ·', ','),
       share: Math.abs(r.net) / maxAbs,
       color: colorOf(r.net),
       dataset: ` data-fund-country="${escapeHtml(r.id)}"`,
@@ -934,11 +956,10 @@ function fundingHtml() {
   const section = (title, body) => body ? `<div class="wp-panel-section-title wp-mig-title">${escapeHtml(title)}</div>${body}` : '';
   const hint = `<div class="wp-mig-hint">${escapeHtml(fundingCanHover() ? fT('Click a nation to see who funds it.') : fT('Tap a nation to see who funds it.'))}</div>`;
 
-  return headerHtml(fT('Funding'), s.days ? fT('{n} days', { n: s.days }) : fT('All'))
+  return headerHtml(fT('Funding'))
     + controls
     + statsHtml([
       { label: fT('Money moved'), value: fmt(st.total) },
-      { label: fT('Transfers'), value: fmt(st.count) },
       { label: fT('Receiving'), value: fmt(st.receivers) },
       { label: fT('Giving'), value: fmt(st.givers) },
     ])
@@ -1103,27 +1124,28 @@ function depositsHtml(deposits) {
 
 /** @returns {string} markup del riepilogo, o stringa vuota se la vista non ne ha uno. */
 export function buildViewOverviewHtml(mode) {
+  const html = _overviewBody(mode);
+  return html && `<div class="wp-vo" data-mode="${mode}">${html}</div>`;
+}
+
+function _overviewBody(mode) {
   if (mode === 'blocs') return alliancesHtml();
 
   if (mode === 'population') {
     return nationRankingHtml({
       title: t('vo_population_title'),
-      hint: t('vo_population_hint'),
       field: 'countryActivePopulation',
       colorFn: populationScale().colorOf,
-      valuePrefix: '👥',
-      statLabel: t('vo_stat_world_active'),
+      statLabel: t('vo_stat_world_active'), headLabel: t('vo_stat_active'),
     });
   }
 
   if (mode === 'weeklyDamage') {
     return nationRankingHtml({
       title: t('vo_damage_title'),
-      hint: t('vo_damage_hint'),
       field: 'weeklyCountryDamages',
       colorFn: weeklyDamageScale().colorOf,
-      valuePrefix: '💥',
-      statLabel: t('vo_stat_world_week_damage'),
+      statLabel: t('vo_stat_world_week_damage'), headLabel: t('vo_stat_week_damage'),
     });
   }
 
@@ -1144,13 +1166,12 @@ export function buildViewOverviewHtml(mode) {
       title: t('vo_contested_title'),
       about: t('vo_contested_about'),
       ranked: counts ? contestedRankedList(counts, TOP_REGIONS) : [],
-      valueLabel: t('vo_handovers'),
+      valueLabel: t('vo_stat_total_handovers'),
       stats: {
         regions: s.regions,
         cells: [
           { label: t('vo_stat_regions_moved'), value: fmt(s.regions) },
           { label: t('vo_stat_total_handovers'), value: fmt(s.total) },
-          { label: t('vo_stat_most_contested'), value: `${fmt(s.max)}×` },
           { label: t('vo_stat_median'), value: `${fmt(s.median)}×` },
         ],
       },
@@ -1164,14 +1185,13 @@ export function buildViewOverviewHtml(mode) {
       title: t('vo_warint_title'),
       about: t('vo_warint_about'),
       ranked: data ? warIntensityRankedList(data, TOP_REGIONS) : [],
-      valueLabel: t('vo_damage_word'),
+      valueLabel: t('vo_stat_total_damage'),
       unavailable: state.warIntensityError || null,
       stats: {
         regions: s.regions,
         cells: [
           { label: t('vo_stat_regions_fought'), value: fmt(s.regions) },
           { label: t('vo_stat_total_damage'), value: fmt(s.total) },
-          { label: t('vo_stat_worst_region'), value: fmt(s.max) },
           { label: t('vo_stat_median'), value: fmt(s.median) },
         ],
       },

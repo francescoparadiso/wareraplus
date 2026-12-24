@@ -47,6 +47,23 @@ function _initHoverBorderLayer(map) {
 let _lastNid = null;
 let _lastField = null;
 
+/** WarEra+ 2026-12-24 — una riga dei pannelli a destra accende sulla mappa ciò
+ *  di cui parla: una nazione, una regione sola o un'intera alleanza. Senza
+ *  argomenti si spegne. Il mouse sulla mappa poi riprende da sé. */
+export function highlightOnMap({ nations = null, region = null } = {}) {
+  const src = state.map?.getSource(SRC_HOVER_BORDER);
+  const topoData = state.mapDataGlobal?.map;
+  if (!src || !topoData) return;
+  _lastNid = null; _lastField = null;
+  if (!region && !nations?.length) { src.setData(EMPTY_FC); return; }
+  const field = state.mapSource === 'original' ? 'initialCountryId' : 'countryId';
+  const set = new Set(nations || []);
+  const inside = g => (region ? (g.id ?? g.properties.id ?? g.properties.regionId) === region : set.has(g.properties[field]));
+  const mesh = topojson.mesh(topoData, topoData.objects.regions, (a, b) => (a === b ? inside(a) : inside(a) !== inside(b)));
+  src.setData({ type: 'Feature', properties: {}, geometry: mesh });
+  _lastNid = '';   // il prossimo passaggio sulla mappa ridisegna o spegne
+}
+
 function _setHoverBorder(map, nid) {
   const src = map.getSource(SRC_HOVER_BORDER);
   if (!src) return;

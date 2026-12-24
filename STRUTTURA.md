@@ -1518,6 +1518,10 @@ wareraPlus/
         │                          loro contenitore. .wp-vs-scope ricolora i selettori.
         ├── mapLegend.css       ← legenda delle viste mappa e punti delle battaglie (2026-12-23)
         ├── nationTip.css       ← il riquadro della nazione e dell'alleanza (2026-12-24)
+         ├── viewPanel.css       ← i riepiloghi delle viste mappa nel pannello a destra e
+         │                        quello delle sfere (2026-12-24): tutto sotto `.wp-vo`.
+         │                        Le righe accendono la mappa: highlightOnMap in
+         │                        nationTooltip.js, wireRowHighlight in countryPanel.js.
         ├── battlePanel.css     ← battaglie sulla mappa: colori dei lati (--wp-def/--wp-atk),
         │                         segnaposto, anteprima, pannello (2026-12-24)
         ├── insights.css        ← stile COMUNE degli Approfondimenti (dal 2026-12-22): regole in testata,
