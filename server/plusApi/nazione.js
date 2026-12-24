@@ -535,8 +535,11 @@ async function formaElezioni(lista) {
   // la scheda "congresso" mostrava eletti e voti di un'elezione a metà.
   // Le prossime invece si contano dalla più recente in assoluto: dalla
   // conclusa, "prossimo congresso" sarebbe oggi.
-  const recente = (tipo) => ordinate.find((e) => e.type === tipo) || null;
-  const conclusa = (tipo) => ordinate.find((e) => e.type === tipo && !e.isActive && e.status === 'finished') || null;
+  // WarEra+ (2026-12-11): dal 6 dicembre il congresso è `congressList`: 'congress'
+  // vale per entrambe le forme, altrimenti la scheda restava ferma a novembre.
+  const stesso = (e, tipo) => (tipo === 'congress' ? e.type === 'congress' || e.type === 'congressList' : e.type === tipo);
+  const recente = (tipo) => ordinate.find((e) => stesso(e, tipo)) || null;
+  const conclusa = (tipo) => ordinate.find((e) => stesso(e, tipo) && !e.isActive && e.status === 'finished') || null;
   const pres = conclusa('president');
   const cong = conclusa('congress');
   const vincitore = pres?.candidates?.find((c) => c.isElected)?.user || null;
