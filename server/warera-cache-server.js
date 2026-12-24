@@ -1130,8 +1130,19 @@ function mergePlaystyleBackfill(history) {
     let n = 0;
     for (const [countryId, rows] of Object.entries(data || {})) {
       const series = history[countryId] || (history[countryId] = []);
-      const have = new Set(series.map(r => r[0]));
-      for (const row of rows) if (Array.isArray(row) && row.length === 10 && !have.has(row[0])) { series.push(row); n++; }
+      // Una riga vecchia (senza livello) allo stesso istante si SOSTITUISCE: il
+      // backup porta l'ora del giro, la stessa della riga che quel giro scrisse.
+      // Saltarla toglieva giorni proprio alle nazioni che cambiano a ogni giro,
+      // e nella somma di un'alleanza compariva un crollo mai avvenuto.
+      const at = new Map(series.map((r, i) => [r[0], i]));
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length !== 10) continue;
+        const i = at.get(row[0]);
+        if (i == null) series.push(row);
+        else if (series[i].length < 10) series[i] = row;
+        else continue;
+        n++;
+      }
       series.sort((a, b) => a[0] - b[0]);
     }
     fs.renameSync(file, file + '.fatto');
