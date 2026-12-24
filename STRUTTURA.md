@@ -278,6 +278,9 @@ wareraPlus/
 │   │   ├── diplomazia.js           bonifici fra tesori, ricchezza giornaliera dei
 │   │   ├── battaglie.js            giocatori, prezzi, diplomazia, battaglie aperte,
 │   │   ├── lavoro.js               salari e tasse.
+│   │   ├── stileDaiBackup.js       (rilegge dai backup guerra/eco dal livello 20 in
+│   │   │                           su, giorno per giorno: playstyle-g20-backfill.json,
+│   │   │                           che il server unisce allo storico una volta sola)
 │   │   ├── aziendeDaiBackup.js     (nemmeno questo: rilegge il company-census.json di
 │   │   │                            ogni backup, disco + bucket, e ne tiene le aziende
 │   │   │                            per nazione di quella notte → company-count-backfill)
