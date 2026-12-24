@@ -206,6 +206,12 @@ export function leggiRuoli({ asAccount = null, refresh = false } = {}) {
   return getJson(`/roles/me${qs ? `?${qs}` : ''}`);
 }
 
+/** Ricchezza e riserve dei cittadini di ogni nazione: il server la dà solo
+ *  ai governi delle nazioni ammesse (server/plusApi/risorse.js). */
+export function ricchezzaCittadini() {
+  return getJson('/risorse');
+}
+
 export async function elencoAccount() {
   return (await getJson('/roles/admin/accounts')).accounts || [];
 }

@@ -99,7 +99,9 @@ wareraPlus/
 │   │                              no il saldo di chi fa andata e ritorno sbaglia).
 │   ├── citizenWealth.js       ← NUOVO (2026-12-23) — /citizen-wealth: per ogni nazione le
 │   │                             ricchezze ORDINATE di cittadini 20+ e soldati (35+, 50M di
-│   │                             danni), più monete e oggetti dall'archivio di playerParts.js
+│   │                             danni), più monete e oggetti dall'archivio di playerParts.js.
+│   │                             ⚠️ non pubblica: solo i nostri processi, i governi passano
+│   │                             da plusApi/risorse.js
 │   ├── fullRanking.js          ← NUOVO (2026-11-17) — classifiche INTERE dei giocatori
 │   │                             a pagine (ranking.getRankingPage, 50 a pagina, con la
 │   │                             chiave), in memoria, e la rotta /ranking-full. ⚠️ dalla
@@ -1360,8 +1362,12 @@ wareraPlus/
     │   │                          gruppi di nazioni: entrate per fonte, quartili della ricchezza,
     │   │                          riserve private, unità, tabella per Stato. Montato in quattro
     │   │                          posti (alleanza, Fazione 1 vs 2, nazione, 1 vs 2 nazioni).
-    │   │                          ⚠️ Mediane sugli elenchi di /citizen-wealth, mai sulle mediane
+    │   │                          ⚠️ Mediane sugli elenchi di /citizen-wealth, mai sulle mediane.
+    │   │                          Solo per i governi P.A.S.T.A. (govAccess.js)
     │   ├── economyReportI18n.js   il suo dizionario, 9 lingue
+    │   ├── govAccess.js        ← NUOVO (2026-12-24) — chi guarda siede in un governo
+    │   │                          P.A.S.T.A.? Cancello comune di economyReport.js e delle
+    │   │                          curve del danno di gruppo (diplomacy/blocDamageCurves.js)
     │   ├── govIncome.js        ← NUOVO (2026-10-27) — entrate per tipo di governo
     │   │                          (Repubblica / Plutocrazia / Autocrazia) e soglia di
     │   │                          tasse perché la Plutocrazia batta la Repubblica. Zero

@@ -710,6 +710,12 @@ riserve private dipendono dal rideploy del **cache-server** (`/citizen-wealth`,
 `server/citizenWealth.js`): senza, quella parte dice che il dato non c'è ancora. Le
 riserve compaiono un minuto dopo l'avvio e si rifanno dopo il giro di `playerParts`.
 ⚠️ Entrate, riserve e ricchezza delle unità non si sommano: sono grandezze diverse.
+⚠️ **Le vede solo chi siede in un governo P.A.S.T.A.** (presidente, vice, ministri, più gli
+admin; dal 2026-12-24): nel client `src/shared/govAccess.js`, lo stesso cancello delle curve
+del danno di gruppo; sul server `/risorse` di plusApi (`server/plusApi/risorse.js`), perché il
+cache-server dà `/citizen-wealth` solo ai nostri processi (`soloInterno`, 403 agli altri;
+l'IP del VPS 2 si cambia con `WP_IP_INTERNI`). Prima di portarle sul live va rideployato
+anche **warera-plus-api live**: senza `/risorse` i governi vedono solo entrate e unità.
 
 La vista **Potere d'acquisto** della scheda Ricchezza di Giocatori
 (`src/players/purchasingPower.js`) è solo client: divide per un indice dei

@@ -53,6 +53,7 @@ const { initWatcher, statoWatcher } = require('./watcher');
 const { buildNazioneRouter } = require('./nazione');
 // La lavagna delle operazioni della nazione. Vedi operazioni.js.
 const { buildOperazioniRouter } = require('./operazioni');
+const { buildRisorseRouter } = require('./risorse');
 // L'archivio dei patti di non belligeranza. Vedi accordi.js.
 const { buildAccordiRouter } = require('./accordi');
 // Le votazioni del congresso e i referendum. Vedi votazioni.js.
@@ -190,6 +191,10 @@ app.use('/nazione', buildNazioneRouter({ requireAuth, risolviIdentita, bloccaScr
 // I piani della nazione: li vede chi vede la nazione, li scrive il governo
 // (gli stati dei passi, chiunque li veda). Vedi operazioni.js.
 app.use('/operazioni', buildOperazioniRouter({ requireAuth, risolviIdentita, bloccaScrittureSottoLente, filtroNazione }));
+
+// Ricchezza e riserve dei cittadini di ogni nazione: solo i governi delle
+// nazioni ammesse (piu' gli amministratori). Vedi risorse.js.
+app.use('/risorse', buildRisorseRouter({ requireAuth, risolviIdentita, bloccaScrittureSottoLente, filtroNazione, capacitaDi }));
 
 // Gli accordi (patti di non belligeranza): archivio PUBBLICO in lettura,
 // lo scrive il governo di una delle nazioni coinvolte. Niente filtro

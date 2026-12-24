@@ -120,7 +120,8 @@ function paintShell() {
     <div id="wp-nat-eco-report"></div>`;
   // WarEra+ (2026-12-23) — entrate, ricchezza dei cittadini, riserve e unità
   // (shared/economyReport.js), col posto di questa nazione fra tutte. Fuori da
-  // #wp-nat-eco-body: non dipende dal periodo scelto qui sopra.
+  // #wp-nat-eco-body: non dipende dal periodo scelto qui sopra. Solo per i
+  // governi P.A.S.T.A.: per gli altri il modulo lascia il riquadro vuoto.
   const report = _host.querySelector('#wp-nat-eco-report');
   import('../shared/economyReport.js')
     .then(m => m.renderEconomyReport(report, [{ label: _nation.name || '—', color: 'var(--wp-ov-accent)', ids: [_nation._id] }],

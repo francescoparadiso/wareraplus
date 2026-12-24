@@ -195,6 +195,15 @@ delle nazioni abilitate ogni ora alle :15 (tabella `nation_snapshot`,
 numeri confrontano con la fotografia più vecchia e scrivono quale.
 `/health` riporta `istantanee` con l'ultima fotografia.
 
+## Le risorse economiche (`risorse.js`)
+
+`GET /risorse`: ricchezza ordinata di cittadini e soldati e riserve private di ogni
+nazione (è `/citizen-wealth` del cache-server). Passano presidente, vice e ministri
+di una nazione ammessa e gli amministratori; congresso, cittadini e delegati no
+(403 `solo_governo`). Il cache-server la dà solo a noi: loopback per il live, IP
+pubblico del VPS 2 per il dev (`soloInterno`, `WP_IP_INTERNI`). Nessuna variabile
+d'ambiente nuova qui.
+
 ## Le operazioni (`operazioni.js`)
 
 La lavagna dei piani della nazione: un'operazione è una catena di passi
@@ -365,7 +374,7 @@ Poi il preflight, e solo se stampa `PREFLIGHT-OK`:
 
 ```bash
 ssh -i ../serverOracle/ssh-key-2026-08-18.key ubuntu@79.72.45.17 \
-  "cd warera-plus-api && node --check index.js && node --check auth.js && node --check db.js && node --check wealth.js && node --check fonti.js && node --check confini.js && node --check nemici.js && node --check nazione.js && node --check istantanee.js && node --check operazioni.js && node --check accordi.js && node --check votazioni.js && node --check votazioniFinte.js && node --check notify.js && node --check requests.js && node --check watcher.js && node --check bot.js && echo PREFLIGHT-OK"
+  "cd warera-plus-api && node --check index.js && node --check auth.js && node --check db.js && node --check wealth.js && node --check fonti.js && node --check confini.js && node --check nemici.js && node --check nazione.js && node --check istantanee.js && node --check operazioni.js && node --check accordi.js && node --check risorse.js && node --check votazioni.js && node --check votazioniFinte.js && node --check notify.js && node --check requests.js && node --check watcher.js && node --check bot.js && echo PREFLIGHT-OK"
 ```
 
 ```bash

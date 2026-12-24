@@ -48,6 +48,7 @@
    ⚠️ È un cancello di INTERFACCIA: la serie per nazione resta pubblica
    (/damage-timeline sul cache-server, la usa la scheda nazione), quindi
    qui si decide cosa mostrare, non si protegge un dato segreto.
+   La regola sta in src/shared/govAccess.js, comune alle Risorse economiche.
 
    ── PILLATI A UN ISTANTE (2026-10-15) ────────────────────────────
    «I grafici delle pill devono dare quei dati ovunque»: come la scheda
@@ -60,7 +61,7 @@
 
 import { WARERA_CACHE_BASE } from './config.js';
 import { bT } from './blocStatsI18n.js';
-import { getToken, leggiRuoli } from '../private/api.js';
+import { isPastaGovernment } from '../shared/govAccess.js';
 import { finePoints, pillCompare, pillSegments } from '../shared/pillInstants.js';
 
 const HOUR_MS = 3600 * 1000;
@@ -196,34 +197,6 @@ async function sumOneByOne(list) {
   // `pill.instant`/`pill.fine` sono della prima nazione, non del gruppo:
   // via, così il riquadro ricade sui punti orari sommati qui sopra.
   return { ...parts[0], pill: { ...(parts[0].pill || {}), instant: null, fine: null }, known: true, series, daily };
-}
-
-/* ── Chi può vederli ─────────────────────────────────────────────── */
-
-// Una domanda per sessione (e per token: dopo un login o un logout la
-// risposta cambia). Server giù o errore = no, il verso giusto in cui
-// sbagliare per una sezione riservata.
-// Il governo si calcola dal gioco a ogni /roles/me (roles.js): chi decade
-// da ministro smette di vederli alla sessione successiva.
-function puoVedere(r) {
-  if (!r?.nazione?.abilitata) return false;
-  if (r.account?.admin) return true;
-  return (r.capacita?.gestisceNazione || []).length > 0;
-}
-
-let _membro = { token: null, p: null };
-function isPastaGovernment() {
-  const token = getToken();
-  if (!token) return Promise.resolve(false);
-  if (_membro.token !== token || !_membro.p) {
-    _membro = {
-      token,
-      p: leggiRuoli()
-        .then(puoVedere)
-        .catch(() => { _membro.p = null; return false; }),
-    };
-  }
-  return _membro.p;
 }
 
 /* ── Ingresso ──────────────────────────────────────────────────── */

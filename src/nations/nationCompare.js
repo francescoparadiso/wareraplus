@@ -158,7 +158,8 @@ function montaRicchezza(host, a, b, nomeLato) {
 
 /* WarEra+ (2026-12-23) — il confronto economico dei due schieramenti
    (shared/economyReport.js): entrate, ricchezza dei cittadini, riserve e
-   unità. Stesso riuso dei due riquadri qui sopra. */
+   unità. Solo per i governi P.A.S.T.A. (il cancello sta nel modulo). Stesso
+   riuso dei due riquadri qui sopra. */
 let _econ = { key: '', el: null, at: 0 };
 
 function montaEconomia(host, a, b, nomeLato) {

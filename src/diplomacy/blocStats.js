@@ -806,6 +806,8 @@ function renderBlocDetail() {
   // WarEra+ (2026-12-23) — entrate, ricchezza dei cittadini, riserve e unità
   // (src/shared/economyReport.js), col posto di questa fra le alleanze.
   const econHost = page.querySelector('#bloc-detail-econ');
+  // Solo per i governi P.A.S.T.A. (2026-12-24): per gli altri il modulo lascia
+  // il riquadro vuoto, e una sezione vuota non mostra nemmeno il titolo.
   if (econHost && bloc.members.length) {
     import('../shared/economyReport.js')
       .then(m => m.renderEconomyReport(econHost, [{ label: bloc.name, color: bloc.color, ids: bloc.members.map(x => x.id) }], {
@@ -1676,7 +1678,8 @@ function mountFactionCurves() {
     if (!groups.length) wealthHost.innerHTML = '';
     else import('./blocWealthHistory.js').then(m => m.renderGroupWealth(wealthHost, groups, { title: true })).catch(() => { wealthHost.innerHTML = ''; });
   }
-  // WarEra+ (2026-12-23) — il confronto economico delle due fazioni.
+  // WarEra+ (2026-12-23) — il confronto economico delle due fazioni. Solo per i
+  // governi P.A.S.T.A.: il cancello sta nel modulo, per gli altri resta vuoto.
   const econHost = document.getElementById('bs-fcmp-econ');
   if (econHost && groups.length) {
     import('../shared/economyReport.js').then(m => m.renderEconomyReport(econHost, groups)).catch(() => { econHost.innerHTML = ''; });

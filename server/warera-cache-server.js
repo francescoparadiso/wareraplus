@@ -3618,9 +3618,24 @@ app.get('/citizens-wealth-history', (req, res) => {
   res.json(readCitizensWealth(ids, days));
 });
 
+// WarEra+ (2026-12-24) — rotte per i soli processi nostri. Il server ascolta
+// solo su 127.0.0.1, quindi una richiesta da fuori passa per forza da nginx,
+// che SCRIVE lui X-Real-IP (quello mandato dal client si perde). Senza
+// intestazioni di proxy e' un processo di questa macchina (plusApi live);
+// altrimenti vale solo l'IP del VPS 2, dove gira plusApi dev.
+const IP_INTERNI = new Set((process.env.WP_IP_INTERNI || '129.152.5.28').split(',').map(s => s.trim()).filter(Boolean));
+function soloInterno(req, res, next) {
+  const ip = req.headers['x-real-ip'];
+  const daProxy = ip || req.headers['x-forwarded-for'] || req.headers['x-forwarded-proto'];
+  if (!daProxy || IP_INTERNI.has(ip)) return next();
+  res.status(403).json({ error: 'riservato' });
+}
+
 // Ricchezza dei cittadini di OGNI nazione: elenchi ordinati (cittadini 20+ e
 // soldati), monete e oggetti. Il gruppo lo compone il client.
-app.get('/citizen-wealth', (req, res) => {
+// ⚠️ NON pubblica: la vedono i soli governi P.A.S.T.A., attraverso
+// /risorse di plusApi (server/plusApi/risorse.js).
+app.get('/citizen-wealth', soloInterno, (req, res) => {
   res.json(readCitizenWealth());
 });
 

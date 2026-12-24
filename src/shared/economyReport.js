@@ -13,8 +13,8 @@
      · entrate: `income` di ogni nazione, già in memoria con la mappa.
        È ORARIO, qui per 24. `govType` è l'effetto del governo ed è già
        dentro `total` (vedi govIncome.js);
-     · ricchezza e riserve: /citizen-wealth (server/citizenWealth.js), una
-       risposta per tutto il mondo. ⚠️ La mediana di un gruppo si fa sugli
+     · ricchezza e riserve: /risorse di plusApi, cioè /citizen-wealth
+       (server/citizenWealth.js), una risposta per tutto il mondo. ⚠️ La mediana di un gruppo si fa sugli
        elenchi, mai sulle mediane delle nazioni;
      · unità: la directory già usata dal resto del tool, `rankings.muWealth`
        per nazione di registrazione, senza le mercenarie private.
@@ -24,16 +24,24 @@
    guerra»: sono grandezze diverse (un flusso, soldi dei cittadini, un
    valore di classifica) e lo Stato dispone solo del primo.
 
-   Senza la rotta (cache-server non rideployato) restano entrate e unità, e
+   ── SOLO PER I GOVERNI P.A.S.T.A. ────────────────────────────────
+   Richiesta dell'utente (2026-12-24): «rendi questi dati visibili solo ai
+   player dei governi di pasta». Tutta la sezione sta dietro
+   isPastaGovernment() (govAccess.js): per gli altri non compare e non parte
+   nessuna richiesta. Mediane e riserve sono chiuse anche sul server
+   (server/plusApi/risorse.js); entrate e unità sono dati pubblici del gioco.
+
+   Senza la rotta (server non rideployato) restano entrate e unità, e
    le altre parti dicono che il dato non c'è ancora.
    ══════════════════════════════════════════════════════════════ */
 
 import '../styles/economyReport.css';
-import { WARERA_CACHE_BASE } from '../diplomacy/config.js';
 import { state } from '../diplomacy/state.js';
 import { fetchMuDirectory, muType } from '../mu/api.js';
 import { countryName, escapeHtml, flagImg, fmtCompact, fmtDate } from '../mu/ui.js';
 import { tipAttr } from './chartTip.js';
+import { isPastaGovernment } from './govAccess.js';
+import { ricchezzaCittadini } from '../private/api.js';
 import { t as tShared } from './i18n.js';
 import { erT } from './economyReportI18n.js';
 
@@ -54,15 +62,13 @@ let _wealth = null;   // { at, p }
 function fetchCitizenWealth() {
   if (_wealth && Date.now() - _wealth.at < TTL_MS) return _wealth.p;
   const p = (async () => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    let timer;
     try {
-      const res = await fetch(`${WARERA_CACHE_BASE}/citizen-wealth`, { signal: ctrl.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
+      const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), TIMEOUT_MS); });
+      const json = await Promise.race([ricchezzaCittadini(), late]);
       return json?.data && json.levels ? json : null;
     } catch (err) {
-      console.warn('WarEra+: /citizen-wealth non disponibile:', err.message);
+      console.warn('WarEra+: /risorse non disponibile:', err.message);
       return null;
     } finally { clearTimeout(timer); }
   })();
@@ -328,6 +334,8 @@ export async function renderEconomyReport(host, groups, { title = true, titleCla
   if (!host || !list.length) { if (host) host.innerHTML = ''; return; }
   const run = {};
   host._erRun = run;
+  if (!(await isPastaGovernment())) { if (host._erRun === run) host.innerHTML = ''; return; }
+  if (host._erRun !== run) return;
   const head = title ? `<h3 class="${titleClass}">${T('title')}</h3>` : '';
 
   const paint = (src, ready) => {
