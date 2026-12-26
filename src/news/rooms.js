@@ -36,7 +36,7 @@ export async function initRoomsTab(el, c) {
   const io = ++n;
   const [io_, ed] = await Promise.all([chiSono(), plus('').catch(() => null)]);
   if (io !== n) return;
-  ({ me, perche } = io_); edicola = ed?.giornali || (perche === 'server' ? null : []);
+  ({ me, perche } = io_); edicola = ed ? ed.giornali || [] : null;
   if (aperto && !me?.giornali.some((g) => g.id === aperto)) aperto = null;
   await caricaBozze({ disegna: false });
   disegna();
