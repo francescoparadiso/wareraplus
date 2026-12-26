@@ -37,6 +37,25 @@ if (IS_LIVE && !IS_WALLPAPER) inject();
 // Idempotente: dopo la prima volta non trova niente da cancellare.
 try { globalThis.caches?.delete('warera-images-cache').catch(() => {}); } catch {}
 
+// WarEra+ (2026-12-26): passando da un link all'altro nella stessa scheda il
+// browser tiene intera la pagina lasciata, per il tasto Indietro: ~130 MB di
+// pagina e ~120 di grafica l'una, fino a sei (misurato: 2 GB dopo quattro link).
+// Uscendo si lascia andare la mappa; e la pagina nuova manda un messaggio, perché
+// in Chrome, Edge e Brave una pagina messa da parte che ne riceve uno viene
+// buttata. Le schede aperte lo ignorano. Tornando indietro si ricarica, e
+// l'indirizzo riporta alla stessa vista. Con F5 la pagina non viene tenuta.
+try {
+  const channel = new BroadcastChannel('wp-page-open');
+  channel.onmessage = () => {};
+  channel.postMessage(1);
+} catch {}
+window.addEventListener('pagehide', (e) => {
+  if (!e.persisted) return;
+  try { state.map?.remove(); } catch {}
+  document.querySelectorAll('canvas').forEach((c) => { c.width = c.height = 0; });
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+
 // Umami: era un tag statico in index.html, ora si carica da qui (e solo
 // in live) per lo stesso motivo.
 import { initAnalytics } from './shared/analytics.js';

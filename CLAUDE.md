@@ -1104,6 +1104,13 @@ spengono da Impostazioni (`we_stretch_names`). ⚠️ Nelle viste per alleanza l
 passa da `_tint` in `labels.js`: il colore dell'alleanza è quello del territorio, e scritto
 così com'è il nome sparisce.
 
+**Memoria della scheda** (misurata il 2026-12-26 in Brave a 2560×1440, pagina + grafica): mappa
+~320 + 480 MB, stabile per minuti; il codice prima del 23 dicembre 845 + 742 e in crescita. Tre
+regole: una tela a schermo intero si libera quando non serve (`fxCanvas.js`, `territoryNames.js`);
+niente immagini grandi ricopiate nei tile; passando da un link all'altro il browser tiene la pagina
+lasciata, e `main.js` la fa scartare (messaggio `wp-page-open`): non togliere quel canale. Per
+misurare serve un browser vero, il pannello integrato falsa i numeri.
+
 La vista **Alleanze** della time machine (`src/app/timeMachineBlocs.js`, dal 2026-12-26)
 non dipende da nessun deploy. ⚠️ Quando un'alleanza si scioglie il gioco NON registra
 l'uscita dei membri: `_scioglimenti` in `timeMachineAlliances.js` li conta fino

@@ -309,9 +309,16 @@ function _step() {
 // Scrivere 180 nomi lettera per lettera costa ~16 ms: a ogni fotogramma di un
 // trascinamento sarebbe tutto il tempo che c'è. Si scrive su una tela più larga
 // dello schermo, e finché la mappa si muove la si sposta e si scala; da ferma
-// si riscrive nitida.
-const PAD = 0.25;
+// si riscrive nitida. La tela vive solo mentre serve: a 2560×1440 sono 25 MB
+// di pagina e altrettanti di scheda grafica, e la mappa sta quasi sempre ferma.
+const PAD = 0.15, FREE_AFTER_MS = 3000;
 let _sheet = null, _pic = null;        // _pic = { key, W, H, ratio, m: matrice }
+let _freeTimer = 0;
+function _free() {
+  if (state.map?.isMoving()) { _freeTimer = setTimeout(_free, FREE_AFTER_MS); return; }
+  if (_sheet) _sheet.width = _sheet.height = 1;
+  _pic = null;
+}
 
 /** Dal mondo allo schermo: sei numeri, finché la mappa non è inclinata. */
 function _matrix() {
@@ -348,6 +355,7 @@ export function drawTerritoryNames(ctx, W, H, ratio, colorOf, alphaOf) {
     const ox = m.x + W * PAD, oy = m.y + H * PAD;
     _write(pen, W * (1 + 2 * PAD), H * (1 + 2 * PAD), ratio, looks, (x, y) => [ox + m.a * x + m.c * (y - 0.5), oy + m.b * x + m.d * (y - 0.5)]);
     _pic = { key, W, H, ratio, m };
+    clearTimeout(_freeTimer); _freeTimer = setTimeout(_free, FREE_AFTER_MS);
     t = { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
   }
   ctx.setTransform(t.a * ratio, t.b * ratio, t.c * ratio, t.d * ratio, t.x * ratio, t.y * ratio);
