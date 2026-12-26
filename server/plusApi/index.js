@@ -280,6 +280,8 @@ app.use((req, res) => res.status(404).json({ error: 'rotta_sconosciuta', path: r
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  // Corpo oltre il tetto di express.json: non è un guasto, e l'editor lo sa spiegare.
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'testo_troppo_lungo' });
   console.error('[plusApi] errore non gestito:', err.message);
   res.status(500).json({ error: 'errore_server' });
 });

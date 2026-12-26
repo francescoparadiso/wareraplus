@@ -143,7 +143,7 @@ async function salva() {
       ricorda(salvagente(c.id), { ...f, rev: c.rev });
       if (c !== cur) return;
       sporca = true; segnaSalva('saveFail');
-      if (err.stato >= 400 && err.stato < 500) { avviso(erroreT(err), 'error'); if (err.stato !== 413) return; }
+      if (err.stato >= 400 && err.stato < 500 && err.stato !== 429) { avviso(erroreT(err), 'error'); return; }   // riprova alla prossima modifica
       setTimeout(() => { if (c === cur) salva(); }, 8000);
     }
   }).finally(() => { inVolo = null; });
