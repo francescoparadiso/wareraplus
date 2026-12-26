@@ -83,6 +83,13 @@ export async function leggiArticolo(id) {
 
 export const leggiGiornale = (day) => server(`/digest${day ? `?day=${day}` : ''}`, 20_000);
 
+/** Chi teneva ogni regione a `ts`: { regione: nazione }. Il passato non cambia: si legge una volta. */
+const _possesso = new Map();
+export function leggiPossesso(ts) {
+  if (!_possesso.has(ts)) _possesso.set(ts, server(`/region-history/at?ts=${ts}`).then((r) => r.regions || null).catch((e) => { _possesso.delete(ts); throw e; }));
+  return _possesso.get(ts);
+}
+
 export async function leggiUtente(id) {
   const [u] = await trpcBatchManual([['user.getUserLite', { userId: id }]]).catch(() => []);
   return u || null;

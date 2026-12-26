@@ -40,7 +40,8 @@ import { tmT } from './timeMachineI18n.js';
 const LOG_TOP = 12;
 const PAIR_TOP = 20;
 const TIP_TOP = 8;
-const W = 340, H = 132, PAD_T = 8, PAD_B = 18, PAD_L = 30;
+let W = 340;             // quanto è largo il pannello: scritte a grandezza vera, non ingrandite
+const H = 150, PAD_T = 8, PAD_B = 18, PAD_L = 30;
 
 let _host = null, _on = null;
 let _metric = 'regions';           // o 'nations'
@@ -158,6 +159,19 @@ export function groupColorsAt(ts, focus, dip) {
     for (const [n, v] of c) out.set(n, _pairColor(v, max));
   }
   return out;
+}
+
+/** Le alleanze da scrivere sulla mappa a `ts`: [{ id, name, color, nations }].
+ *  null quando non ce n'erano (patti a due, o prima): restano le nazioni. */
+export function groupsAt(ts, focus) {
+  if (eraAt(ts) !== 'bloc') return null;
+  const of = new Map();
+  for (const [n, a] of blocMapAt(ts)) {
+    if (focus && a !== focus) continue;
+    if (!of.has(a)) of.set(a, { id: a, name: blocNameAt(a, ts), color: blocColor(a), nations: new Set(), solo: Boolean(focus) });
+    of.get(a).nations.add(n);
+  }
+  return [...of.values()];
 }
 
 const _pairColor = (v, max) => _hsl(212, 0.25 + 0.55 * v / max, 0.24 + 0.3 * v / max);
@@ -323,8 +337,9 @@ function _chart(ts, focus, alive) {
 /** Si ridisegna solo se cambia `key`; il tempo che scorre muove la riga. */
 function _draw(ts, key, times, series, tip) {
   const t0 = times[0], t1 = times.at(-1), n = times.length;
+  W = Math.max(280, Math.round(_part('chart').clientWidth) || W);
   const x = t => PAD_L + Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) * (W - PAD_L - 4);
-  const full = `${getLang()}|${key}|${t1}`;
+  const full = `${getLang()}|${key}|${t1}|${W}`;
   if (_sig.chart !== full) {
     _sig.chart = full;
     const max = Math.max(1, ...series.flatMap(s => s.values));

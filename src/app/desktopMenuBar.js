@@ -672,6 +672,7 @@ function rememberSelection() {
 // applyTranslations): non passano da MB_DICT.
 const SWITCHES = [
   { id: 'checkLabels', i18n: 'switch_show_names', fallback: 'Show Nation Names' },
+  { id: 'wp-checkStretchNames', i18n: 'switch_stretch_names', fallback: 'Names along the territory' },   // WarEra+ territoryNames.js
   { id: 'wp-checkBlocLabels', i18n: 'switch_show_bloc_names', fallback: 'Show Alliance Names' },
   { id: 'checkActiveBattles', i18n: 'switch_active_battles', fallback: 'Active Battles' },
   { id: 'wp-checkAnimations', i18n: 'switch_animations', fallback: 'Animations' },   // WarEra+ shared/motion.js

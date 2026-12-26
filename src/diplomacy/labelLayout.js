@@ -130,6 +130,9 @@ function labelView() {
   return plain;
 }
 
+/** Il ruolo di una nazione nella vista di adesso: 0 davanti, 1 normale, 2 in sordina. */
+export const labelRank = () => labelView().tier;
+
 // ══════════════════ MISURE ══════════════════
 
 /** Il nome su una riga o su due: «UNITED STATES» in due righe occupa metà

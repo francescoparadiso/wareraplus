@@ -37,6 +37,7 @@ import * as topojson from 'topojson-client';
 import { state } from '../diplomacy/state.js';
 import { THEMES, COLORS, LAYER_IDS } from '../diplomacy/config.js';
 import { BORDER_COLORS, innerBorderStep } from '../diplomacy/borderStyle.js';
+import { geometricMedian } from '../diplomacy/alliances.js';
 import { loadFlagImage, refreshLabelLayout, drawLabels } from '../diplomacy/labels.js';
 import { clearHeatmapFade } from '../diplomacy/map.js';
 import { fronts, startFront, frontLayer, frontProgress, nearestShore, LYR_FRONT } from './timeMachineFront.js';
@@ -403,7 +404,93 @@ function _ensureSpots() {
   }
 }
 
+// ── I nomi delle alleanze ──────────────────────────────────────────────
+/* Un nome per alleanza, sul grosso del suo territorio DI QUEL GIORNO: fra le
+   regioni dei membri si prende il gruppo confinante più esteso, e dentro
+   quello la regione più vicina al suo centro. Il centro di tutte le regioni
+   cadrebbe spesso in mare o in casa d'altri. */
+let _shapes = null;      // rid → { x, y, area }
+let _anchors = new Map();   // alleanza → rid, per non far saltare il nome a ogni scatto
+let _groupNamesSig = '';
+
+function _ensureShapes() {
+  if (_shapes) return;
+  _shapes = new Map();
+  for (const f of state.baseGeoJSON.features) {
+    const rid = f.properties?.regionId;
+    if (!rid || !f.geometry) continue;
+    let best = null, area = 0;
+    for (const [ring] of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) {
+      let a = 0, x = 0, y = 0;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const k = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+        a += k; x += (ring[j][0] + ring[i][0]) * k; y += (ring[j][1] + ring[i][1]) * k;
+      }
+      if (!a) continue;
+      area += Math.abs(a / 2);
+      if (!best || Math.abs(a) > best.a) best = { a: Math.abs(a), x: x / (3 * a), y: y / (3 * a) };
+    }
+    if (best) _shapes.set(rid, { x: best.x, y: best.y, area });
+  }
+}
+
+/** Il gruppo di regioni confinanti più esteso fra quelle date. */
+function _mainCluster(rids) {
+  const left = new Set(rids);
+  let best = [], bestArea = 0;
+  for (const start of rids) {
+    if (!left.delete(start)) continue;
+    const group = [start];
+    let area = 0;
+    for (let i = 0; i < group.length; i++) {
+      area += _shapes.get(group[i]).area;
+      for (const n of state.regionData?.[group[i]]?.neighbors || []) if (left.delete(n)) group.push(n);
+    }
+    if (area > bestArea) { best = group; bestArea = area; }
+  }
+  return best;
+}
+
+/** `groups`: [{ id, name, color, nations: Set, solo }] o null (nomi delle nazioni). */
+export function setGroupNames(groups) {
+  if (!groups?.length) {
+    if (!state.timeMachineBlocs) return;
+    state.timeMachineBlocs = null; _groupNamesSig = ''; _anchors.clear();
+    refreshLabelLayout();
+    if (_on) state.map.triggerRepaint();
+    return;
+  }
+  _ensureShapes();
+  const of = new Map(groups.flatMap(g => [...g.nations].map(n => [n, g.id])));
+  const lands = new Map();
+  for (const rid in _owners) {
+    const g = of.get(_owners[rid]);
+    if (g && _shapes.has(rid)) lands.set(g, [...(lands.get(g) || []), rid]);
+  }
+  const out = [];
+  for (const g of groups) {
+    const rids = lands.get(g.id);
+    if (!rids) continue;
+    const main = _mainCluster(rids), at = main.map(r => _shapes.get(r));
+    const [cx, cy] = geometricMedian(at.map(s => [s.x, s.y]), at.map(s => s.area));
+    const far = r => { const s = _shapes.get(r); return Math.hypot(s.x - cx, s.y - cy); };
+    let rid = main.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const old = _anchors.get(g.id);
+    if (old && main.includes(old) && far(old) < far(rid) + 10) rid = old;
+    _anchors.set(g.id, rid);
+    const s = _shapes.get(rid);
+    out.push({ id: g.id, name: g.name, color: g.color, labelLng: s.x, labelLat: s.y, memberCount: rids.length, solo: g.solo, nations: [...g.nations] });
+  }
+  const sig = JSON.stringify(out);
+  if (sig === _groupNamesSig) return;
+  _groupNamesSig = sig;
+  state.timeMachineBlocs = out;
+  refreshLabelLayout();
+  if (_on) state.map.triggerRepaint();
+}
+
 let _labelSig = '';
+const _ownersMoved = () => { for (const r in _owners) if (_owners[r] !== state.timeMachineOwners?.[r]) return true; return false; };
 /** Rifà l'elenco dei nomi, solo se uno dei punti ha cambiato padrone. */
 export function updateLabels() {
   _ensureSpots();
@@ -423,10 +510,11 @@ export function updateLabels() {
     if (_owners[rid] && !named.has(_owners[rid])) add(_owners[rid], rid, state.regionData?.[rid]?.position);
   }
   const sig = out.map(l => l.key).join();
-  if (sig === _labelSig && state.timeMachineLabels) return;
+  if (sig === _labelSig && state.timeMachineLabels) { if (_ownersMoved()) { state.timeMachineOwners = { ..._owners }; if (_on) state.map.triggerRepaint(); } return; }
   _labelSig = sig;
   for (const l of out) if (l.properties.countryCode) loadFlagImage(l.properties.countryCode);
   state.timeMachineLabels = out;
+  state.timeMachineOwners = { ..._owners };   // copia: i nomi distesi cambiano al passo dei nomi, non a ogni conquista
   if (_on) state.map.triggerRepaint();
 }
 
@@ -461,7 +549,8 @@ export function deactivateTimeMachineMap() {
   _focusColors = _groupColors = null;
   _focusSig = _groupSig = '';
   state.timeMachineFocus = state.timeMachineGroups = null;
-  state.timeMachineLabels = null;
+  state.timeMachineLabels = state.timeMachineBlocs = state.timeMachineOwners = null;
+  _groupNamesSig = '';
   refreshLabelLayout();
   vis(LIVE[0], true);
   vis(LYR_CASING, false);

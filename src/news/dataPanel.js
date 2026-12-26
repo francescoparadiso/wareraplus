@@ -1,9 +1,10 @@
 /* ══════════════════════════════════════════════════════════════
    NEWS → Scrivi — i dati del tool a portata di clic
    ------------------------------------------------------------------
-   Tre porte sugli stessi dati (blocks.js), perché si scrive in tre modi:
+   Tre porte sugli stessi dati (blocks.js, autoArticles.js), perché si scrive in tre modi:
    · il foglio bianco propone articoli già stesi (`partenze`);
-   · la colonna accanto tiene un soggetto e i suoi pezzi, un clic l'uno;
+   · la colonna accanto tiene un soggetto, le sue notizie della settimana già
+     in frase e i suoi pezzi, un clic l'uno;
    · nel testo «/» li cerca per nome senza lasciare la tastiera (`comandi`).
    Il soggetto scelto resta fra una bozza e l'altra: chi scrive della sua
    nazione scrive quasi sempre della sua nazione.
@@ -11,10 +12,13 @@
 
 import { showToast } from '../diplomacy/utils.js';
 import { state } from '../diplomacy/state.js';
-import { battaglieDaScegliere, nomeSogg, numeri, pezziPer, scriviArticolo, scriviPezzo } from './blocks.js';
+import { delGiorno, fattiDi, scriviArticolo } from './autoArticles.js';
+import { battaglieDaScegliere, nomeSogg, numeri, pezziPer, scriviPezzo } from './blocks.js';
+import { notiziaInVista, paragrafoGioco, titoloNotizia } from './digest.js';
 import { chiudiPop, finestrella } from './editor.js';
 import { etichetta, noto } from './entities.js';
 import { dT } from './i18nData.js';
+import { inLingua } from './i18n.js';
 import { wT } from './i18nWrite.js';
 import { bandiera, compatto, dopo, esc, giorno, nomeNazione, nomeRegione, num, ricorda, ricordato } from './util.js';
 
@@ -78,6 +82,18 @@ export function creaDati(ctx) {
     try { if (await fn() === false) showToast(dT('noData'), 'info'); } catch (err) { console.warn('[news] dati:', err.message); showToast(dT('noData'), 'error'); } finally { btn?.removeAttribute('aria-busy'); }
   }
   const pezzo = (id, btn, l = sogg) => lavora(btn, async () => { const h = await scriviPezzo(id, l, ctx.lingua()); if (!h) return false; ctx.inserisci(h); return true; });
+
+  // ── Le notizie già scritte ───────────────────────────────────────────
+  let fatti = []; let giroF = 0;
+  /** Del soggetto scelto, gli ultimi sette giorni; senza, il mondo di oggi. Nella lingua dell'articolo. */
+  async function novita(el) {
+    const n = ++giroF; fatti = [];
+    try { fatti = (await (sogg.length ? fattiDi(sogg) : delGiorno())).slice(0, sogg.length ? 8 : 6); } catch (err) { console.warn('[news] notizie:', err.message); }
+    if (n !== giroF || !el.isConnected) return;
+    el.innerHTML = fatti.length ? inLingua(ctx.lingua(), () => fatti.map((f, i) => `<li><button type="button" data-f="${i}" dir="auto">${PIU}<span>${notiziaInVista(f)}${sogg.length ? `<small>${esc(quandoE(f))}</small>` : ''}</span></button></li>`).join('')) : `<li class="wp-nw-dim">${esc(dT('noNews'))}</li>`;
+  }
+  const quandoE = (f) => giorno(f.giornata ? f.ts - 1 : f.ts, { day: 'numeric', month: 'long' });
+  const mettiFatto = (f) => ctx.inserisci(inLingua(ctx.lingua(), () => `<p>${paragrafoGioco(f, { data: sogg.length ? quandoE(f) : '' })}</p>`));
   const articolo = (tipo, x, btn) => lavora(btn, async () => { ctx.articolo(await scriviArticolo(tipo, x, ctx.lingua())); return true; });
 
   // ── Scelte che chiedono un soggetto ──────────────────────────────────
@@ -131,15 +147,18 @@ export function creaDati(ctx) {
       <button type="button" class="wp-nw-btn primary wp-dt-tutto" data-a="tutto">${esc(dT('whole'))}</button>
       ${sogg.length ? `<button type="button" class="wp-nw-btn wp-dt-tutto" data-a="battaglia">${esc(dT('aBattle'))}…</button>` : ''}
       ${puo ? '' : `<p class="wp-nw-dim">${esc(dT('readOnlyHint'))}</p>`}
+      <h6>${esc(dT(sogg.length ? 'news7' : 'news1'))}</h6><ul class="wp-dt-fatti"><li class="wp-nw-dim">…</li></ul>
       ${suoi.length ? `<h6>${esc(dT('blocks'))}</h6><ul>${suoi.map(riga).join('')}</ul>` : ''}
       ${sogg.map((s) => `<h6>${esc(dT('numbers'))}${sogg.length > 1 ? ` · ${esc(nomeSogg(s))}` : ''}</h6><div class="wp-dt-num">${numeri(s).map(([k, v], i) => `<button type="button" data-n="${s.id}:${i}"><b>${esc(v)}</b><span>${esc(k)}</span></button>`).join('')}</div>`).join('')}
       <h6>${esc(dT(sogg.length ? 'fromWorld' : 'blocks'))}</h6><ul>${mondo.map(riga).join('')}</ul>
       <p class="wp-nw-dim">${esc(dT('hint'))}</p>`;
+    novita(el.querySelector('.wp-dt-fatti'));
     const c = el.querySelector('.wp-dt-cerca');
     if (c) casella(c, { ph: dT(sogg.length ? 'secondSubj' : 'addSubj'), tipi: ['country', 'alliance'], fuori: () => sogg, subito: false, scelta: (s) => { sogg = [...sogg, s].slice(0, 2); tieni(); colonna(); } });
     el.onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.x) { sogg = sogg.filter((_, i) => i !== Number(b.dataset.x)); tieni(); colonna(); }
+      else if (b.dataset.f) { if (ctx.puo()) mettiFatto(fatti[b.dataset.f]); }
       else if (b.dataset.z) { if (ctx.puo()) pezzo(b.dataset.z, b); }
       else if (b.dataset.n) { const [id, i] = b.dataset.n.split(':'); if (ctx.puo()) ctx.testo(numeri(sogg.find((s) => s.id === id), ctx.lingua())[i][1]); }
       else if (b.dataset.a === 'tutto') articolo(sogg.length ? 'soggetti' : 'mondo', sogg, b);
@@ -152,6 +171,7 @@ export function creaDati(ctx) {
     const t = norma(q.trim()); const { suoi, mondo } = pezziPer(sogg); const chi = sogg.map(nomeSogg).join(' – ');
     const l = [...suoi.map((z) => [z, chi]), ...mondo.map((z) => [z, dT('world')])].filter(([z]) => z.quanto?.(sogg) !== 0)
       .map(([z, dove]) => ({ n: dT(z.id), html: `<b>${esc(dT(z.id))}</b><small>${esc(dove)}</small>`, fai: () => pezzo(z.id, null) }));
+    for (const f of fatti) { const n = inLingua(ctx.lingua(), () => titoloNotizia(f)); l.push({ n, html: `<b>${esc(n)}</b><small>${esc(dT('news1'))}</small>`, fai: () => mettiFatto(f) }); }
     for (const s of sogg) for (const [k, v] of numeri(s, ctx.lingua())) l.push({ n: `${k} ${nomeSogg(s)}`, html: `<b>${esc(k)}: ${esc(v)}</b><small>${esc(nomeSogg(s))}</small>`, fai: () => ctx.testo(v) });
     // Prima chi comincia così: «/gio» vuol dire giocatori, non «regioni».
     const posto = (x) => { const i = norma(x.n).indexOf(t); return i <= 0 ? i : norma(x.n)[i - 1] === ' ' ? 1 : 2; };

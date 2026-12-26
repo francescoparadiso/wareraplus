@@ -54,11 +54,11 @@ import {
 } from './timeMachineHistory.js';
 import {
   activateTimeMachineMap, deactivateTimeMachineMap, paintOwners, repaintAll, setRelations, setTimeMachineFocus,
-  setGroupColors, updateLabels, captureFrame, settleFronts, TM_LYR_FILL,
+  setGroupColors, setGroupNames, updateLabels, captureFrame, settleFronts, TM_LYR_FILL,
 } from './timeMachineMap.js';
 import { ensurePanel, refreshPanelTexts, renderNation, renderOverview, showPanel, panelIsOpen } from './timeMachinePanel.js';
 import { blocNameAt } from './timeMachineAlliances.js';
-import { blocOf, eraAt, groupColorsAt, resetBlocs } from './timeMachineBlocs.js';
+import { blocOf, eraAt, groupColorsAt, groupsAt, resetBlocs } from './timeMachineBlocs.js';
 import { dayKey, fetchDay, cachedDay, fuoriPortata } from './timeMachineDay.js';
 import { loadAllianceHistory, allianceHistoryReady, alliancesAt, blocIdAt } from './timeMachineAlliances.js';
 import { animateAlliances, clearFlashes, MAX_SPAN_MS } from './timeMachineFlashes.js';
@@ -286,8 +286,9 @@ function _side() {
   const owners = currentOwners(), day = cachedDay(_day);
   // In riproduzione i nomi cambiano più di rado del resto: la dissolvenza di
   // uno deve finire prima che arrivi il successivo.
-  if (!_playing || _sideAt - _labelsAt > LABELS_MS) { _labelsAt = _sideAt; updateLabels(); }
-  _paintGroups(day);
+  const names = !_playing || _sideAt - _labelsAt > LABELS_MS;
+  if (names) { _labelsAt = _sideAt; updateLabels(); }
+  _paintGroups(day, names);
   _paintFocus(owners, day);
   setTimeMachineBattles(day?.battles || null, owners, _focusId);
   if (!panelIsOpen()) return;
@@ -352,8 +353,11 @@ function _applyRelations() {
 // La mappa prende i colori delle alleanze di quell'istante; con un'alleanza
 // aperta restano accese solo le sue nazioni e quelle con cui era in guerra.
 
-function _paintGroups(day) {
-  if (_view !== 'blocs' || !allianceHistoryReady()) { setGroupColors(null); return; }
+function _paintGroups(day, names) {
+  const on = _view === 'blocs' && allianceHistoryReady();
+  // Con una nazione scelta la mappa parla di lei: i nomi tornano delle nazioni.
+  if (names) setGroupNames(on && !_focusId ? groupsAt(_ts, _bloc) : null);
+  if (!on) { setGroupColors(null); return; }
   setGroupColors(groupColorsAt(_ts, _bloc, day && !fuoriPortata(day, _day) ? day.diplomacy : null));
 }
 

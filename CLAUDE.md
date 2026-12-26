@@ -1081,7 +1081,13 @@ diretta, Articoli, Scrivi, Redazioni. Dipende da DUE redeploy:
   lo stesso e le bozze restano sul dispositivo; le Redazioni dicono che il server non c'è.
   Live e dev hanno database separati: un giornale creato sul dev non esiste sul live.
 
-I dati automatici dell'editor (`blocks.js`) si scrivono nella lingua dell'ARTICOLO, non
+Le **notizie** (`facts.js`) sono la fonte unica di Giornale, colonna dell'editor e articoli
+automatici (`autoArticles.js`): un fatto, il suo peso, il suo contesto. Un articolo
+automatico parte da una notizia, non da una tabella: i dati «di tutti» senza un perché
+erano la lamentela dell'utente. ⚠️ Una notizia smentita dai giorni dopo (sparita e poi
+tornata sulla mappa) non deve aprire: lo decide `superata` in `fattiDi`.
+
+I dati automatici dell'editor (`blocks.js`, `autoArticles.js`) si scrivono nella lingua dell'ARTICOLO, non
 dell'interfaccia: ogni pezzo raccoglie i dati (`await`) e poi restituisce una funzione
 SINCRONA, che gira dentro `inLingua()`. Un `await` là dentro riporta la lingua a quella
 di prima, in silenzio.
@@ -1092,6 +1098,11 @@ solo passando da `sanitize.js`. Due autori sulla stessa bozza: uno scrive (blocc
 45 secondi), gli altri vedono; se due salvataggi si incrociano il server risponde 409 e
 la versione che perde resta fra le bozze del dispositivo. In sviluppo `VITE_WP_CACHE_BASE`
 e `VITE_WP_API_BASE` (in `.env.local`) puntano a server di prova.
+
+I **nomi stirati** sulla mappa (`src/diplomacy/territoryNames.js`, dal 2026-12-26) si
+spengono da Impostazioni (`we_stretch_names`). ⚠️ Nelle viste per alleanza la tinta del nome
+passa da `_tint` in `labels.js`: il colore dell'alleanza è quello del territorio, e scritto
+così com'è il nome sparisce.
 
 La vista **Alleanze** della time machine (`src/app/timeMachineBlocs.js`, dal 2026-12-26)
 non dipende da nessun deploy. ⚠️ Quando un'alleanza si scioglie il gioco NON registra

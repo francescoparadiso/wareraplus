@@ -3,7 +3,8 @@ import { COLORS, THEMES } from './config.js';
 import { flattenCoords } from './utils.js';
 import { getBlocMemberIds } from './diplomacy.js';
 import { lightenForLabel } from './gameColors.js';
-import { layoutLabels, zoomStep } from './labelLayout.js';
+import { labelRank, layoutLabels, zoomStep } from './labelLayout.js';
+import { drawTerritoryNames, GROUPS_UNTIL, layTerritoryNames } from './territoryNames.js';
 import { sideColor } from './sideColors.js';
 import { animationsOn } from '../shared/motion.js';
 
@@ -223,6 +224,84 @@ export function invalidateLabelCache() {
   _textWidthCache.clear();
 }
 
+// ==================== NOMI DISTESI SUI TERRITORI (WarEra+) ====================
+// Le viste che scrivono un numero sotto il nome tengono le etichette di prima,
+// e così l'anteprima dell'Alliance Builder, che ha alleanze sue.
+const NUMBERED = new Set(['population', 'weeklyDamage', 'production', 'migration', 'funding', 'politics', 'battleHeatmap']);
+const _stretched = () => state.stretchNames && !state.builderPreview && Boolean(state.mapDataGlobal?.map)
+  && (state.timeMachineActive ? Boolean(state.timeMachineLabels) : !NUMBERED.has(state.coloringMode));
+
+let _regionOwner = new Map(), _ownersAt = 0, _ownersOf = null;
+/** Di chi è ogni regione sulla mappa di adesso. Due secondi di memoria: cambia di rado. */
+function _owners() {
+  if (state.timeMachineActive) return (rid) => state.timeMachineOwners?.[rid] || null;
+  if (_ownersOf !== state.mapSource || performance.now() - _ownersAt > LAYOUT_TTL) {
+    _ownersOf = state.mapSource; _ownersAt = performance.now();
+    const k = state.mapSource === 'original' ? 'initialCountryId' : 'countryId';
+    _regionOwner = new Map(state.baseGeoJSON.features.map(f => [f.properties?.regionId, f.properties?.[k]]));
+  }
+  return (rid) => _regionOwner.get(rid) || null;
+}
+
+/** Quasi bianco con un'ombra della tinta: le alleanze sono a tinte piene, e un nome dello stesso colore ci sparisce. */
+const _tints = new Map();
+let _dye = null;
+function _tint(c) {
+  if (!_tints.has(c)) {
+    // I colori dei blocchi arrivano scritti in ogni modo (hsl, rgba, #abc): li legge la tela.
+    _dye ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    _dye.fillStyle = '#ccc'; _dye.fillStyle = c || '#ccc';
+    _dye.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = _dye.getImageData(0, 0, 1, 1).data;
+    _dye.clearRect(0, 0, 1, 1);
+    _tints.set(c, a ? `rgb(${[r, g, b].map(v => Math.round(255 * 0.74 + v * 0.26)).join()})` : '#e6e6e6');
+  }
+  return _tints.get(c);
+}
+
+function _drawStretched(ctx, W, H, r, showNations) {
+  const zoom = state.map.getZoom(), tm = state.timeMachineActive;
+  const blocView = tm ? Boolean(state.timeMachineBlocs) : state.coloringMode === 'blocs';
+  const groups = new Map();            // nazione → { id, name, color }
+  if (blocView && state.showBlocLabels && (zoom < GROUPS_UNTIL || !showNations)) {
+    if (tm) for (const g of state.timeMachineBlocs) for (const n of g.nations) groups.set(n, g);
+    else {
+      const info = new Map(state.externalBlocsInfo.map(b => [b.id, b]));
+      state.nationAlliancesMap.forEach((set, n) => { const b = info.get([...set][0]); if (b) groups.set(n, b); });
+    }
+  }
+  const byId = new Map([...groups.values()].map(g => [g.id, g])), owner = _owners();
+  const own = (rid) => { const c = owner(rid); return groups.get(c)?.id || (showNations ? c : null); };
+  const late = layTerritoryNames(ctx, own, (id) => byId.get(id)?.name || state.nationMap.get(id)?.name || null);
+  const rank = labelRank();
+  const color = (id) => { const c = byId.has(id) ? _getBlocLabelColor(byId.get(id)) : _nationTextColor(id); return blocView ? _tint(c) : c; };
+  return drawTerritoryNames(ctx, W, H, r, color, (id) => (byId.has(id) ? 1 : groups.size ? 0.7 : rank(id) === 2 ? 0.45 : 0.95)) || late;
+}
+
+/** Il colore del nome di una nazione nella vista di adesso. */
+function _nationTextColor(cId, own = null) {
+  if (state.coloringMode === 'blocs' && !state.timeMachineLabels) {
+    // WarEra+: quando un blocco è in focus, le etichette seguono la
+    // stessa logica diplomatica della mappa (rosso nemici, verde
+    // de-facto-alleati, viola patti difensivi) invece del colore piatto
+    // del proprio blocco — prima restavano sempre colorate per blocco,
+    // rendendo confusa la lettura della situazione diplomatica.
+    return state.selectedBlocId
+      ? (state.blocFocusColorMap.get(cId) || '#888888')
+      // WarEra+: in anteprima Alliance Builder il nome nazione prende il
+      // colore del blocco COSTRUITO, non di quello di gioco — altrimenti
+      // etichetta e territorio direbbero due cose diverse.
+      : ((state.builderPreview ? state.builderPreview.colorMap : state.blocColorMap).get(cId) || '#cccccc');
+  }
+  // WarEra+: time machine per alleanze, il nome segue il colore dell'alleanza.
+  if (state.timeMachineGroups && !state.timeMachineFocus) return lightenForLabel(state.timeMachineGroups.get(cId)) || '#8a93a3';
+  // WarEra+ v0.27: le etichette del gioco non hanno più `textColor` (solo
+  // `scheme`): il nome si colora schiarendo il colore della nazione, come
+  // la time machine. Senza, tutti i nomi diventerebbero grigi.
+  return (state.selectedCountryId || state.timeMachineFocus) ? '#ffffff'
+    : (own || lightenForLabel(state.nationBaseColorMap.get(cId)) || '#cccccc');
+}
+
 // ==================== DISEGNO LABEL ====================
 export function drawLabels() {
   if (!state.labelCanvas || !state.labelCtx || !state.labelsData.length) return;
@@ -236,11 +315,21 @@ export function drawLabels() {
   ctx.setTransform(r, 0, 0, r, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
+  // WarEra+: nomi distesi sui territori, dove la vista non ha numeri da scrivere.
+  if (_stretched()) {
+    const moving = _drawStretched(ctx, W, H, r, showNations);
+    ctx.restore();
+    if (moving && !_fadeRaf) _fadeRaf = requestAnimationFrame(() => { _fadeRaf = 0; drawLabels(); });
+    return;
+  }
+
   let blocBBoxes = [];
   
   // DISEGNA I NOMI DEI BLOCCHI SEMPRE IN MODALITÀ BLOCS (a meno che
   // l'utente non li abbia nascosti col toggle dedicato — WarEra+)
-  if (state.coloringMode === 'blocs' && state.showBlocLabels) {
+  // WarEra+: anche nella time machine per alleanze, coi nomi e i posti di quel giorno.
+  const tmBlocs = state.timeMachineBlocs && state.showBlocLabels;
+  if (tmBlocs || (state.coloringMode === 'blocs' && !state.timeMachineLabels && state.showBlocLabels)) {
     blocBBoxes = _drawBlocLabels(ctx, W, H);
   }
   
@@ -285,7 +374,8 @@ export function drawLabels() {
 
   // Da lontano, in vista Alleanze, parlano i nomi dei blocchi: quelli delle
   // nazioni arrivano avvicinandosi.
-  const items = state.coloringMode === 'blocs' && zoom < 2.8
+  const lontano = state.timeMachineLabels ? tmBlocs && !state.timeMachineBlocs[0]?.solo : state.coloringMode === 'blocs';
+  const items = lontano && zoom < 2.8
     ? [] : _currentLayout(sourceLabels, zoom, heatmapIds, isMobile, ctx);
   if (_stepFades(items) && !_fadeRaf) {
     _fadeRaf = requestAnimationFrame(() => { _fadeRaf = 0; drawLabels(); });
@@ -307,27 +397,7 @@ export function drawLabels() {
     if (cachedFlag) _drawFlag(ctx, cachedFlag, pt.x - m.flagW / 2, startY, m.flagW, m.flagH);
 
     const cId = props.countryId;
-    let textColor;
-    if (state.coloringMode === 'blocs') {
-      // WarEra+: quando un blocco è in focus, le etichette seguono la
-      // stessa logica diplomatica della mappa (rosso nemici, verde
-      // de-facto-alleati, viola patti difensivi) invece del colore piatto
-      // del proprio blocco — prima restavano sempre colorate per blocco,
-      // rendendo confusa la lettura della situazione diplomatica.
-      textColor = state.selectedBlocId
-        ? (state.blocFocusColorMap.get(cId) || '#888888')
-        // WarEra+: in anteprima Alliance Builder il nome nazione prende il
-        // colore del blocco COSTRUITO, non di quello di gioco — altrimenti
-        // etichetta e territorio direbbero due cose diverse.
-        : ((state.builderPreview ? state.builderPreview.colorMap : state.blocColorMap).get(cId) || '#cccccc');
-    }
-    // WarEra+ v0.27: le etichette del gioco non hanno più `textColor` (solo
-    // `scheme`): il nome si colora schiarendo il colore della nazione, come
-    // la time machine. Senza, tutti i nomi diventerebbero grigi.
-    // WarEra+: time machine per alleanze, il nome segue il colore dell'alleanza.
-    else if (state.timeMachineGroups && !state.timeMachineFocus) textColor = lightenForLabel(state.timeMachineGroups.get(cId)) || '#8a93a3';
-    else textColor = (state.selectedCountryId || state.timeMachineFocus) ? '#ffffff'
-      : (props.textColor || lightenForLabel(state.nationBaseColorMap.get(cId)) || '#cccccc');
+    const textColor = _nationTextColor(cId, props.textColor);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -414,6 +484,7 @@ export function drawLabels() {
 // usata per i nomi nazione) guardando il colore prevalente tra i membri
 // del blocco, con priorità guerra > alleato de-facto > patto difensivo.
 function _getBlocLabelColor(bloc) {
+  if (state.timeMachineBlocs) return lightenForLabel(bloc.color) || bloc.color;   // WarEra+
   if (!state.selectedBlocId) return bloc.color;
   if (bloc.id === state.selectedBlocId) return COLORS.SELECTED;
   const memberIds = getBlocMemberIds(bloc.id);
@@ -438,7 +509,7 @@ function _drawBlocLabels(ctx, W, H) {
   // WarEra+: in anteprima Alliance Builder si disegnano i nomi dei blocchi
   // costruiti (stessa forma di externalBlocsInfo: name, color, labelLng,
   // labelLat, memberCount), non quelli delle alleanze vere.
-  const blocList = state.builderPreview ? state.builderPreview.blocs : state.externalBlocsInfo;
+  const blocList = state.timeMachineBlocs || (state.builderPreview ? state.builderPreview.blocs : state.externalBlocsInfo);
   if (!blocList.length) return bboxes;
   const zoom = state.map.getZoom();
   // Prima 28-56px: su schermi piccoli restavano solo 3-4 nomi giganti.

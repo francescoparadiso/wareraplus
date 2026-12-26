@@ -5,6 +5,7 @@ export const state = {
   mapDataGlobal: null,
   selectedCountryId: null,
   selectedBlocId: null, // WarEra+: alleanza attualmente in focus in modalità 'blocs'
+  stretchNames: true,   // WarEra+: nomi distesi sui territori (territoryNames.js)
   showBlocLabels: true, // WarEra+: toggle per nascondere i nomi delle alleanze sulla mappa
   // WarEra+: in vista Sphere la mappa colora i proxy che il radar
   // (src/proxy/radar.js) dà per sicuri almeno al 75%. Con questo a true
@@ -110,6 +111,8 @@ export const state = {
   // l'istante mostrato (renderMap), uscire (cambio vista), selezionare una
   // nazione (ricerca e preferiti). Tutti null a time machine chiusa.
   timeMachineLabels: null,
+  timeMachineOwners: null,      // regione → nazione di allora
+  timeMachineBlocs: null,       // i nomi delle alleanze di allora (vista «Alleanze»), forma di externalBlocsInfo
   timeMachineFocus: null,
   timeMachineGroups: null,      // nazione → colore dell'alleanza di allora (vista «Alleanze»)
   timeMachineRender: null,

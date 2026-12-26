@@ -349,6 +349,13 @@ wareraPlus/
     │   │                          di zoom, in pixel di mondo: trascinando non cambia niente.
     │   │                          Scansa punti e schede battaglia (state.battleSpots, scritto
     │   │                          da battleMarkers.js). Il disegno resta in labels.js.
+    │   ├── territoryNames.js    ← NUOVO (2026-12-26) — i nomi stirati sui territori, come nel gioco:
+    │   │                          regioni confinanti dello stesso padrone = una sagoma, dentro
+    │   │                          la sagoma la curva più lunga, sulla curva il nome. Vale per
+    │   │                          nazioni e alleanze (oltre zoom GROUPS_UNTIL si passa alle
+    │   │                          nazioni). Il conto va a rate di 30 ms, il disegno su una tela
+    │   │                          a parte che si sposta con la mappa. Le viste coi numeri sotto
+    │   │                          il nome (NUMBERED in labels.js) restano ai nomi dritti.
     │   ├── viewLegend.js, legendI18n.js ← NUOVI — la legenda di tutte le viste tematiche
     │   │                          (renderViewLegend, chiamata da ui.js): passando su una
     │   │                          fascia si accendono le sue nazioni, col clic restano accese.
@@ -1201,15 +1208,22 @@ wareraPlus/
     │   ├── translate.js         ← traduzione: quella del browser dove c'è, se no MyMemory
     │   ├── write.js, editor.js, editorExt.js, templates.js, entities.js ← Scrivi: editor
     │   │                          TipTap che produce l'HTML degli articoli del gioco
-    │   ├── blocks.js            ← i dati del tool già scritti: pezzi (tabelle, elenchi) e
-    │   │                          articoli interi su mondo, nazione, alleanza, due a confronto,
-    │   │                          battaglia, mercato. Un pezzo nuovo = una riga in PEZZI
-    │   ├── dataPanel.js         ← le tre porte su blocks.js: foglio bianco, colonna, «/» nel testo
+    │   ├── facts.js             ← NUOVO — le notizie con un fatto dentro («India prende 4 regioni
+    │   │                          in un giorno»): dagli archivi del giorno a una riga con peso,
+    │   │                          titolo e contesto. Una notizia nuova si aggiunge qui, coi
+    │   │                          testi in i18nFacts.js. Le usano Giornale, colonna e articoli
+    │   ├── autoArticles.js      ← NUOVO — gli articoli interi (mondo, nazione, alleanza, due a
+    │   │                          confronto, battaglia, mercato): aprono con la notizia più
+    │   │                          grossa, poi ritratto, settimana, adesso, tesoro. Niente tabelle
+    │   ├── blocks.js            ← i pezzi singoli da inserire (tabelle, elenchi, numeri).
+    │   │                          Un pezzo nuovo = una riga in PEZZI
+    │   ├── dataPanel.js         ← le porte su facts, autoArticles e blocks: foglio bianco,
+    │   │                          colonna, «/» nel testo
     │   ├── drafts.js            ← bozze: sul dispositivo, sull'account o in un giornale
     │   ├── rooms.js             ← Redazioni: giornali, membri, inviti, edicola
     │   ├── sanitize.js          ← ⚠️ l'HTML degli articoli è di terzi: in pagina solo da qui
     │   ├── api.js, util.js
-    │   └── i18n.js, i18nWrite.js, i18nData.js ← una riga per frase, dieci lingue separate da «|»
+    │   └── i18n.js, i18nWrite.js, i18nData.js, i18nFacts.js ← una riga per frase, dieci lingue separate da «|»
     │                              (stili in newsPlus.css e newsWrite.css)
     ├── app/                     ← NUOVO — orchestrazione integrazione
     │   ├── politicalOverlay.js ← apre Political in-page (import() dinamico di src/political/main.js)
@@ -1395,7 +1409,7 @@ wareraPlus/
     │   ├── langSync.js         ← stessa cosa per la LINGUA (era un bug reale: Political
     │   │                         restava in inglese dopo un cambio lingua nello shell)
     │   ├── battleToggle.js     ← bottone dedicato show/hide battaglie
-    │   ├── blocLabelsToggle.js ← toggle nomi alleanze
+    │   ├── blocLabelsToggle.js ← toggle nomi alleanze e nomi stirati (we_stretch_names)
     │   └── authorPill.js       ← pill autore accanto al bottone Ko-fi
     ├── shared/
     │   ├── me.js                ← NUOVO (2026-10-30) — "Il mio personaggio": setMe/clearMe/getMeId

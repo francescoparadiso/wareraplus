@@ -328,17 +328,20 @@ function rinomina(c, at) {
 }
 function disegnaLato() {
   const el = $('.wp-ed-bozze'); if (!el) return;
-  const voce = (x, conto) => `<li><button type="button" data-${conto ? 'conto' : 'qui'}="${x.id}"${String(x.id) === cur?.id ? ' aria-current="true"' : ''}><b dir="auto">${esc(x.titolo || wT('untitled'))}</b>
+  // Sull'account può eliminare chi l'ha scritta e chi dirige il giornale: gli altri non vedono il cestino.
+  const posso = (x, conto, g) => !conto || x.mia || ['direttore', 'redattore'].includes(g?.ruolo);
+  const voce = (x, conto, g) => `<li>${posso(x, conto, g) ? `<button type="button" class="wp-ed-via" data-via="${x.id}"${conto ? ' data-c="1"' : ''} title="${esc(wT('delete'))}" aria-label="${esc(`${wT('delete')}: ${x.titolo || wT('untitled')}`)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.500h11M6 4.500V2.500h4v2M4 4.500l.6 9h6.800l.6-9M6.700 7v4M9.300 7v4"/></svg></button>` : ''}<button type="button" data-${conto ? 'conto' : 'qui'}="${x.id}"${String(x.id) === cur?.id ? ' aria-current="true"' : ''}><b dir="auto">${esc(x.titolo || wT('untitled'))}</b>
     <small>${conto && x.giornaleId ? `${esc(wT(`st_${x.stato}`))} · ` : ''}${x.scrive && String(x.id) !== cur?.id ? `<em>${esc(wT('writing', { n: x.scrive }))}</em>` : `${conto && x.giornaleId ? `${esc(x.autore || '')} · ` : ''}${esc(fa(conto ? x.aggiornato : x.at))}`}${x.commenti ? ` · ${ICO.commenti} ${x.commenti}` : ''}</small></button></li>`;
-  const gruppo = (t, l, conto) => (l.length ? `<h6>${esc(t)}</h6><ul>${l.map((x) => voce(x, conto)).join('')}</ul>` : '');
+  const gruppo = (t, l, conto, g) => (l.length ? `<h6>${esc(t)}</h6><ul>${l.map((x) => voce(x, conto, g)).join('')}</ul>` : '');
   const qui = locali();
-  const corpo = gruppo(wT('onDevice'), qui, false) + _conto.map(({ g, l }) => gruppo(g ? g.nome : wT('onAccount'), l.filter((x) => x.stato !== 'pubblicato'), true)).join('');
+  const corpo = gruppo(wT('onDevice'), qui, false) + _conto.map(({ g, l }) => gruppo(g ? g.nome : wT('onAccount'), l.filter((x) => x.stato !== 'pubblicato'), true, g)).join('');
   el.innerHTML = `${corpo || `<p class="wp-nw-dim">${esc(wT('noDrafts'))}</p>`}
     ${perche === 'login' ? `<p class="wp-nw-dim">${esc(wT('loginSave'))}</p><button type="button" class="wp-nw-btn" data-a="login">${esc(wT('login'))}</button>` : perche ? `<p class="wp-nw-dim">${esc(wT(perche === 'server' ? 'noApi' : 'needVerify'))}</p>` : ''}
     ${modelli().length ? `<h6>${esc(wT('templates'))}</h6>${modelli().map((m) => `<span class="wp-ed-mio"><button type="button" class="wp-ed-voce" data-m="${m.id}" dir="auto">${esc(m.nome)}</button><button type="button" data-x="${m.id}" aria-label="${esc(`${wT('delete')}: ${m.nome}`)}">×</button></span>`).join('')}` : ''}`;
   for (const b of el.querySelectorAll('[data-m]')) b.addEventListener('click', () => { const m = modelli().find((x) => x.id === Number(b.dataset.m)); if (m) riempi({ html: m.html }); });
   for (const b of el.querySelectorAll('[data-x]')) b.addEventListener('click', () => { eliminaModello(Number(b.dataset.x)); disegnaLato(); });
   el.querySelector('[data-a=login]')?.addEventListener('click', async () => { await lascia(); entraConDiscord('write'); });
+  for (const b of el.querySelectorAll('[data-via]')) b.addEventListener('click', () => eliminaUna(b, b.dataset.via, Boolean(b.dataset.c)));
   for (const b of el.querySelectorAll('[data-qui],[data-conto]')) b.addEventListener('click', async () => {
     const id = b.dataset.qui || b.dataset.conto;
     if (id === cur.id) return;
@@ -414,12 +417,18 @@ function traduciCopia(btn) {
     });
   });
 }
-const elimina = (btn) => chiediSi(btn, wT('delDraftQ'), wT('delete'), async () => {
-  const c = cur;
-  try { if (c.conto) await plus(`/bozze/${c.id}/remove`, {}); else eliminaLocale(c.id); } catch (err) { avviso(erroreT(err), 'error'); return; }
-  via(salvagente(c.id)); sporca = false;
-  mettiLocale(nuovaLocale({ lingua: getLang() })); lato();
+/** Dal cestino della colonna o dal menu Strumenti. Quella aperta lascia il posto a un foglio bianco. */
+const eliminaUna = (btn, id, conto) => chiediSi(btn, wT('delDraftQ'), wT('delete'), async () => {
+  const aperta = cur && String(cur.id) === String(id);
+  // Un salvataggio in partenza la farebbe rinascere.
+  const sospesa = aperta && sporca; if (aperta) sporca = false;
+  try { if (conto) await plus(`/bozze/${id}/remove`, {}); else eliminaLocale(id); } catch (err) { if (sospesa) toccata(); avviso(erroreT(err), 'error'); return; }
+  via(salvagente(id));
+  for (const g of _conto) g.l = g.l.filter((x) => String(x.id) !== String(id));
+  if (aperta) mettiLocale(nuovaLocale({ lingua: getLang() }));
+  lato();
 });
+const elimina = (btn) => eliminaUna(btn, cur.id, Boolean(cur.conto));
 
 /** Le immagini che non si caricano, provate davvero. */
 async function immaginiRotte(html) {
