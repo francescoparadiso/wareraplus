@@ -30,6 +30,7 @@ export const nT = creaT({
   tabLive: 'Live|In diretta|En directo|Live|En direct|Live|Direkt|Em direto|مباشر|लाइव',
   tabArticles: 'Articles|Articoli|Artículos|Artikel|Articles|Artikelen|Artiklar|Artigos|المقالات|लेख',
   tabWrite: 'Write|Scrivi|Escribir|Schreiben|Écrire|Schrijven|Skriv|Escrever|اكتب|लिखें',
+  onMap: 'Show on the map|Mostra sulla mappa|Ver en el mapa|Auf der Karte zeigen|Voir sur la carte|Toon op de kaart|Visa på kartan|Mostrar no mapa|اعرض على الخريطة|मानचित्र पर दिखाएँ',
   tabRooms: 'Newsrooms|Redazioni|Redacciones|Redaktionen|Rédactions|Redacties|Redaktioner|Redações|هيئات التحرير|संपादकीय टीमें',
   loading: 'Loading…|Caricamento…|Cargando…|Wird geladen…|Chargement…|Laden…|Laddar…|A carregar…|جارٍ التحميل…|लोड हो रहा है…',
   retry: 'Try again|Riprova|Reintentar|Erneut versuchen|Réessayer|Opnieuw proberen|Försök igen|Tentar de novo|أعد المحاولة|फिर कोशिश करें',

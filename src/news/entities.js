@@ -96,12 +96,22 @@ export async function cercaEntita(testo) {
   return primi.filter((e) => noto(e.tipo, e.id));
 }
 
+/** Chiude News e mostra il fatto sulla mappa, come le notizie del ticker (livePings.js). */
+export async function vedi(bersaglio, testo) {
+  (await import('../app/newsOverlay.js')).closeNewsView();
+  const { pingNewsTarget } = await import('../app/livePings.js');
+  setTimeout(() => pingNewsTarget(bersaglio, testo), 350);
+}
+
 /** Apre l'entità nel tool dove c'è una pagina sua. `false` = non c'è, resta il link al gioco. */
 export async function apriNelTool(tipo, id) {
   const chiudi = () => import('../app/newsOverlay.js').then((m) => m.closeNewsView());
   if (tipo === 'user') { await chiudi(); (await import('../app/playersOverlay.js')).openPlayersView(id); return true; }
   if (tipo === 'mu') { await chiudi(); (await import('../app/muOverlay.js')).openMuView(id); return true; }
   if (tipo === 'country') { await chiudi(); (await import('../app/nationsOverlay.js')).openNationsView(id); return true; }
+  // Una regione è un posto: si chiude il giornale e la mappa ci vola sopra.
+  if (tipo === 'region') { await vedi({ kind: 'region', region: id, country: state.regionData?.[id]?.country }, nomeRegione(id)); return true; }
+  if (tipo === 'alliance' && state.allianceMap?.has(id)) { await chiudi(); (await import('../panel/countryPanel.js')).selectBlocInPanel(id); return true; }
   if (tipo === 'battle') { await chiudi(); (await import('../app/battlesOverlay.js')).openBattlesView(id); return true; }
   return false;
 }

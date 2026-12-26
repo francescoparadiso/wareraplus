@@ -18,8 +18,9 @@ import { nT } from './i18n.js';
 import { leggiGiornale } from './api.js';
 import { cartaArticolo, collegaCarte, traduciTitoli } from './articles.js';
 import { autoOn, setAuto } from './translate.js';
-import { bandiera, compatto, copiaHtml, esc, giorno, nomeNazione, nomeRegione, num, ora, quando, segno } from './util.js';
-import { apriNelTool, impara } from './entities.js';
+import { bandiera, compatto, copiaHtml, esc, giorno, nomeNazione, nomeRegione, num, ora, quando, segno, tinta, tintaNazione } from './util.js';
+import { apriNelTool, impara, vedi } from './entities.js';
+import { hide as chiudiScheda, showTipFor } from '../diplomacy/nationTooltip.js';
 
 let host = null; let ctx = null; let dati = null; let day = null; let giro = 0; let timer = null;
 const OGNI = 5 * 60_000;
@@ -32,7 +33,7 @@ export async function initPaperTab(el, c) {
   // L'edizione in corso si rifà da sola; quella di un giorno finito no. A scheda nascosta si aspetta.
   timer = setInterval(() => { if (!day && !document.hidden && host?.offsetParent) carica({ zitto: true }); }, OGNI);
 }
-export const stopPaperTab = () => { clearInterval(timer); };
+export const stopPaperTab = () => { clearInterval(timer); spegni(); };
 export const ritraduciGiornale = () => { if (dati) disegna(); };
 
 async function carica({ zitto = false } = {}) {
@@ -128,9 +129,20 @@ function frase(k, v, scrivi) {
   }
   return esc(nT(k, vars)).replace(/\u0001(\d+)\u0002/g, (_, i) => scrivi(pezzi[i]));
 }
-const inPagina = (x) => (x.t === 'country'
-  ? `<button type="button" class="wp-pp-ent" data-t="country" data-i="${x.id}">${esc(nomeDi(x))}</button>`
-  : x.t === 'user' ? `<button type="button" class="wp-pp-ent" data-t="user" data-i="${x.id}">${esc(nomeDi(x))}</button>` : `<b>${esc(nomeDi(x))}</b>`);
+/** Un nome da premere: la nazione ha bandiera e colore suoi, la regione il colore di
+ *  chi la tiene oggi, l'alleanza il suo. `nudo` = senza figura (nell'apertura le
+ *  bandiere sono già grandi lì sopra). */
+function entita(t, id, nome, { figura = true } = {}) {
+  const a = t === 'alliance' ? state.allianceMap?.get(id) : null;
+  if (!id || (t === 'alliance' && !a) || (t === 'region' && !state.regionData?.[id])) return `<b>${esc(nome)}</b>`;
+  const colore = t === 'country' ? tintaNazione(id) : t === 'region' ? tintaNazione(state.regionData[id].country) : a ? tinta(state.allianceColorMap?.get(id)) : '';
+  const img = !figura ? '' : t === 'country' ? bandiera(id, 'wp-pp-fl') : a?.avatarUrl ? `<img class="wp-pp-fl sq" src="${esc(a.avatarUrl)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  // La figura e la prima parola non si separano a fine riga.
+  const [prima, ...altre] = esc(nome).split(' ');
+  return `<button type="button" class="wp-pp-ent t-${t}" data-t="${t}" data-i="${esc(id)}" ${colore}>${img ? `<span class="wp-pp-nb">${img}${prima}</span>` : prima}${altre.length ? ` ${altre.join(' ')}` : ''}</button>`;
+}
+const inPagina = (x) => entita(x.t, x.id, nomeDi(x));
+const inTitolo = (x) => entita(x.t, x.id, nomeDi(x), { figura: false });
 const nudo = (x) => esc(nomeDi(x));
 
 const CHIAVE = { country: 'countryId', region: 'regionId', user: 'userId', alliance: 'allianceId', battle: 'battleId', article: 'articleId' };
@@ -141,16 +153,19 @@ export function spanEntita(tipo, id) {
 const nelGioco = (x) => (x.id ? spanEntita(x.t, x.id) : esc(nomeDi(x)));
 
 // ── La pagina ──────────────────────────────────────────────────────────
-const riga = (n) => `<li class="wp-pp-li"><span>${frase(n.k, n.v, inPagina)}</span><time>${ora(n.ts)}</time></li>`;
+/** I fatti fra due nazioni, o su una regione, si possono vedere sulla mappa. */
+const TONO = { hWar: 'war', hPeace: 'peace', hSworn: 'sworn', hPact: 'pact', hPactOff: 'war' };
+const inMappa = (n) => (TONO[n.k] ? `<button type="button" class="wp-pp-map" data-m="${TONO[n.k]}" data-from="${n.v.a.id}" data-to="${n.v.b.id}" title="${esc(nT('onMap'))}" aria-label="${esc(nT('onMap'))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5 6 2l4 1.5L14.5 2v10.5L10 14l-4-1.5L1.5 14zM6 2v10.5M10 3.5V14"/></svg></button>` : '');
+const riga = (n) => `<li class="wp-pp-li"${n.battaglia ? ` data-b="${n.battaglia}"` : ''}><span>${frase(n.k, n.v, inPagina)}</span>${inMappa(n)}<time>${ora(n.ts)}</time></li>`;
 const blocco = (titolo, corpo) => (corpo ? `<section class="wp-pp-block"><h4 class="wp-pp-h4">${esc(nT(titolo))}</h4>${corpo}</section>` : '');
 const elenco = (l) => (l.length ? `<ul class="wp-pp-ul">${l.map(riga).join('')}</ul>` : '');
-const naz = (id) => `<button type="button" class="wp-pp-ent" data-t="country" data-i="${id}">${bandiera(id)}${esc(nomeNazione(id))}</button>`;
+const naz = (id) => entita('country', id, nomeNazione(id));
 
 /** Barre su una scala sola: la più lunga è il massimo dell'elenco. */
 function barre(righe, fmt) {
   if (!righe?.length) return '';
   const max = Math.max(...righe.map((r) => Math.abs(r[1]))) || 1;
-  return `<ol class="wp-pp-bars">${righe.map(([id, v]) => `<li><span>${naz(id)}</span><b>${esc(fmt(v))}</b><i style="inline-size:${(Math.abs(v) / max * 100).toFixed(1)}%"></i></li>`).join('')}</ol>`;
+  return `<ol class="wp-pp-bars">${righe.map(([id, v]) => `<li><span>${naz(id)}</span><b>${esc(fmt(v))}</b><i ${tintaNazione(id).replace(/"$/, `;inline-size:${(Math.abs(v) / max * 100).toFixed(1)}%"`) || `style="inline-size:${(Math.abs(v) / max * 100).toFixed(1)}%"`}></i></li>`).join('')}</ol>`;
 }
 const saliScendi = (s, fmt) => {
   if (!s || !(s.up?.length || s.down?.length)) return '';
@@ -166,7 +181,7 @@ function mercato(p) {
 
 function conquiste(c) {
   if (!c?.items.length) return '';
-  return `<ul class="wp-pp-ul">${c.items.slice(0, 14).map(([r, da, a, ts]) => `<li class="wp-pp-li"><span><b>${esc(nomeRegione(r))}</b><em>${da ? `${bandiera(da)}${esc(nomeNazione(da))}` : '—'} → ${bandiera(a)}${esc(nomeNazione(a))}</em></span><time>${ora(ts)}</time></li>`).join('')}</ul>`;
+  return `<ul class="wp-pp-ul">${c.items.slice(0, 14).map(([r, da, a, ts]) => `<li class="wp-pp-li"><span>${entita('region', r, nomeRegione(r))}<em>${da ? naz(da) : '—'} <span class="wp-pp-nb">→ ${a ? naz(a) : '—'}</span></em></span><time>${ora(ts)}</time></li>`).join('')}</ul>`;
 }
 
 function elezioni(v) {
@@ -186,8 +201,8 @@ function apertura(n) {
   if (!n) return '';
   const chi = n.chi.slice(0, 2);
   return `<article class="wp-pp-lead" ${n.battaglia ? `data-b="${n.battaglia}"` : ''}>
-    <div class="wp-pp-flags n${chi.length}" aria-hidden="true">${chi.map((c) => bandiera(c, '')).join('')}</div>
-    <div><h2>${frase(n.k, n.v, nudo)}</h2>${n.sotto ? `<p>${frase(...n.sotto, inPagina)}</p>` : ''}${orario(n)}</div>
+    <div class="wp-pp-flags n${chi.length}" aria-hidden="true">${chi.map((c) => `<span class="wp-pp-ent" data-t="country" data-i="${c}" ${tintaNazione(c)}>${bandiera(c, '')}</span>`).join('')}</div>
+    <div><h2>${frase(n.k, n.v, inTitolo)}</h2>${n.sotto ? `<p>${frase(...n.sotto, inPagina)}</p>` : ''}${orario(n)}${inMappa(n)}</div>
   </article>`;
 }
 
@@ -222,7 +237,7 @@ function disegna() {
     </nav>
     ${d.partial ? `<p class="wp-nw-warn">${esc(nT('partial'))}</p>` : ''}
     <dl class="wp-pp-nums">${cifre.map(([k, v]) => `<div><dt>${esc(nT(k))}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-    <div class="wp-pp-front">${apertura(lead)}<div class="wp-pp-seconds">${seconde.map((n) => `<article ${n.battaglia ? `data-b="${n.battaglia}"` : ''}><h2>${frase(n.k, n.v, inPagina)}</h2>${n.sotto ? `<p>${frase(...n.sotto, inPagina)}</p>` : ''}${orario(n)}</article>`).join('')}</div></div>
+    <div class="wp-pp-front">${apertura(lead)}<div class="wp-pp-seconds">${seconde.map((n) => `<article ${n.battaglia ? `data-b="${n.battaglia}"` : ''}><h2>${frase(n.k, n.v, inPagina)}</h2>${n.sotto ? `<p>${frase(...n.sotto, inPagina)}</p>` : ''}${orario(n)}${inMappa(n)}</article>`).join('')}</div></div>
     ${!N1.length ? `<p class="wp-nw-empty">${esc(nT('quiet'))}</p>` : ''}
     ${sez('secFront', blocco('conquests', conquiste(d.conquests)), blocco('bigBattles', elenco(resto('battle'))), blocco('topDamage', barre(d.damage, compatto)))}
     ${sez('secDiplo', blocco('wars', elenco(resto('wars'))), blocco('alliances', elenco(resto('alliances'))), blocco('pacts', elenco(resto('pacts').slice(0, 14))))}
@@ -249,13 +264,50 @@ function disegna() {
   b('auto').addEventListener('change', (e) => { setAuto(e.target.checked); if (e.target.checked) traduciTitoli(host); else disegna(); });
   b('tutti').addEventListener('click', () => ctx.vai('articles'));
   collegaCarte(host.querySelector('.wp-pp-press'), (id) => ctx.onOpen(id));
-  host.querySelector('.wp-pp').addEventListener('click', (e) => {
+  const pp = host.querySelector('.wp-pp');
+  anteprime(pp);
+  pp.addEventListener('click', (e) => {
+    const m = e.target.closest('.wp-pp-map');
+    if (m) { spegni(); vedi({ kind: 'link', a: m.dataset.from, b: m.dataset.to, tone: m.dataset.m }, m.closest('li, article').querySelector('h2, span').textContent); return; }
     const x = e.target.closest('.wp-pp-ent');
-    if (x) { apriNelTool(x.dataset.t, x.dataset.i); return; }
+    if (x) { spegni(); apriNelTool(x.dataset.t, x.dataset.i); return; }
     const bt = e.target.closest('[data-b]');
     if (bt) apriNelTool('battle', bt.dataset.b);
   });
   if (autoOn()) traduciTitoli(host);
+}
+
+// ── Al passaggio ───────────────────────────────────────────────────────
+let _attesa = 0; let _su = null;
+export function spegni() {
+  clearTimeout(_attesa);
+  if (!_su) return;
+  _su = null; chiudiScheda();
+  for (const x of host?.querySelectorAll('.wp-pp-ent.on') || []) x.classList.remove('on');
+}
+/** Un nome puntato apre la sua scheda (la stessa della mappa) e accende tutti gli altri
+ *  punti della pagina in cui compare. Col dito no: lì il tocco apre la pagina. */
+function anteprime(pp) {
+  spegni();
+  const accendi = (el) => {
+    if (el === _su) return;
+    spegni();
+    if (!el) return;
+    _su = el;
+    const { t, i } = el.dataset;
+    for (const x of pp.querySelectorAll(`.wp-pp-ent[data-i="${CSS.escape(i)}"]`)) x.classList.add('on');
+    _attesa = setTimeout(() => {
+      if (!el.isConnected || el !== _su) return;
+      if (t === 'country') showTipFor(el, { country: i });
+      if (t === 'region') showTipFor(el, { country: state.regionData?.[i]?.country, region: i });
+      if (t === 'alliance') showTipFor(el, { alliance: i });
+    }, 160);
+  };
+  pp.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') accendi(e.target.closest('.wp-pp-ent')); });
+  pp.addEventListener('pointerleave', spegni);
+  pp.addEventListener('focusin', (e) => { if (e.target.matches('.wp-pp-ent:focus-visible')) accendi(e.target); });
+  pp.addEventListener('focusout', spegni);
+  host.closest('#wp-news-root')?.addEventListener('scroll', spegni, { passive: true });
 }
 
 // ── Come articolo del gioco ────────────────────────────────────────────

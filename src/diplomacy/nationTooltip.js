@@ -183,6 +183,26 @@ export function showBlocTooltip(allianceId) {
   requestAnimationFrame(() => tooltip.classList.add('visible'));
 }
 
+/** WarEra+ 2026-12-26 — lo stesso riquadro della mappa, sotto un nome scritto in una
+ *  pagina (News → Giornale). Solo da guardare: `anchor` è l'elemento puntato. */
+export function showTipFor(anchor, { country, region = null, alliance } = {}) {
+  const nation = country && state.nationMap.get(country);
+  const html = alliance ? blocTipHtml(alliance) : nation ? nationTipHtml(nation, region) : '';
+  if (!html) return hide();
+  const tip = getTooltipEl();
+  tip.classList.remove('pinned');
+  tip.innerHTML = html;
+  tip.style.cssText = 'z-index:9500 !important;pointer-events:none;bottom:auto;transform:none';
+  currentId = null; isPinned = false;
+  // Un nome che va a capo ha due riquadri: vale il primo, non la scatola che li abbraccia.
+  const r = anchor.getClientRects()[0] || anchor.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const sotto = r.bottom + 8 + h <= window.innerHeight - 8;
+  tip.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+  tip.style.top = `${Math.max(8, sotto ? r.bottom + 8 : r.top - 8 - h)}px`;
+  requestAnimationFrame(() => tip.classList.add('visible'));
+}
+
 // ==================== STATE & LOGIC ====================
 let currentId = null;
 let isPinned = false;
