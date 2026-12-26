@@ -134,7 +134,7 @@ export function convertiLink(ed, { solo = false } = {}) {
   return l.length;
 }
 
-export function creaEditor({ host, html = '', modificabile = true, onChange }) {
+export function creaEditor({ host, html = '', modificabile = true, onChange, comandi = null }) {
   host.innerHTML = '<div class="wp-ed-bar" role="toolbar"></div><div class="wp-ed-tbar" role="toolbar" hidden></div><form class="wp-ed-find" hidden></form><div class="wp-ed-doc" data-nosort data-nosections></div>';
   // data-nosort e data-nosections: viewTools scriverebbe dentro il testo di chi sta scrivendo.
   const [barra, tbar, trova, doc] = host.children;
@@ -163,29 +163,37 @@ export function creaEditor({ host, html = '', modificabile = true, onChange }) {
   });
   const c = () => ed.chain().focus();
 
-  // ── @ mentre si scrive ───────────────────────────────────────────────
+  // ── @ e / mentre si scrive ───────────────────────────────────────────
+  // «@» cita un'entità; «/» a inizio parola cerca fra i dati di gioco (dataPanel.js: comandi).
   const citazione = {
-    el: null, giro: 0, da: 0,
+    el: null, giro: 0, da: 0, voci: null,
     via() { this.giro++; this.el?.remove(); this.el = null; },
     guarda: dopo(() => citazione.cerca(), 220),
     async cerca() {
       const { $from, empty } = ed.state.selection;
-      const m = empty && ed.isEditable && ed.isFocused && !ed.isActive('code') && !ed.isActive('codeBlock') && /(?:^|[\s(])@([\p{L}\p{N}_.-]{2,30})$/u.exec($from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc'));
-      if (!m) { this.via(); return; }
-      const io = ++this.giro; this.da = $from.pos - m[1].length - 1;
-      const l = await cercaEntita(m[1]).catch(() => []);
+      const testo = empty && ed.isEditable && ed.isFocused && !ed.isActive('code') && !ed.isActive('codeBlock') ? $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc') : '';
+      const m = /(?:^|[\s(])@([\p{L}\p{N}_.-]{2,30})$/u.exec(testo); const c2 = !m && comandi && /(?:^|\s)\/([\p{L}\p{M}\p{N}]*(?: [\p{L}\p{M}\p{N}]+){0,2})$/u.exec(testo);
+      if (!m && !c2) { this.via(); return; }
+      const io = ++this.giro; this.da = $from.pos - (m || c2)[1].length - 1;
+      this.voci = c2 ? comandi(c2[1]) : null;
+      const l = this.voci || await cercaEntita(m[1]).catch(() => []);
       if (io !== this.giro) return;
       this.el?.remove(); this.el = null;
       if (!l.length) return;
-      this.el = document.createElement('div'); this.el.className = 'wp-ed-pop wp-ed-res';
-      this.el.innerHTML = l.slice(0, 8).map(voceEnt).join('');
+      this.el = document.createElement('div'); this.el.className = `wp-ed-pop wp-ed-res${this.voci ? ' wp-ed-cmd' : ''}`;
+      this.el.innerHTML = this.voci ? l.map((x, i) => `<button type="button" role="option" data-i="${i}">${x.html}</button>`).join('') : l.slice(0, 8).map(voceEnt).join('');
       this.el.firstElementChild.classList.add('on');
       const casa = host.closest('.wp-nw'); casa.append(this.el);
       const a = ed.view.coordsAtPos(this.da); const r = casa.getBoundingClientRect();
-      this.el.style.left = `${Math.max(8, Math.min(a.left - r.left, r.width - this.el.offsetWidth - 8))}px`; this.el.style.top = `${a.bottom - r.top + 4}px`;
+      this.el.style.left = `${Math.max(8, Math.min(a.left - r.left, r.width - this.el.offsetWidth - 8))}px`; this.el.style.top = `${a.bottom + this.el.offsetHeight + 8 > innerHeight && a.top - this.el.offsetHeight > 60 ? a.top - r.top - this.el.offsetHeight - 4 : a.bottom - r.top + 4}px`;
       this.el.addEventListener('pointerdown', (e) => { e.preventDefault(); const b = e.target.closest('[data-i]'); if (b) this.scegli(b); });
     },
     scegli(b) {
+      if (this.voci) {
+        const x = this.voci[b.dataset.i]; const da = this.da;
+        this.via(); ed.chain().focus().deleteRange({ from: da, to: ed.state.selection.from }).run(); x.fai();
+        return;
+      }
       const a = attrEntita(b.dataset.t, b.dataset.i); const da = this.da;
       this.via();
       ed.chain().focus().insertContentAt({ from: da, to: ed.state.selection.from }, [{ type: 'contentLink', attrs: a }, { type: 'text', text: ' ' }]).run();

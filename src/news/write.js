@@ -21,17 +21,20 @@ import { updateBackParams } from '../app/backNav.js';
 import { showToast } from '../diplomacy/utils.js';
 import { categoria, lingua, nT, ORDINE } from './i18n.js';
 import { erroreT, wT } from './i18nWrite.js';
-import { copia, copiaHtml, dopo, esc, fa, ID_RE, ora, ricorda, ricordato } from './util.js';
+import { copia, copiaHtml, dopo, esc, fa, ID_RE, ora, ricorda, ricordato, ICO } from './util.js';
 import { chiediSi, chiedi, chiudiPop, convertiLink, creaEditor, finestrella } from './editor.js';
 import { chiSono, eliminaLocale, eliminaModello, entraConDiscord, leggiLocale, locali, modelli, nuovaLocale, plus, salvaLocale, salvaModello } from './drafts.js';
 import { corpoArticolo } from './sanitize.js';
+import { creaDati } from './dataPanel.js';
+import { dT } from './i18nData.js';
+import { MODELLI } from './templates.js';
 
 const LINGUE = ['ar', 'en', 'es', 'de', 'nl', 'tr', 'pt', 'lt', 'it', 'ro', 'uk', 'fr', 'sv', 'pl', 'hr', 'lv', 'sr', 'id', 'el', 'hi', 'cs', 'hu', 'he', 'ja', 'no', 'da', 'fi', 'bg', 'ru', 'et', 'zh-Hant-TW'];
 const CATEGORIE = ['news', 'politics', 'military', 'economy', 'election', 'guide', 'stats', 'entertainment', 'giveaway', 'begging', 'other'];
 const ULTIMA = 'we_news_draft_last'; const RIPOSO_MS = 5 * 60_000;
 const salvagente = (id) => `we_news_sos_${id}`;
 
-let host = null; let E = null; let me = null; let perche = null;
+let host = null; let E = null; let D = null; let scheda = 'dati'; let me = null; let perche = null;
 let cur = null;             // { id, conto, titolo, html, lingua, categoria, rev?, b? , versioni? }
 let scrivo = false; let sporca = false; let inVolo = null; let ultimoTasto = 0; let orologio = 0; let tic = 0; let turno = 0;
 
@@ -45,7 +48,6 @@ export async function initWriteTab(el, { bozza } = {}) {
   smonta();
   host = el;
   host.innerHTML = `<div class="wp-ed">
-    <aside class="wp-ed-side"></aside>
     <section class="wp-ed-main">
       <div class="wp-ed-banner" hidden></div>
       <input class="wp-ed-title" maxlength="200" dir="auto">
@@ -54,8 +56,18 @@ export async function initWriteTab(el, { bozza } = {}) {
       <div class="wp-ed-prev wp-nw-sheet" hidden></div>
       <footer class="wp-ed-foot"><span class="wp-ed-cnt"></span><span class="wp-ed-save" role="status"></span><span class="wp-ed-act"></span></footer>
       <div class="wp-ed-comm"></div>
-    </section></div>`;
-  E = creaEditor({ host: $('.wp-ed-host'), onChange: toccata });
+    </section>
+    <aside class="wp-ed-side"><div class="wp-ed-sw2" role="tablist"></div><div class="wp-dt" role="tabpanel"></div><div class="wp-ed-bozze" role="tabpanel"></div></aside></div>`;
+  D = creaDati({
+    lingua: () => cur?.lingua || getLang(), puo: () => scrivo,
+    inserisci: (h) => { anteprima(false); E.inserisci(h); foglioGiu(); },
+    testo: (t) => { anteprima(false); E.ed.chain().focus().insertContent(`${/[\s(]$|^$/.test(prima()) ? '' : ' '}${t}`).run(); foglioGiu(); },
+    articolo: riempi,
+    modelli: () => [...MODELLI.map(([k, cat, fn]) => [wT(k), () => riempi({ html: pulito(fn()), categoria: cat })]), ...modelli().map((m) => [m.nome, () => riempi({ html: m.html })])],
+  });
+  E = creaEditor({ host: $('.wp-ed-host'), onChange: toccata, comandi: D.comandi });
+  $('.wp-ed-doc').insertAdjacentHTML('beforeend', '<div class="wp-ed-start" hidden></div>');
+  schede();
   $('.wp-ed-title').addEventListener('input', toccata);
   orologio = setInterval(giro, 4000);
   ({ me, perche } = await chiSono());
@@ -69,7 +81,43 @@ export async function initWriteTab(el, { bozza } = {}) {
   lato();
 }
 
-function smonta() { clearInterval(orologio); E?.distruggi(); E = null; }
+/** Il testo del paragrafo prima del cursore: serve a sapere se ci vuole uno spazio. */
+const prima = () => { const { $from } = E.ed.state.selection; return $from.parent.textBetween(0, $from.parentOffset, '\n', '\ufffc'); };
+const pulito = (h) => h.replace(/<p><\/p>(?=<(?:ul|ol|table|details))/g, '');
+
+/** Un articolo già steso va nel foglio aperto se è bianco, altrimenti in una bozza nuova: mai sopra un testo. */
+async function riempi({ titolo = '', html, categoria: c, lingua: l }) {
+  foglioGiu();
+  if (!scrivo || !E.ed.isEmpty) { await nuovaDa({ titolo, html, categoria: c, lingua: l || cur?.lingua }); return; }
+  if (titolo && !$('.wp-ed-title').value.trim()) $('.wp-ed-title').value = titolo;
+  if (CATEGORIE.includes(c)) cur.categoria = c;
+  E.metti(html, { storia: true });
+  testa(); toccata(); vuoto();
+  host.closest('#wp-news-root')?.scrollTo({ top: 0 });
+}
+
+// ── La colonna: dati di gioco, oppure bozze ────────────────────────────
+function schede(quale = scheda) {
+  scheda = quale;
+  const sw = $('.wp-ed-sw2');
+  sw.innerHTML = `${[['dati', dT('panel')], ['bozze', wT('drafts')]].map(([k, t]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === scheda}">${esc(t)}</button>`).join('')}<button type="button" class="wp-ed-giu" aria-label="${esc(wT('close'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>`;
+  sw.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) { schede(b.dataset.k); sw.querySelector(`[data-k=${b.dataset.k}]`).focus(); } else foglioGiu(); };
+  $('.wp-dt').hidden = scheda !== 'dati'; $('.wp-ed-bozze').hidden = scheda !== 'bozze';
+}
+/** Sotto i 1000 px la colonna è un foglio che sale dal basso: si apre dal piede, si chiude da sé dopo l'uso. */
+function foglioSu(k) { const s = $('.wp-ed-side'); const gia = s.classList.contains('su') && scheda === k; schede(k); s.classList.toggle('su', !gia); }
+const foglioGiu = () => host?.querySelector('.wp-ed-side')?.classList.remove('su');
+
+export const aggiornaDati = () => D?.aggiorna();
+
+/** Le proposte stanno sul foglio finché è bianco. */
+function vuoto() {
+  const el = $('.wp-ed-start'); const si = Boolean(E?.ed.isEmpty && scrivo);
+  if (si && el.hidden) D.partenze(el);
+  el.hidden = !si; $('.wp-ed-doc').classList.toggle('bianco', si);
+}
+
+function smonta() { clearInterval(orologio); E?.distruggi(); E = null; D = null; }
 
 /** Un testo che arriva da fuori (articolo, edizione, modello) apre una bozza nuova. */
 export async function nuovaDa({ titolo = '', html = '', lingua: l, categoria: c } = {}) {
@@ -114,7 +162,7 @@ async function impugna(forza = false) {
 function toccata() {
   if (!scrivo) return;
   sporca = true; ultimoTasto = Date.now();
-  conta(); segnaSalva('saving'); dopoSalva();
+  conta(); vuoto(); segnaSalva('saving'); dopoSalva();
 }
 const dopoSalva = dopo(() => salva(), 1300);
 const foglio = () => ({ titolo: $('.wp-ed-title').value.trim(), html: E.html(), lingua: cur.lingua, categoria: cur.categoria });
@@ -197,6 +245,7 @@ function banda(testo, bottoni = '') { const b = $('.wp-ed-banner'); b.hidden = !
 /** Chi può scrivere adesso, e cosa lo dice. */
 function stato() {
   E.abilita(scrivo); $('.wp-ed-title').readOnly = !scrivo;
+  vuoto(); D.colonna($('.wp-dt'));
   const b = cur.conto ? cur.b : null;
   if (!b || scrivo) { banda(''); return; }
   if (!b.puoi.scrivere) banda(b.blocco ? wT('lockBy', { n: b.blocco.nome }) : wT('readOnly'));
@@ -221,11 +270,13 @@ function testa() {
   m.innerHTML = `${sel('lingua', '', opz(LINGUE, cur.lingua, lingua))}${sel('categoria', '', opz(CATEGORIE, cur.categoria, categoria))}
     ${posti.length > 1 ? sel('posto', wT('moveTo'), posti.map(([v, n]) => `<option value="${v}"${v === posto ? ' selected' : ''}>${esc(n)}</option>`).join(''), cur.conto && !b.mia) : ''}
     ${condivisa() ? sel('stato', wT('status'), stati.map((s) => `<option value="${s}"${s === b.stato ? ' selected' : ''}>${esc(wT(`st_${s}`))}</option>`).join(''), !b.puoi.scrivere) : ''}
-    ${condivisa() && (b.mia || b.puoi.dirigere) ? `<label class="wp-nw-switch"><input type="checkbox" data-m="chiusa"${b.chiusa ? ' checked' : ''}><i></i>${esc(wT('onlyMe'))}</label>` : ''}`;
+    ${condivisa() && (b.mia || b.puoi.dirigere) ? `<label class="wp-nw-switch"><input type="checkbox" data-m="chiusa"${b.chiusa ? ' checked' : ''}><i></i>${esc(wT('onlyMe'))}</label>` : ''}<button type="button" class="wp-nw-btn wp-ed-nuovo">${esc(wT('newDraft'))}</button>`;
+  m.querySelector('.wp-ed-nuovo').addEventListener('click', () => nuovaDa());
   m.querySelector('[data-m=lingua]').setAttribute('aria-label', lingua(cur.lingua)); m.querySelector('[data-m=categoria]').setAttribute('aria-label', categoria(cur.categoria));
   for (const x of m.querySelectorAll('[data-m]')) x.addEventListener('change', () => cambia(x));
-  $('.wp-ed-act').innerHTML = `<button type="button" class="wp-nw-btn" data-a="strumenti">${esc(wT('tools'))}</button><button type="button" class="wp-nw-btn" data-a="prev">${esc(wT('preview'))}</button><button type="button" class="wp-nw-btn primary" data-a="pub">${esc(wT('publish'))}</button>`;
+  $('.wp-ed-act').innerHTML = `<button type="button" class="wp-nw-btn wp-ed-solom" data-a="dati">${esc(dT('panel'))}</button><button type="button" class="wp-nw-btn wp-ed-solom" data-a="bozze">${esc(wT('drafts'))}</button><button type="button" class="wp-nw-btn" data-a="strumenti">${esc(wT('tools'))}</button><button type="button" class="wp-nw-btn" data-a="prev">${esc(wT('preview'))}</button><button type="button" class="wp-nw-btn primary" data-a="pub">${esc(wT('publish'))}</button>`;
   const a = (k) => $(`.wp-ed-act [data-a=${k}]`);
+  a('dati').addEventListener('click', () => foglioSu('dati')); a('bozze').addEventListener('click', () => foglioSu('bozze'));
   a('strumenti').addEventListener('click', (e) => strumenti(e.currentTarget));
   a('prev').addEventListener('click', () => anteprima($('.wp-ed-prev').hidden));
   a('pub').addEventListener('click', (e) => pubblica(e.currentTarget));
@@ -276,44 +327,24 @@ function rinomina(c, at) {
   if (cambia) disegnaLato();
 }
 function disegnaLato() {
-  const el = $('.wp-ed-side'); if (!el) return;
+  const el = $('.wp-ed-bozze'); if (!el) return;
   const voce = (x, conto) => `<li><button type="button" data-${conto ? 'conto' : 'qui'}="${x.id}"${String(x.id) === cur?.id ? ' aria-current="true"' : ''}><b dir="auto">${esc(x.titolo || wT('untitled'))}</b>
-    <small>${conto && x.giornaleId ? `${esc(wT(`st_${x.stato}`))} · ` : ''}${x.scrive && String(x.id) !== cur?.id ? `<em>${esc(wT('writing', { n: x.scrive }))}</em>` : `${conto && x.giornaleId ? `${esc(x.autore || '')} · ` : ''}${esc(fa(conto ? x.aggiornato : x.at))}`}${x.commenti ? ` · ✎ ${x.commenti}` : ''}</small></button></li>`;
+    <small>${conto && x.giornaleId ? `${esc(wT(`st_${x.stato}`))} · ` : ''}${x.scrive && String(x.id) !== cur?.id ? `<em>${esc(wT('writing', { n: x.scrive }))}</em>` : `${conto && x.giornaleId ? `${esc(x.autore || '')} · ` : ''}${esc(fa(conto ? x.aggiornato : x.at))}`}${x.commenti ? ` · ${ICO.commenti} ${x.commenti}` : ''}</small></button></li>`;
   const gruppo = (t, l, conto) => (l.length ? `<h6>${esc(t)}</h6><ul>${l.map((x) => voce(x, conto)).join('')}</ul>` : '');
   const qui = locali();
   const corpo = gruppo(wT('onDevice'), qui, false) + _conto.map(({ g, l }) => gruppo(g ? g.nome : wT('onAccount'), l.filter((x) => x.stato !== 'pubblicato'), true)).join('');
-  const aperto = el.querySelector('details')?.open ?? matchMedia('(min-width: 900px)').matches;
-  el.innerHTML = `<div class="wp-ed-new"><button type="button" class="wp-nw-btn primary" data-a="nuova">${esc(wT('newDraft'))}</button><button type="button" class="wp-nw-btn" data-a="modelli">${esc(wT('templates'))}</button></div>
-    <details${aperto ? ' open' : ''}><summary>${esc(wT('drafts'))}</summary>${corpo || `<p class="wp-nw-dim">${esc(wT('noDrafts'))}</p>`}</details>
-    ${perche === 'login' ? `<p class="wp-nw-dim">${esc(wT('loginSave'))}</p><button type="button" class="wp-nw-btn" data-a="login">${esc(wT('login'))}</button>` : perche ? `<p class="wp-nw-dim">${esc(wT(perche === 'server' ? 'noApi' : 'needVerify'))}</p>` : ''}`;
-  el.querySelector('[data-a=nuova]').addEventListener('click', () => nuovaDa());
-  el.querySelector('[data-a=modelli]').addEventListener('click', (e) => scegliModello(e.currentTarget));
+  el.innerHTML = `${corpo || `<p class="wp-nw-dim">${esc(wT('noDrafts'))}</p>`}
+    ${perche === 'login' ? `<p class="wp-nw-dim">${esc(wT('loginSave'))}</p><button type="button" class="wp-nw-btn" data-a="login">${esc(wT('login'))}</button>` : perche ? `<p class="wp-nw-dim">${esc(wT(perche === 'server' ? 'noApi' : 'needVerify'))}</p>` : ''}
+    ${modelli().length ? `<h6>${esc(wT('templates'))}</h6>${modelli().map((m) => `<span class="wp-ed-mio"><button type="button" class="wp-ed-voce" data-m="${m.id}" dir="auto">${esc(m.nome)}</button><button type="button" data-x="${m.id}" aria-label="${esc(`${wT('delete')}: ${m.nome}`)}">×</button></span>`).join('')}` : ''}`;
+  for (const b of el.querySelectorAll('[data-m]')) b.addEventListener('click', () => { const m = modelli().find((x) => x.id === Number(b.dataset.m)); if (m) riempi({ html: m.html }); });
+  for (const b of el.querySelectorAll('[data-x]')) b.addEventListener('click', () => { eliminaModello(Number(b.dataset.x)); disegnaLato(); });
   el.querySelector('[data-a=login]')?.addEventListener('click', async () => { await lascia(); entraConDiscord('write'); });
   for (const b of el.querySelectorAll('[data-qui],[data-conto]')) b.addEventListener('click', async () => {
     const id = b.dataset.qui || b.dataset.conto;
     if (id === cur.id) return;
     await lascia();
     if (b.dataset.conto) { if (!await apriConto(id)) return; } else apriLocale(id);
-    disegnaLato();
-  });
-}
-
-async function scegliModello(btn) {
-  const { MODELLI } = await import('./templates.js');
-  finestrella(btn, (el) => {
-    const disegna = () => {
-      const miei = modelli();
-      el.innerHTML = `${MODELLI.map(([k], i) => `<button type="button" class="wp-ed-voce" data-i="${i}">${esc(wT(k))}</button>`).join('')}${miei.length ? '<hr>' : ''}${miei.map((m) => `<span class="wp-ed-mio"><button type="button" class="wp-ed-voce" data-m="${m.id}" dir="auto">${esc(m.nome)}</button><button type="button" data-x="${m.id}" aria-label="${esc(wT('delete'))}">×</button></span>`).join('')}`;
-    };
-    disegna();
-    el.addEventListener('click', async (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.x) { eliminaModello(Number(b.dataset.x)); disegna(); return; }
-      const m = modelli().find((x) => x.id === Number(b.dataset.m));
-      const [, cat, fn] = MODELLI[b.dataset.i] || [];
-      chiudiPop();
-      await nuovaDa(m ? { html: m.html } : { html: fn().replace(/<p><\/p>(?=<(?:ul|ol|table|details))/g, ''), categoria: cat });
-    });
+    disegnaLato(); foglioGiu();
   });
 }
 
@@ -326,25 +357,12 @@ function anteprima(si) {
 }
 
 function strumenti(btn) {
-  const voci = [['find', () => { anteprima(false); E.mostraTrova(true); }], ['data', () => menuDati(btn), true], ['importA', () => importa(btn)], ['exportH', esporta], ['versions', () => versioni(btn)], ['trCopy', () => traduciCopia(btn)],
-    ['saveTpl', () => chiedi(btn, { ph: wT('fName'), valore: $('.wp-ed-title').value, azione: wT('save'), prova: (v) => { if (!v) return wT('ckTitle'); if (!salvaModello(v.slice(0, 80), E.html())) return wT('storageFull'); return true; } })],
+  const voci = [['find', () => { anteprima(false); E.mostraTrova(true); }], ['importA', () => importa(btn)], ['exportH', esporta], ['versions', () => versioni(btn)], ['trCopy', () => traduciCopia(btn)],
+    ['saveTpl', () => chiedi(btn, { ph: wT('fName'), valore: $('.wp-ed-title').value, azione: wT('save'), prova: (v) => { if (!v) return wT('ckTitle'); if (!salvaModello(v.slice(0, 80), E.html())) return wT('storageFull'); disegnaLato(); return true; } })],
     ...(!cur.conto || cur.b.puoi.eliminare ? [['delete', () => elimina(btn)]] : [])].filter((v) => scrivo || !v[2]);
   finestrella(btn, (el) => {
     el.innerHTML = voci.map(([k], i) => `<button type="button" class="wp-ed-voce${k === 'delete' ? ' error' : ''}" data-i="${i}">${esc(wT(k))}</button>`).join('');
     el.addEventListener('click', (e) => { const i = e.target.closest('[data-i]')?.dataset.i; if (i) { chiudiPop(); voci[i][1](); } });
-  });
-}
-function menuDati(btn) {
-  const voci = [
-    ['dDay', async () => { const [{ articoloEdizione }, { leggiGiornale }] = await Promise.all([import('./digest.js'), import('./api.js')]); return articoloEdizione(await leggiGiornale()).html; }],
-    ['dPrices', async () => (await import('./templates.js')).tabellaPrezzi()], ['dTop', async () => (await import('./templates.js')).tabellaNazioni()]];
-  finestrella(btn, (el) => {
-    el.innerHTML = voci.map(([k], i) => `<button type="button" class="wp-ed-voce" data-i="${i}">${esc(wT(k))}</button>`).join('');
-    el.addEventListener('click', async (e) => {
-      const i = e.target.closest('[data-i]')?.dataset.i; if (!i) return;
-      chiudiPop();
-      try { const h = await voci[i][1](); anteprima(false); E.inserisci(h); } catch { avviso(wT('err'), 'error'); }
-    });
   });
 }
 const importa = (btn) => chiedi(btn, { ph: wT('importPh'), azione: wT('importA'), prova: async (v) => {
@@ -452,5 +470,6 @@ function commenti() {
 export function ritraduciScrivi() {
   if (!host?.isConnected || !cur || !E) return;
   $('.wp-ed-title').placeholder = wT('titlePh');
-  E.disegna(); testa(); stato(); conta(); commenti(); disegnaLato();
+  $('.wp-ed-start').hidden = true;   // si ridisegna nella lingua nuova
+  E.disegna(); testa(); schede(); stato(); conta(); commenti(); disegnaLato();
 }

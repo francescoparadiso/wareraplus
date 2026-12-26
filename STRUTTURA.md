@@ -1194,15 +1194,22 @@ wareraPlus/
     ├── news/                    ← NUOVO (2026-12-26) — la sezione News, cinque schede
     │   ├── main.js              ← schede e link (?section=news&tab=…&day=&article=&draft=&paper=)
     │   ├── digest.js            ← Giornale: l'edizione del giorno, anche come articolo
+    │   ├── live.js              ← nel Giornale e in In diretta: fascia ULTIM'ORA (dal ticker),
+    │   │                          battaglie aperte, nomi delle nazioni colorati (coloraNomi)
+    │   ├── hover.js             ← scheda della nazione al passaggio su un nome
     │   ├── articles.js, filterMenu.js, reader.js ← Articoli: elenco, filtri, lettore
     │   ├── translate.js         ← traduzione: quella del browser dove c'è, se no MyMemory
     │   ├── write.js, editor.js, editorExt.js, templates.js, entities.js ← Scrivi: editor
     │   │                          TipTap che produce l'HTML degli articoli del gioco
+    │   ├── blocks.js            ← i dati del tool già scritti: pezzi (tabelle, elenchi) e
+    │   │                          articoli interi su mondo, nazione, alleanza, due a confronto,
+    │   │                          battaglia, mercato. Un pezzo nuovo = una riga in PEZZI
+    │   ├── dataPanel.js         ← le tre porte su blocks.js: foglio bianco, colonna, «/» nel testo
     │   ├── drafts.js            ← bozze: sul dispositivo, sull'account o in un giornale
     │   ├── rooms.js             ← Redazioni: giornali, membri, inviti, edicola
     │   ├── sanitize.js          ← ⚠️ l'HTML degli articoli è di terzi: in pagina solo da qui
     │   ├── api.js, util.js
-    │   └── i18n.js, i18nWrite.js ← una riga per frase, dieci lingue separate da «|»
+    │   └── i18n.js, i18nWrite.js, i18nData.js ← una riga per frase, dieci lingue separate da «|»
     │                              (stili in newsPlus.css e newsWrite.css)
     ├── app/                     ← NUOVO — orchestrazione integrazione
     │   ├── politicalOverlay.js ← apre Political in-page (import() dinamico di src/political/main.js)

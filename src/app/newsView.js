@@ -24,21 +24,26 @@
    ══════════════════════════════════════════════════════════════ */
 
 import '../styles/news.css';
-import { getNewsGroups, ensureNewsData } from './newsTicker.js';
+import '../styles/newsPlus.css';
+import { getNewsGroups, ensureNewsData, newsTargetFor } from './newsTicker.js';
+import { nT } from '../news/i18n.js';
+import { coloraNomi, fascia, senzaSegno } from '../news/live.js';
+import { anteprime, spegni } from '../news/hover.js';
+import { apriNelTool, vedi } from '../news/entities.js';
 import { getLang } from '../shared/i18n.js';
 import { trackEvent } from '../shared/analytics.js';
 
 const NV_DICT = {
-  en: { masthead: 'The WarEra Times', tagline: 'World edition · Live from the front', breaking: 'BREAKING', refresh: 'Refresh', loading: 'Printing the edition…', empty: 'No news at the moment', emptyCat: 'Nothing in this category', updated: 'Updated at', stories: 'stories', searchPh: 'Search the edition — e.g. Italy, sworn…', results: 'results for', noMatch: 'No story matches', clear: 'Clear', battles: 'Ongoing battles', elections: 'Elections', wars: 'New wars', sworn: 'Sworn enemies', gameEvents: 'World events', stats24: 'Last 24 hours', sinceVisit: 'Since your last visit' },
-  it: { masthead: 'Il WarEra Times', tagline: 'Edizione mondiale · In diretta dal fronte', breaking: 'ULTIM\'ORA', refresh: 'Aggiorna', loading: 'Stampa dell\'edizione…', empty: 'Nessuna notizia al momento', emptyCat: 'Nulla in questa categoria', updated: 'Aggiornato alle', stories: 'notizie', searchPh: 'Cerca nell\'edizione — es. Italy, sworn…', results: 'risultati per', noMatch: 'Nessuna notizia corrisponde a', clear: 'Pulisci', battles: 'Battaglie in corso', elections: 'Elezioni', wars: 'Nuove guerre', sworn: 'Nemici giurati', gameEvents: 'Eventi nel mondo', stats24: 'Ultime 24 ore', sinceVisit: 'Dall\'ultima visita' },
-  es: { masthead: 'El WarEra Times', tagline: 'Edición mundial · En directo desde el frente', breaking: 'ÚLTIMA HORA', refresh: 'Actualizar', loading: 'Imprimiendo la edición…', empty: 'No hay noticias por ahora', emptyCat: 'Nada en esta categoría', updated: 'Actualizado a las', stories: 'noticias', searchPh: 'Buscar en la edición — p. ej. Italy, sworn…', results: 'resultados para', noMatch: 'Ninguna noticia coincide con', clear: 'Limpiar', battles: 'Batallas en curso', elections: 'Elecciones', wars: 'Nuevas guerras', sworn: 'Enemigos jurados', gameEvents: 'Eventos del mundo', stats24: 'Últimas 24 horas', sinceVisit: 'Desde tu última visita' },
-  de: { masthead: 'Die WarEra Times', tagline: 'Weltausgabe · Live von der Front', breaking: 'EILMELDUNG', refresh: 'Aktualisieren', loading: 'Ausgabe wird gedruckt…', empty: 'Derzeit keine Nachrichten', emptyCat: 'Nichts in dieser Kategorie', updated: 'Aktualisiert um', stories: 'Meldungen', searchPh: 'Ausgabe durchsuchen — z. B. Italy, sworn…', results: 'Treffer für', noMatch: 'Keine Meldung passt zu', clear: 'Löschen', battles: 'Laufende Schlachten', elections: 'Wahlen', wars: 'Neue Kriege', sworn: 'Erzfeinde', gameEvents: 'Weltgeschehen', stats24: 'Letzte 24 Stunden', sinceVisit: 'Seit deinem letzten Besuch' },
-  fr: { masthead: 'Le WarEra Times', tagline: 'Édition mondiale · En direct du front', breaking: 'DERNIÈRE HEURE', refresh: 'Actualiser', loading: 'Impression de l\'édition…', empty: 'Aucune actualité pour le moment', emptyCat: 'Rien dans cette catégorie', updated: 'Mis à jour à', stories: 'actualités', searchPh: 'Rechercher dans l\'édition — ex. Italy, sworn…', results: 'résultats pour', noMatch: 'Aucune actualité ne correspond à', clear: 'Effacer', battles: 'Batailles en cours', elections: 'Élections', wars: 'Nouvelles guerres', sworn: 'Ennemis jurés', gameEvents: 'Événements du monde', stats24: 'Dernières 24 heures', sinceVisit: 'Depuis votre dernière visite' },
-  nl: { masthead: 'De WarEra Times', tagline: 'Wereldeditie · Live vanaf het front', breaking: 'LAATSTE NIEUWS', refresh: 'Vernieuwen', loading: 'Editie wordt gedrukt…', empty: 'Momenteel geen nieuws', emptyCat: 'Niets in deze categorie', updated: 'Bijgewerkt om', stories: 'berichten', searchPh: 'Zoek in de editie — bv. Italy, sworn…', results: 'resultaten voor', noMatch: 'Geen bericht komt overeen met', clear: 'Wissen', battles: 'Lopende veldslagen', elections: 'Verkiezingen', wars: 'Nieuwe oorlogen', sworn: 'Aartsvijanden', gameEvents: 'Wereldgebeurtenissen', stats24: 'Laatste 24 uur', sinceVisit: 'Sinds je laatste bezoek' },
-  sv: { masthead: 'The WarEra Times', tagline: 'Världsupplaga · Direkt från fronten', breaking: 'SENASTE NYTT', refresh: 'Uppdatera', loading: 'Upplagan trycks…', empty: 'Inga nyheter just nu', emptyCat: 'Inget i den här kategorin', updated: 'Uppdaterad kl.', stories: 'nyheter', searchPh: 'Sök i upplagan — t.ex. Italy, sworn…', results: 'träffar för', noMatch: 'Ingen nyhet matchar', clear: 'Rensa', battles: 'Pågående strider', elections: 'Val', wars: 'Nya krig', sworn: 'Svurna fiender', gameEvents: 'Världshändelser', stats24: 'Senaste 24 timmarna', sinceVisit: 'Sedan ditt senaste besök' },
-  pt: { masthead: 'O WarEra Times', tagline: 'Edição mundial · Em direto da frente', breaking: 'ÚLTIMA HORA', refresh: 'Atualizar', loading: 'A imprimir a edição…', empty: 'Sem notícias de momento', emptyCat: 'Nada nesta categoria', updated: 'Atualizado às', stories: 'notícias', searchPh: 'Procurar na edição — ex. Italy, sworn…', results: 'resultados para', noMatch: 'Nenhuma notícia corresponde a', clear: 'Limpar', battles: 'Batalhas em curso', elections: 'Eleições', wars: 'Novas guerras', sworn: 'Inimigos jurados', gameEvents: 'Eventos mundiais', stats24: 'Últimas 24 horas', sinceVisit: 'Desde a sua última visita' },
-  ar: { masthead: 'ووركيرا تايمز', tagline: 'الطبعة العالمية · مباشرة من الجبهة', breaking: 'عاجل', refresh: 'تحديث', loading: 'جارٍ طباعة العدد…', empty: 'لا توجد أخبار حالياً', emptyCat: 'لا شيء في هذه الفئة', updated: 'آخر تحديث', stories: 'أخبار', searchPh: '…ابحث في العدد — مثل Italy أو sworn', results: 'نتائج لـ', noMatch: 'لا يوجد خبر مطابق لـ', clear: 'مسح', battles: 'معارك جارية', elections: 'الانتخابات', wars: 'حروب جديدة', sworn: 'أعداء محلفون', gameEvents: 'أحداث العالم', stats24: 'آخر 24 ساعة', sinceVisit: 'منذ زيارتك الأخيرة' },
-  hi: { masthead: 'द वॉरएरा टाइम्स', tagline: 'विश्व संस्करण · सीधे मोर्चे से', breaking: 'ताज़ा ख़बर', refresh: 'ताज़ा करें', loading: 'संस्करण छप रहा है…', empty: 'अभी कोई समाचार नहीं', emptyCat: 'इस श्रेणी में कुछ नहीं', updated: 'अपडेट समय', stories: 'समाचार', searchPh: 'संस्करण में खोजें — जैसे Italy, शत्रु…', results: 'परिणाम:', noMatch: 'कोई समाचार मेल नहीं खाता', clear: 'साफ़ करें', battles: 'जारी लड़ाइयाँ', elections: 'चुनाव', wars: 'नए युद्ध', sworn: 'घोषित शत्रु', gameEvents: 'विश्व की घटनाएँ', stats24: 'पिछले 24 घंटे', sinceVisit: 'आपकी पिछली यात्रा के बाद से' },
+  en: { refresh: 'Refresh', loading: 'Printing the edition…', empty: 'No news at the moment', emptyCat: 'Nothing in this category', updated: 'Updated at', stories: 'stories', searchPh: 'Search the edition — e.g. Italy, sworn…', results: 'results for', noMatch: 'No story matches', battles: 'Ongoing battles', elections: 'Elections', wars: 'New wars', sworn: 'Sworn enemies', gameEvents: 'World events', stats24: 'Last 24 hours', sinceVisit: 'Since your last visit' },
+  it: { refresh: 'Aggiorna', loading: 'Stampa dell\'edizione…', empty: 'Nessuna notizia al momento', emptyCat: 'Nulla in questa categoria', updated: 'Aggiornato alle', stories: 'notizie', searchPh: 'Cerca nell\'edizione — es. Italy, sworn…', results: 'risultati per', noMatch: 'Nessuna notizia corrisponde a', battles: 'Battaglie in corso', elections: 'Elezioni', wars: 'Nuove guerre', sworn: 'Nemici giurati', gameEvents: 'Eventi nel mondo', stats24: 'Ultime 24 ore', sinceVisit: 'Dall\'ultima visita' },
+  es: { refresh: 'Actualizar', loading: 'Imprimiendo la edición…', empty: 'No hay noticias por ahora', emptyCat: 'Nada en esta categoría', updated: 'Actualizado a las', stories: 'noticias', searchPh: 'Buscar en la edición — p. ej. Italy, sworn…', results: 'resultados para', noMatch: 'Ninguna noticia coincide con', battles: 'Batallas en curso', elections: 'Elecciones', wars: 'Nuevas guerras', sworn: 'Enemigos jurados', gameEvents: 'Eventos del mundo', stats24: 'Últimas 24 horas', sinceVisit: 'Desde tu última visita' },
+  de: { refresh: 'Aktualisieren', loading: 'Ausgabe wird gedruckt…', empty: 'Derzeit keine Nachrichten', emptyCat: 'Nichts in dieser Kategorie', updated: 'Aktualisiert um', stories: 'Meldungen', searchPh: 'Ausgabe durchsuchen — z. B. Italy, sworn…', results: 'Treffer für', noMatch: 'Keine Meldung passt zu', battles: 'Laufende Schlachten', elections: 'Wahlen', wars: 'Neue Kriege', sworn: 'Erzfeinde', gameEvents: 'Weltgeschehen', stats24: 'Letzte 24 Stunden', sinceVisit: 'Seit deinem letzten Besuch' },
+  fr: { refresh: 'Actualiser', loading: 'Impression de l\'édition…', empty: 'Aucune actualité pour le moment', emptyCat: 'Rien dans cette catégorie', updated: 'Mis à jour à', stories: 'actualités', searchPh: 'Rechercher dans l\'édition — ex. Italy, sworn…', results: 'résultats pour', noMatch: 'Aucune actualité ne correspond à', battles: 'Batailles en cours', elections: 'Élections', wars: 'Nouvelles guerres', sworn: 'Ennemis jurés', gameEvents: 'Événements du monde', stats24: 'Dernières 24 heures', sinceVisit: 'Depuis votre dernière visite' },
+  nl: { refresh: 'Vernieuwen', loading: 'Editie wordt gedrukt…', empty: 'Momenteel geen nieuws', emptyCat: 'Niets in deze categorie', updated: 'Bijgewerkt om', stories: 'berichten', searchPh: 'Zoek in de editie — bv. Italy, sworn…', results: 'resultaten voor', noMatch: 'Geen bericht komt overeen met', battles: 'Lopende veldslagen', elections: 'Verkiezingen', wars: 'Nieuwe oorlogen', sworn: 'Aartsvijanden', gameEvents: 'Wereldgebeurtenissen', stats24: 'Laatste 24 uur', sinceVisit: 'Sinds je laatste bezoek' },
+  sv: { refresh: 'Uppdatera', loading: 'Upplagan trycks…', empty: 'Inga nyheter just nu', emptyCat: 'Inget i den här kategorin', updated: 'Uppdaterad kl.', stories: 'nyheter', searchPh: 'Sök i upplagan — t.ex. Italy, sworn…', results: 'träffar för', noMatch: 'Ingen nyhet matchar', battles: 'Pågående strider', elections: 'Val', wars: 'Nya krig', sworn: 'Svurna fiender', gameEvents: 'Världshändelser', stats24: 'Senaste 24 timmarna', sinceVisit: 'Sedan ditt senaste besök' },
+  pt: { refresh: 'Atualizar', loading: 'A imprimir a edição…', empty: 'Sem notícias de momento', emptyCat: 'Nada nesta categoria', updated: 'Atualizado às', stories: 'notícias', searchPh: 'Procurar na edição — ex. Italy, sworn…', results: 'resultados para', noMatch: 'Nenhuma notícia corresponde a', battles: 'Batalhas em curso', elections: 'Eleições', wars: 'Novas guerras', sworn: 'Inimigos jurados', gameEvents: 'Eventos mundiais', stats24: 'Últimas 24 horas', sinceVisit: 'Desde a sua última visita' },
+  ar: { refresh: 'تحديث', loading: 'جارٍ طباعة العدد…', empty: 'لا توجد أخبار حالياً', emptyCat: 'لا شيء في هذه الفئة', updated: 'آخر تحديث', stories: 'أخبار', searchPh: '…ابحث في العدد — مثل Italy أو sworn', results: 'نتائج لـ', noMatch: 'لا يوجد خبر مطابق لـ', battles: 'معارك جارية', elections: 'الانتخابات', wars: 'حروب جديدة', sworn: 'أعداء محلفون', gameEvents: 'أحداث العالم', stats24: 'آخر 24 ساعة', sinceVisit: 'منذ زيارتك الأخيرة' },
+  hi: { refresh: 'ताज़ा करें', loading: 'संस्करण छप रहा है…', empty: 'अभी कोई समाचार नहीं', emptyCat: 'इस श्रेणी में कुछ नहीं', updated: 'अपडेट समय', stories: 'समाचार', searchPh: 'संस्करण में खोजें — जैसे Italy, शत्रु…', results: 'परिणाम:', noMatch: 'कोई समाचार मेल नहीं खाता', battles: 'जारी लड़ाइयाँ', elections: 'चुनाव', wars: 'नए युद्ध', sworn: 'घोषित शत्रु', gameEvents: 'विश्व की घटनाएँ', stats24: 'पिछले 24 घंटे', sinceVisit: 'आपकी पिछली यात्रा के बाद से' },
 };
 function nvT(key) {
   return NV_DICT[getLang()]?.[key] ?? NV_DICT.en[key] ?? key;
@@ -116,6 +121,9 @@ function bindLangChange() {
   });
 }
 
+/** La mappa ha i colori delle nazioni solo a caricamento finito (news/main.js). */
+export function ridisegnaDiretta() { if (rootEl?.isConnected && lastGroups) render({ groups: getNewsGroups() || lastGroups }); }
+
 async function load(force) {
   if (loading) return;
   loading = true;
@@ -139,97 +147,34 @@ function render({ groups, pending } = {}) {
     return;
   }
 
-  const locale = document.documentElement.lang || undefined;
-  const now = new Date();
   const total = (groups || []).reduce((sum, g) => sum + g.messages.length, 0);
-  const time = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const time = new Date().toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit' });
 
-  // Testata in stile quotidiano: nome del giornale, filetti sopra/sotto e
-  // riga di colophon con data, ora di chiusura dell'edizione e numero di
-  // pezzi — le stesse informazioni di prima, vestite da prima pagina.
-  const masthead = `
-    <header class="wp-news-masthead">
-      <div class="wp-news-mast-rule"></div>
-      <h1 class="wp-news-mast-title">${escapeHtml(nvT('masthead'))}</h1>
-      <div class="wp-news-mast-rule wp-news-mast-rule-thin"></div>
-      <div class="wp-news-colophon">
-        <span>${escapeHtml(date)}</span>
-        <span class="wp-news-colophon-sep">✦</span>
-        <span>${escapeHtml(nvT('tagline'))}</span>
-        <span class="wp-news-colophon-sep">✦</span>
-        <span>${total} ${escapeHtml(nvT('stories'))}</span>
-        <span class="wp-news-colophon-sep">✦</span>
-        <span>${escapeHtml(nvT('updated'))} ${escapeHtml(time)}</span>
-        <button type="button" class="wp-news-refresh" id="wp-news-refresh">↻ ${escapeHtml(nvT('refresh'))}</button>
-      </div>
-    </header>`;
-
-  if (!groups || !total) {
-    rootEl.innerHTML = `<div class="wp-news-paper">${masthead}<div class="wp-news-empty">${escapeHtml(nvT('empty'))}</div></div>`;
-    bindRefresh();
-    return;
-  }
-
-  // Campo di ricerca (richiesta esplicita dell'utente): filtra l'edizione
-  // già scaricata, nessuna chiamata di rete. `search` con type="search"
-  // per avere la crocetta nativa di svuotamento sui browser che la danno.
-  const searchBar = `
-    <div class="wp-news-search">
-      <span class="wp-news-search-icon" aria-hidden="true">🔍</span>
-      <input type="search" id="wp-news-search-input" class="wp-news-search-input"
-             placeholder="${escapeHtml(nvT('searchPh'))}" aria-label="${escapeHtml(nvT('searchPh'))}"
-             value="${escapeHtml(query)}" autocomplete="off" />
-      <span class="wp-news-search-count" id="wp-news-search-count"></span>
-    </div>`;
-
-  // Fascia ULTIM'ORA in stile telegiornale (richiesta esplicita: "che
-  // rimanesse il ticker che scorre"). Il nastro è duplicato due volte e
-  // l'animazione CSS trasla di -50%: quando la prima copia esce a sinistra
-  // la seconda è esattamente al suo posto, quindi il ciclo si richiude
-  // senza stacco (stesso trucco del ticker in cima alla mappa, qui però
-  // basta il CSS: nessun rAF, nessun costo quando la vista è chiusa).
-  //
-  // Il nastro mostra un CAMPIONE (TICKER_MAX), non tutta l'edizione: ora
-  // che le notizie coprono tutti i paesi possono essere centinaia, e un
-  // giro completo diventerebbe lungo decine di minuti — nessuno lo
-  // vedrebbe mai per intero, in compenso il DOM peserebbe il doppio di
-  // quei nodi. L'archivio completo è sotto, nelle rubriche, con la
-  // ricerca per trovarci dentro. Il ticker NON è filtrato dalla ricerca:
-  // è la striscia "in diretta" del telegiornale e ricrearla ad ogni tasto
-  // riavvierebbe l'animazione.
-  const allMessages = groups.flatMap(g => g.messages.map(m => ({ icon: g.icon, text: m })));
-  const tickerMessages = allMessages.slice(0, TICKER_MAX);
-  const strip = tickerMessages
-    .map(m => `<span class="wp-news-tick-item"><span class="wp-news-tick-icon">${m.icon}</span>${escapeHtml(m.text)}</span>`)
-    .join('');
-  const tickerSeconds = Math.max(30, tickerMessages.length * 5);
-  const ticker = `
-    <div class="wp-news-breaking">
-      <div class="wp-news-breaking-label">${escapeHtml(nvT('breaking'))}</div>
-      <div class="wp-news-breaking-viewport">
-        <div class="wp-news-breaking-track" style="animation-duration:${tickerSeconds}s">${strip}${strip}</div>
-      </div>
-    </div>`;
-
+  // La testata da quotidiano è della scheda Giornale (dal 2026-12-26): qui
+  // si cerca e si aggiorna, quindi in cima stanno ricerca, ora e bottone.
+  // La fascia ULTIM'ORA è la stessa del Giornale (src/news/live.js), coi
+  // nomi delle nazioni colorati; la ricerca non la filtra, altrimenti
+  // ripartirebbe da capo a ogni tasto.
   rootEl.innerHTML = `
     <div class="wp-news-paper">
-      ${masthead}
-      ${searchBar}
-      ${ticker}
-      <div class="wp-news-body" id="wp-news-body"></div>
+      <div class="wp-pp-flashes" hidden></div>
+      <div class="wp-news-top">
+        ${total ? `<input type="search" id="wp-news-search-input" class="wp-nw-in" placeholder="${escapeHtml(nvT('searchPh'))}" aria-label="${escapeHtml(nvT('searchPh'))}" value="${escapeHtml(query)}" autocomplete="off">` : ''}
+        <span id="wp-news-search-count" role="status" data-n="${total}" data-t="${escapeHtml(time)}"></span>
+        <button type="button" class="wp-nw-btn" id="wp-news-refresh">${escapeHtml(nvT('refresh'))}</button>
+      </div>
+      <div class="wp-news-body" id="wp-news-body">${total ? '' : `<div class="wp-news-empty">${escapeHtml(nvT('empty'))}</div>`}</div>
     </div>`;
   bindRefresh();
+  if (!total) return;
   bindSearch();
+  fascia(rootEl.querySelector('.wp-pp-flashes'));
+  anteprime(rootEl.querySelector('.wp-news-paper'));
   renderBody();
 }
 
-// Numero massimo di notizie nel nastro scorrevole — vedi il commento
-// sopra: campione, non archivio.
-const TICKER_MAX = 60;
-
-// Corpo dell'edizione (apertura + rubriche), l'unica parte che la ricerca
-// ridisegna. Testata, campo di ricerca e nastro restano dov'erano: così
+// Corpo dell'edizione (rubriche), l'unica parte che la ricerca
+// ridisegna. Campo di ricerca e nastro restano dov'erano: così
 // l'animazione del ticker non riparte e il campo non perde il fuoco
 // mentre si scrive.
 function renderBody() {
@@ -240,20 +185,12 @@ function renderBody() {
   const shown = groups.reduce((sum, g) => sum + g.messages.length, 0);
 
   const countEl = rootEl.querySelector('#wp-news-search-count');
-  if (countEl) countEl.textContent = query.trim() ? `${shown} ${nvT('results')} “${query.trim()}”` : '';
+  if (countEl) countEl.textContent = query.trim() ? `${shown} ${nvT('results')} “${query.trim()}”` : `${countEl.dataset.n} ${nvT('stories')} · ${nvT('updated')} ${countEl.dataset.t}`;
 
   if (!shown) {
     body.innerHTML = `<div class="wp-news-empty">${escapeHtml(nvT('noMatch'))} “${escapeHtml(query.trim())}”</div>`;
     return;
   }
-
-  const first = groups.find(g => g.messages.length);
-  const lead = first
-    ? `<article class="wp-news-lead">
-         <div class="wp-news-lead-kicker">${first.icon} ${escapeHtml(nvT(first.key))}</div>
-         <h2 class="wp-news-lead-title">${escapeHtml(first.messages[0])}</h2>
-       </article>`
-    : '';
 
   // Con la ricerca attiva le categorie senza risultati sparirebbero
   // lasciando titoli a zero: si mostrano solo quelle che hanno qualcosa.
@@ -264,31 +201,25 @@ function renderBody() {
     .filter(g => !filtering || g.messages.length)
     .map(g => `
     <section class="wp-news-rubric">
-      <h3 class="wp-news-rubric-title">
-        <span class="wp-news-rubric-icon">${g.icon}</span>
-        ${escapeHtml(nvT(g.key))}
-        <span class="wp-news-count">${g.messages.length}</span>
-      </h3>
+      <h3 class="wp-news-rubric-title" data-sec="news-${g.key}">${escapeHtml(nvT(g.key))} <small>${g.messages.length}</small></h3>
       ${g.messages.length
-        ? `<ul class="wp-news-list">${g.messages.map(m => `<li class="wp-news-item">${escapeHtml(m)}</li>`).join('')}</ul>`
+        ? `<ul class="wp-news-list">${g.messages.map(m => `<li class="wp-news-item" data-k="${escapeHtml(m)}"><span>${coloraNomi(senzaSegno(m))}</span>${newsTargetFor(m) ? mappa(senzaSegno(m)) : ''}</li>`).join('')}</ul>`
         : `<div class="wp-news-group-empty">${escapeHtml(nvT('emptyCat'))}</div>`}
     </section>`).join('');
 
-  body.innerHTML = `${lead}<div class="wp-news-columns">${sections}</div>`;
-  // WarEra+: una notizia cliccata chiude la vista e si "trova" sulla mappa
-  // (newsTicker.js: newsTargetFor → livePings.js: pingNewsTarget).
-  body.querySelectorAll('.wp-news-item, .wp-news-lead-title').forEach(el => {
-    import('./newsTicker.js').then(({ newsTargetFor }) => {
-      const target = newsTargetFor(el.textContent);
-      if (!target) return;
-      el.classList.add('wp-news-link');
-      el.addEventListener('click', () => {
-        import('./newsOverlay.js').then(m => m.closeNewsView()).catch(() => {});
-        import('./livePings.js').then(m => setTimeout(() => m.pingNewsTarget(target, el.textContent), 350)).catch(() => {});
-      });
-    });
-  });
+  body.innerHTML = `<div class="wp-news-columns">${sections}</div>`;
+  // WarEra+: il nome di una nazione apre la sua pagina, il resto della riga
+  // chiude la vista e si "trova" sulla mappa (newsTargetFor → pingNewsTarget).
+  body.onclick = (e) => {
+    const nome = e.target.closest('.wp-pp-ent');
+    if (nome) { spegni(); apriNelTool(nome.dataset.t, nome.dataset.i); return; }
+    const riga = e.target.closest('.wp-news-item');
+    const dove = riga && newsTargetFor(riga.dataset.k);
+    if (dove) { spegni(); vedi(dove, senzaSegno(riga.dataset.k)); }
+  };
 }
+
+const mappa = (testo) => `<button type="button" class="wp-pp-map" aria-label="${escapeHtml(`${nT('onMap')}: ${testo}`)}" title="${escapeHtml(nT('onMap'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.500 5 7.500 3l5 2 5-2v12l-5 2-5-2-5 2zM7.500 3v12M12.500 5v12"/></svg></button>`;
 
 function bindSearch() {
   const input = rootEl?.querySelector('#wp-news-search-input');

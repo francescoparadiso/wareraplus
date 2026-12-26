@@ -8,7 +8,7 @@
 
 import { categoria, lingua, nT } from './i18n.js';
 import { eSalvato, leggiArticolo, leggiUtente, rigaDaArticolo, salvaArticolo } from './api.js';
-import { bandiera, copia, esc, nomeNazione, num, quando } from './util.js';
+import { bandiera, copia, esc, nomeNazione, num, quando, ICO } from './util.js';
 import { corpoArticolo } from './sanitize.js';
 import { autoOn, daTradurre, googleUrl, traduci, traduciCorpo } from './translate.js';
 import { apriNelTool, impara, indirizzo } from './entities.js';
@@ -45,7 +45,7 @@ export async function apriLettore(el, id, { onBack, onAuthor, onEdit }) {
       <p class="wp-nw-rby"><span data-p="chi"></span><time>${esc(quando(r.pub))}</time><span>${esc(nT('minutes', { n: Math.max(1, Math.round(r.len / 1100)) }))}</span></p>
       <p class="wp-nw-trnote" data-p="tr" hidden></p>
       <div data-p="corpo"></div>
-      <footer class="wp-nw-rfoot"><span>▲ ${num(r.likes)} ${esc(nT('likes'))}</span><span>◉ ${num(r.views)} ${esc(nT('views'))}</span><span>✎ ${num(r.comments)} ${esc(nT('comments'))}</span><button type="button" class="wp-nw-link" data-a="autore" hidden></button></footer>
+      <footer class="wp-nw-rfoot"><span>${ICO.voti} ${num(r.likes)} ${esc(nT('likes'))}</span><span>${ICO.viste} ${num(r.views)} ${esc(nT('views'))}</span><span>${ICO.commenti} ${num(r.comments)} ${esc(nT('comments'))}</span><button type="button" class="wp-nw-link" data-a="autore" hidden></button></footer>
     </article>`;
   const p = (k) => box.querySelector(`[data-p="${k}"]`); const b = (k) => box.querySelector(`[data-a="${k}"]`);
   p('corpo').dir = 'auto';

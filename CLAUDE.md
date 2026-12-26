@@ -1081,6 +1081,11 @@ diretta, Articoli, Scrivi, Redazioni. Dipende da DUE redeploy:
   lo stesso e le bozze restano sul dispositivo; le Redazioni dicono che il server non c'è.
   Live e dev hanno database separati: un giornale creato sul dev non esiste sul live.
 
+I dati automatici dell'editor (`blocks.js`) si scrivono nella lingua dell'ARTICOLO, non
+dell'interfaccia: ogni pezzo raccoglie i dati (`await`) e poi restituisce una funzione
+SINCRONA, che gira dentro `inLingua()`. Un `await` là dentro riporta la lingua a quella
+di prima, in silenzio.
+
 ⚠️ WarEra non fa pubblicare dall'API: «Pubblica nel gioco» controlla l'articolo e lo
 copia, l'incolla lo fa l'utente. ⚠️ Il testo di una bozza è HTML di altri: si mostra
 solo passando da `sanitize.js`. Due autori sulla stessa bozza: uno scrive (blocco di

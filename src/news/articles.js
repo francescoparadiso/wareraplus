@@ -9,7 +9,7 @@
 
 import { categoria, lingua, nT } from './i18n.js';
 import { leggiArticoli, leggiFacets, salvati } from './api.js';
-import { bandiera, compatto, dopo, esc, fa, giorno, nomeNazione, num, ricorda, ricordato } from './util.js';
+import { bandiera, compatto, dopo, esc, fa, giorno, nomeNazione, num, ricorda, ricordato, ICO } from './util.js';
 import { menuFiltro } from './filterMenu.js';
 import { autoOn, daTradurre, setAuto, traduciTitolo } from './translate.js';
 import { impara } from './entities.js';
@@ -118,7 +118,7 @@ export function cartaArticolo(a, users, { grande = false } = {}) {
     <b class="wp-nw-ctit" dir="auto">${esc(a.title)}</b>
     ${a.excerpt ? `<p class="wp-nw-cex" dir="auto">${esc(a.excerpt)}</p>` : ''}
     <span class="wp-nw-cby">${avatar ? `<img class="wp-nw-ava" src="${esc(avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${a.country ? bandiera(a.country) : ''}<bdi>${esc(nome || '…')}</bdi><time>${esc(fa(a.pub))}</time></span>
-    <span class="wp-nw-cnum"><span title="${esc(nT('likes'))}">▲ ${compatto(a.likes)}</span><span title="${esc(nT('views'))}">◉ ${compatto(a.views)}</span><span title="${esc(nT('comments'))}">✎ ${compatto(a.comments)}</span></span>
+    <span class="wp-nw-cnum"><span title="${esc(nT('likes'))}">${ICO.voti} ${compatto(a.likes)}</span><span title="${esc(nT('views'))}">${ICO.viste} ${compatto(a.views)}</span><span title="${esc(nT('comments'))}">${ICO.commenti} ${compatto(a.comments)}</span></span>
   </a>`;
 }
 

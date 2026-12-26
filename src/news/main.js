@@ -34,6 +34,8 @@ export async function initNewsSection(container, link = {}) {
   root.querySelector('.wp-nw-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) vai(b.dataset.tab); });
   wireTabKeys(root);
   if (!legata) { legata = true; window.addEventListener('wareraplus:langchange', ritraduci); }
+  // Da un link si arriva prima della mappa: nomi senza colore e nessuna nazione da scegliere. Appena è pronta si rimedia.
+  if (!state.nationBaseColorMap?.size) window.addEventListener('wareraplus:diplomacy-ready', () => { if (tab === 'paper') moduli.paper?.ritraduciGiornale(); if (tab === 'live') moduli.live?.ridisegnaDiretta(); moduli.write?.aggiornaDati(); }, { once: true });
   // Il nome di una regione vive qui; sulla mappa si carica in ritardo.
   if (!Object.keys(state.regionData || {}).length) await loadRegions().catch(() => {});
   if (/^[0-9a-f]{24}$/i.test(link.article || '')) { segna('articles'); await apriArticolo(link.article); } else await vai(tab, link);
@@ -56,7 +58,7 @@ export async function vai(id, link = {}) {
   if (!el.dataset.on) el.innerHTML = `<p class="wp-nw-empty">${esc(nT('loading'))}</p>`;
   try {
     if (id === 'paper') { moduli.paper = await loadModule(() => import('./digest.js'), 'news'); await moduli.paper.initPaperTab(el, { day: giorno, vai, onOpen: apriArticolo, onEdit: modifica, onDay: (d) => { giorno = d; updateBackParams('news', { tab: null, day: d }); } }); }
-    if (id === 'live') { const m = await loadModule(() => import('../app/newsView.js'), 'news'); await m.initNewsView(el); }
+    if (id === 'live') { moduli.live = await loadModule(() => import('../app/newsView.js'), 'news'); await moduli.live.initNewsView(el); }
     if (id === 'articles') { moduli.articles = await loadModule(() => import('./articles.js'), 'news'); if (!el.dataset.on) await moduli.articles.initArticlesTab(el, { onOpen: apriArticolo }); }
     if (id === 'write') { moduli.write = await loadModule(() => import('./write.js'), 'news'); await moduli.write.initWriteTab(el, { bozza: link.draft, vai }); }
     if (id === 'rooms') { moduli.rooms = await loadModule(() => import('./rooms.js'), 'news'); await moduli.rooms.initRoomsTab(el, { vai, onOpen: apriArticolo, giornale: link.paper }); }

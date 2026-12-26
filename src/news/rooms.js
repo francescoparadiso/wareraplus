@@ -16,7 +16,7 @@ import { updateBackParams } from '../app/backNav.js';
 import { showToast } from '../diplomacy/utils.js';
 import { lingua, nT, ORDINE } from './i18n.js';
 import { erroreT, wT } from './i18nWrite.js';
-import { bandiera, dopo, esc, fa, nomeNazione } from './util.js';
+import { bandiera, dopo, esc, fa, nomeNazione, ICO } from './util.js';
 import { chiediSi, chiedi, chiudiPop, finestrella } from './editor.js';
 import { chiSono, entraConDiscord, plus } from './drafts.js';
 import { httpsUrl } from './sanitize.js';
@@ -53,10 +53,11 @@ function disegna() {
   const g = me?.giornali.find((x) => x.id === aperto);
   updateBackParams('news', { tab: 'rooms', paper: g ? String(g.id) : null });
   host.innerHTML = `<div class="wp-rm">
-    ${g ? '' : `<p class="wp-rm-intro">${esc(wT('roomsIntro'))}</p>`}
+    ${g ? '' : `<div class="wp-rm-apre"><div><p class="wp-rm-intro">${esc(wT('roomsIntro'))}</p>`}
     ${perche === 'login' ? `<p><button type="button" class="wp-nw-btn primary" data-a="login">${esc(wT('login'))}</button></p>`
     : perche === 'personaggio' ? `<p class="wp-nw-warn">${esc(wT('needVerify'))} <button type="button" class="wp-nw-link" data-a="privata">${esc(wT('goPrivate'))}</button></p>`
       : perche ? `<p class="wp-nw-warn">${esc(wT('noApi'))}</p>` : ''}
+    ${g ? '' : `</div><ul>${wT('rolesHint').split(/(?<=[.।])\s+/).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`}
     ${me?.inviti.length ? `<section class="wp-rm-inv">${me.inviti.map((i) => `<p${tinta(i)}><span>${esc(wT('inviteFrom', { a: i.da || '—', b: i.nome, r: wT(`r_${i.ruolo}`) }))}</span><button type="button" class="wp-nw-btn primary" data-inv="${i.id}" data-si="1">${esc(wT('accept'))}</button><button type="button" class="wp-nw-btn" data-inv="${i.id}">${esc(wT('refuse'))}</button></p>`).join('')}</section>` : ''}
     ${me && !g ? `<section><div class="wp-rm-h"><h2>${esc(wT('myPapers'))}</h2><button type="button" class="wp-nw-btn${me.giornali.length ? '' : ' primary'}" data-a="crea">${esc(wT('create'))}</button></div><div class="wp-rm-form"></div>
       <div class="wp-rm-list">${me.giornali.map((x) => `<button type="button" class="wp-rm-card" data-g="${x.id}"${tinta(x)}>${logo(x)}<b dir="auto">${esc(x.nome)}</b>${x.motto ? `<i dir="auto">${esc(x.motto)}</i>` : ''}<small>${esc(wT(`r_${x.ruolo}`))} · ${esc(wT('membersN', { n: x.membri.filter((m) => m.stato === 'attivo').length }))} · ${esc(wT('drafts'))}: ${x.bozze}</small></button>`).join('')}</div></section>` : ''}
@@ -88,7 +89,7 @@ function stanza(g) {
 
 function elencoBozze() {
   const el = host.querySelector('.wp-rm-bozze'); if (!el) return;
-  const riga = (b) => `<li><button type="button" data-b="${b.id}"><b dir="auto">${esc(b.titolo || wT('untitled'))}</b><small><span class="wp-rm-st ${b.stato}">${esc(wT(`st_${b.stato}`))}</span> ${b.scrive ? `<em>${esc(wT('writing', { n: b.scrive }))}</em>` : esc(wT('lastBy', { n: b.aggiornatoDa || b.autore || '—', t: fa(b.aggiornato) }))}${b.commenti ? ` · ✎ ${b.commenti}` : ''}</small></button></li>`;
+  const riga = (b) => `<li><button type="button" data-b="${b.id}"><b dir="auto">${esc(b.titolo || wT('untitled'))}</b><small><span class="wp-rm-st ${b.stato}">${esc(wT(`st_${b.stato}`))}</span> ${b.scrive ? `<em>${esc(wT('writing', { n: b.scrive }))}</em>` : esc(wT('lastBy', { n: b.aggiornatoDa || b.autore || '—', t: fa(b.aggiornato) }))}${b.commenti ? ` · ${ICO.commenti} ${b.commenti}` : ''}</small></button></li>`;
   const vive = bozze.filter((b) => b.stato !== 'pubblicato'); const uscite = bozze.filter((b) => b.stato === 'pubblicato' && b.articleId);
   el.innerHTML = `${vive.length ? `<ul class="wp-rm-ul">${vive.map(riga).join('')}</ul>` : `<p class="wp-nw-dim">${esc(wT('noDrafts'))}</p>`}
     ${uscite.length ? `<h6>${esc(wT('out'))}</h6><ul class="wp-pp-ul">${uscite.map((b) => `<li class="wp-pp-li"><button type="button" class="wp-pp-ent" data-art="${esc(b.articleId)}" dir="auto">${esc(b.titolo || wT('untitled'))}</button><time>${esc(fa(b.pubblicatoIl))}</time></li>`).join('')}</ul>` : ''}`;

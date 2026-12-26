@@ -10,7 +10,7 @@
 
 import { state } from '../diplomacy/state.js';
 import { trpcBatchManual } from '../shared/trpcClient.js';
-import { bandiera, esc, ID_RE, nazione, nomeRegione } from './util.js';
+import { bandiera, esc, ID_RE, nazione, nomeRegione, tinta, tintaNazione } from './util.js';
 
 const GIOCO = 'https://app.warera.io';
 export const TIPI = {
@@ -73,6 +73,19 @@ export function etichetta(tipo, id, ripiego = '') {
   const e = noto(tipo, id);
   const testa = tipo === 'country' ? bandiera(id, 'wp-nw-ent-flag') : `<i aria-hidden="true">${SEGNO[tipo] || ''}</i>`;
   return `${testa}<b>${esc(e?.nome || ripiego || `${tipo} …${id.slice(-4)}`)}</b>`;
+}
+
+/** Un nome da premere: la nazione ha bandiera e colore suoi, la regione il colore di
+ *  chi la tiene oggi, l'alleanza il suo. `nudo` = senza figura (nell'apertura le
+ *  bandiere sono già grandi lì sopra). */
+export function entita(t, id, nome, { figura = true } = {}) {
+  const a = t === 'alliance' ? state.allianceMap?.get(id) : null;
+  if (!id || (t === 'alliance' && !a) || (t === 'region' && !state.regionData?.[id])) return `<b>${esc(nome)}</b>`;
+  const colore = t === 'country' ? tintaNazione(id) : t === 'region' ? tintaNazione(state.regionData[id].country) : a ? tinta(state.allianceColorMap?.get(id)) : '';
+  const img = !figura ? '' : t === 'country' ? bandiera(id, 'wp-pp-fl') : a?.avatarUrl ? `<img class="wp-pp-fl sq" src="${esc(a.avatarUrl)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  // La figura e la prima parola non si separano a fine riga.
+  const [prima, ...altre] = esc(nome).split(' ');
+  return `<button type="button" class="wp-pp-ent t-${t}" data-t="${t}" data-i="${esc(id)}" ${colore}>${img ? `<span class="wp-pp-nb">${img}${prima}</span>` : prima}${altre.length ? ` ${altre.join(' ')}` : ''}</button>`;
 }
 
 /** Cerca per nome in tutto il gioco. */

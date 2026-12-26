@@ -1,9 +1,7 @@
-/* NEWS — modelli di articolo e blocchi di dati di gioco pronti da inserire. */
+/* NEWS — tracce vuote di articolo. Quelle già piene di dati stanno in blocks.js. */
 
-import { state } from '../diplomacy/state.js';
 import { wT } from './i18nWrite.js';
-import { compatto, esc, num } from './util.js';
-import { nomeMerce, spanEntita } from './digest.js';
+import { esc } from './util.js';
 
 const h = (k) => `<h2>${esc(wT(k))}</h2><p></p>`;
 const lista = '<ul><li><p></p></li><li><p></p></li><li><p></p></li></ul>';
@@ -21,18 +19,3 @@ export const MODELLI = [
   ['tInterview', 'news', () => `${h('sIntro')}${[1, 2, 3].map(() => `<p><strong>${esc(wT('sQ'))}</strong></p><blockquote><p></p></blockquote>`).join('')}`],
 ];
 const tabellaPrezziVuota = () => tab([esc(wT('cItem')), esc(wT('cPrice'))], [['', ''], ['', '']]);
-
-/** I prezzi di adesso, pubblici. */
-export async function tabellaPrezzi() {
-  const { trpcBatchManual } = await import('../shared/trpcClient.js');
-  const [r] = await trpcBatchManual([['itemTrading.getPrices', {}]]);
-  const righe = Object.entries(r || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]);
-  if (!righe.length) throw new Error('prezzi');
-  return tab([esc(wT('cItem')), esc(wT('cPrice'))], righe.map(([k, v]) => [esc(nomeMerce(k)), v < 10 ? v.toFixed(3) : v.toFixed(2)]));
-}
-
-export function tabellaNazioni() {
-  const val = (n, k) => n.rankings?.[k]?.value || 0;
-  const l = [...(state.nazioniGlobal || [])].sort((a, b) => val(b, 'countryActivePopulation') - val(a, 'countryActivePopulation')).slice(0, 10);
-  return tab([esc(wT('cNation')), esc(wT('cPlayers')), esc(wT('cDamage'))], l.map((n) => [spanEntita('country', n._id), num(val(n, 'countryActivePopulation')), compatto(val(n, 'weeklyCountryDamages'))]));
-}

@@ -14,13 +14,14 @@
 
 import { state } from '../diplomacy/state.js';
 import { getLang } from '../shared/i18n.js';
-import { nT } from './i18n.js';
+import { linguaAttiva, nT } from './i18n.js';
 import { leggiGiornale } from './api.js';
 import { cartaArticolo, collegaCarte, traduciTitoli } from './articles.js';
 import { autoOn, setAuto } from './translate.js';
-import { bandiera, compatto, copiaHtml, esc, giorno, nomeNazione, nomeRegione, num, ora, quando, segno, tinta, tintaNazione } from './util.js';
-import { apriNelTool, impara, vedi } from './entities.js';
-import { hide as chiudiScheda, showTipFor } from '../diplomacy/nationTooltip.js';
+import { bandiera, compatto, copiaHtml, esc, giorno, nomeNazione, nomeRegione, num, ora, quando, segno, tintaNazione } from './util.js';
+import { apriNelTool, entita, impara, vedi } from './entities.js';
+import { anteprime, spegni } from './hover.js';
+import { campo, fascia } from './live.js';
 
 let host = null; let ctx = null; let dati = null; let day = null; let giro = 0; let timer = null;
 const OGNI = 5 * 60_000;
@@ -129,18 +130,6 @@ function frase(k, v, scrivi) {
   }
   return esc(nT(k, vars)).replace(/\u0001(\d+)\u0002/g, (_, i) => scrivi(pezzi[i]));
 }
-/** Un nome da premere: la nazione ha bandiera e colore suoi, la regione il colore di
- *  chi la tiene oggi, l'alleanza il suo. `nudo` = senza figura (nell'apertura le
- *  bandiere sono già grandi lì sopra). */
-function entita(t, id, nome, { figura = true } = {}) {
-  const a = t === 'alliance' ? state.allianceMap?.get(id) : null;
-  if (!id || (t === 'alliance' && !a) || (t === 'region' && !state.regionData?.[id])) return `<b>${esc(nome)}</b>`;
-  const colore = t === 'country' ? tintaNazione(id) : t === 'region' ? tintaNazione(state.regionData[id].country) : a ? tinta(state.allianceColorMap?.get(id)) : '';
-  const img = !figura ? '' : t === 'country' ? bandiera(id, 'wp-pp-fl') : a?.avatarUrl ? `<img class="wp-pp-fl sq" src="${esc(a.avatarUrl)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-  // La figura e la prima parola non si separano a fine riga.
-  const [prima, ...altre] = esc(nome).split(' ');
-  return `<button type="button" class="wp-pp-ent t-${t}" data-t="${t}" data-i="${esc(id)}" ${colore}>${img ? `<span class="wp-pp-nb">${img}${prima}</span>` : prima}${altre.length ? ` ${altre.join(' ')}` : ''}</button>`;
-}
 const inPagina = (x) => entita(x.t, x.id, nomeDi(x));
 const inTitolo = (x) => entita(x.t, x.id, nomeDi(x), { figura: false });
 const nudo = (x) => esc(nomeDi(x));
@@ -151,6 +140,7 @@ export function spanEntita(tipo, id) {
   return `<span data-content-link="" data-content-type="${tipo}" data-content-data="${esc(JSON.stringify({ [CHIAVE[tipo] || `${tipo}Id`]: id, fullMatch: url }))}" data-original-text="${url}"></span>`;
 }
 const nelGioco = (x) => (x.id ? spanEntita(x.t, x.id) : esc(nomeDi(x)));
+export const rigaGioco = (n) => frase(n.k, n.v, nelGioco);
 
 // ── La pagina ──────────────────────────────────────────────────────────
 /** I fatti fra due nazioni, o su una regione, si possono vedere sulla mappa. */
@@ -226,6 +216,7 @@ function disegna() {
       <h1>${esc(nT('mast'))}</h1>
       <p><span>${esc(d.live ? nT('liveEd') : giorno(Date.parse(d.day), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))}</span>${d.live ? `<span>${esc(nT('updated', { t: ora(d.builtAt) }))}</span>` : ''}</p>
     </header>
+    ${d.live ? '<div class="wp-pp-flashes" hidden></div>' : ''}
     <nav class="wp-pp-nav">
       <button type="button" class="wp-nw-btn" data-a="prec" ${(day || oggi) <= primo ? 'disabled' : ''}>← ${esc(nT('older'))}</button>
       <input type="date" class="wp-nw-in" aria-label="${esc(nT('pickDay'))}" min="${primo}" max="${oggi}" value="${day || oggi}">
@@ -239,6 +230,7 @@ function disegna() {
     <dl class="wp-pp-nums">${cifre.map(([k, v]) => `<div><dt>${esc(nT(k))}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     <div class="wp-pp-front">${apertura(lead)}<div class="wp-pp-seconds">${seconde.map((n) => `<article ${n.battaglia ? `data-b="${n.battaglia}"` : ''}><h2>${frase(n.k, n.v, inPagina)}</h2>${n.sotto ? `<p>${frase(...n.sotto, inPagina)}</p>` : ''}${orario(n)}${inMappa(n)}</article>`).join('')}</div></div>
     ${!N1.length ? `<p class="wp-nw-empty">${esc(nT('quiet'))}</p>` : ''}
+    ${d.live ? '<section class="wp-pp-sec wp-pp-adesso" hidden></section>' : ''}
     ${sez('secFront', blocco('conquests', conquiste(d.conquests)), blocco('bigBattles', elenco(resto('battle'))), blocco('topDamage', barre(d.damage, compatto)))}
     ${sez('secDiplo', blocco('wars', elenco(resto('wars'))), blocco('alliances', elenco(resto('alliances'))), blocco('pacts', elenco(resto('pacts').slice(0, 14))))}
     ${sez('secPolitics', blocco('govs', elenco(resto('govs'))), blocco('votes', elezioni(d.elections)))}
@@ -275,39 +267,7 @@ function disegna() {
     if (bt) apriNelTool('battle', bt.dataset.b);
   });
   if (autoOn()) traduciTitoli(host);
-}
-
-// ── Al passaggio ───────────────────────────────────────────────────────
-let _attesa = 0; let _su = null;
-export function spegni() {
-  clearTimeout(_attesa);
-  if (!_su) return;
-  _su = null; chiudiScheda();
-  for (const x of host?.querySelectorAll('.wp-pp-ent.on') || []) x.classList.remove('on');
-}
-/** Un nome puntato apre la sua scheda (la stessa della mappa) e accende tutti gli altri
- *  punti della pagina in cui compare. Col dito no: lì il tocco apre la pagina. */
-function anteprime(pp) {
-  spegni();
-  const accendi = (el) => {
-    if (el === _su) return;
-    spegni();
-    if (!el) return;
-    _su = el;
-    const { t, i } = el.dataset;
-    for (const x of pp.querySelectorAll(`.wp-pp-ent[data-i="${CSS.escape(i)}"]`)) x.classList.add('on');
-    _attesa = setTimeout(() => {
-      if (!el.isConnected || el !== _su) return;
-      if (t === 'country') showTipFor(el, { country: i });
-      if (t === 'region') showTipFor(el, { country: state.regionData?.[i]?.country, region: i });
-      if (t === 'alliance') showTipFor(el, { alliance: i });
-    }, 160);
-  };
-  pp.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') accendi(e.target.closest('.wp-pp-ent')); });
-  pp.addEventListener('pointerleave', spegni);
-  pp.addEventListener('focusin', (e) => { if (e.target.matches('.wp-pp-ent:focus-visible')) accendi(e.target); });
-  pp.addEventListener('focusout', spegni);
-  host.closest('#wp-news-root')?.addEventListener('scroll', spegni, { passive: true });
+  if (d.live) { fascia(pp.querySelector('.wp-pp-flashes')); campo(pp.querySelector('.wp-pp-adesso')); }
 }
 
 // ── Come articolo del gioco ────────────────────────────────────────────
@@ -325,5 +285,5 @@ export function articoloEdizione(d, N1 = notizie(d)) {
   const st = (d.articles?.items || []).slice(0, 5);
   if (st.length) out.push(h(nT('secPress')), ul(st.map((a) => spanEntita('article', a.id))));
   out.push('<hr>', p(`${esc(nT('footer'))}: <a target="_blank" rel="noopener noreferrer nofollow" class="tiptap-link" href="https://wareraplus.vercel.app/?section=news">wareraplus.vercel.app</a>`));
-  return { titolo: `${nT('mast')} · ${data}`, html: out.join(''), lingua: getLang(), categoria: 'news' };
+  return { titolo: `${nT('mast')} · ${data}`, html: out.join(''), lingua: linguaAttiva(), categoria: 'news' };
 }

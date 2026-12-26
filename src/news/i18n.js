@@ -12,13 +12,20 @@ import { getLang } from '../shared/i18n.js';
 
 export const ORDINE = ['en', 'it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar', 'hi'];
 
+// Un articolo si scrive nella SUA lingua, non in quella dell'interfaccia: i testi
+// generati dai dati (blocks.js) si compongono qui dentro. Solo codice sincrono:
+// dopo un await la lingua è già tornata quella di prima.
+let _forza = null;
+export const linguaAttiva = () => _forza || getLang();
+export function inLingua(l, fn) { const prima = _forza; _forza = l || null; try { return fn(); } finally { _forza = prima; } }
+
 /** @param {Record<string,string>} righe @returns {(k: string, vars?: object) => string} */
 export function creaT(righe) {
   const cache = new Map();
   return (k, vars) => {
     if (!cache.has(k)) cache.set(k, (righe[k] ?? k).split('|'));
     const r = cache.get(k);
-    let s = r[ORDINE.indexOf(getLang())] || r[0];
+    let s = r[ORDINE.indexOf(linguaAttiva())] || r[0];
     if (vars) s = s.replace(/\{(\w+)\}/g, (m, n) => (vars[n] ?? m));
     return s;
   };
@@ -161,6 +168,13 @@ export const nT = creaT({
   quiet: 'Nothing to report.|Niente da segnalare.|Nada que contar.|Nichts zu berichten.|Rien à signaler.|Niets te melden.|Inget att rapportera.|Nada a relatar.|لا جديد.|कुछ ख़ास नहीं।',
   allArticles: 'All articles|Tutti gli articoli|Todos los artículos|Alle Artikel|Tous les articles|Alle artikelen|Alla artiklar|Todos os artigos|كل المقالات|सभी लेख',
   footer: 'Written from game data by WarEra+|Scritto dai dati di gioco da WarEra+|Escrito con datos del juego por WarEra+|Aus Spieldaten geschrieben von WarEra+|Rédigé à partir des données du jeu par WarEra+|Geschreven uit speldata door WarEra+|Skriven från speldata av WarEra+|Escrito a partir de dados do jogo por WarEra+|كُتب من بيانات اللعبة بواسطة WarEra+|WarEra+ द्वारा गेम डेटा से लिखा गया',
+
+  // ── Adesso ──────────────────────────────────────────────────
+  breaking: 'BREAKING|ULTIM\'ORA|ÚLTIMA HORA|EILMELDUNG|DERNIÈRE HEURE|LAATSTE NIEUWS|SENASTE NYTT|ÚLTIMA HORA|عاجل|ताज़ा ख़बर',
+  onField: 'Battles in progress|Battaglie in corso|Batallas en curso|Laufende Schlachten|Batailles en cours|Lopende veldslagen|Pågående strider|Batalhas em curso|معارك جارية|जारी लड़ाइयाँ',
+  roundPts: 'Points of the current round|Punti del round in corso|Puntos de la ronda actual|Punkte der laufenden Runde|Points de la manche en cours|Punten van de huidige ronde|Poäng i pågående rond|Pontos da ronda atual|نقاط الجولة الحالية|मौजूदा राउंड के अंक',
+  rounds: 'Rounds {a}–{b}|Round {a}–{b}|Rondas {a}–{b}|Runden {a}–{b}|Manches {a}–{b}|Rondes {a}–{b}|Ronder {a}–{b}|Rondas {a}–{b}|الجولات {a}–{b}|राउंड {a}–{b}',
+  dmgTot: '{n} damage|{n} danni|{n} de daño|{n} Schaden|{n} dégâts|{n} schade|{n} skada|{n} de dano|{n} ضرر|{n} क्षति',
 
   // ── Categorie del gioco ─────────────────────────────────────
   c_news: 'News|Notizie|Noticias|Nachrichten|Actualités|Nieuws|Nyheter|Notícias|أخبار|समाचार',

@@ -1,7 +1,7 @@
 /* NEWS — attrezzi comuni: testo sicuro, bandiere, nomi, date. */
 
 import { state } from '../diplomacy/state.js';
-import { getLang } from '../shared/i18n.js';
+import { linguaAttiva } from './i18n.js';
 import { escapeHtml } from '../diplomacy/utils.js';
 
 export const esc = escapeHtml;
@@ -47,11 +47,17 @@ export function tinta(hex) {
 }
 export const tintaNazione = (id) => tinta(state.nationBaseColorMap?.get(id));
 
+// I tre conti di un articolo, disegnati: i simboli del font cambiavano peso a ogni sistema.
+const segnoSvg = (d) => `<svg class="wp-nw-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
+export const ICO = { voti: segnoSvg('M8 3v10M3.500 7.500 8 3l4.500 4.500'), viste: segnoSvg('M1.500 8c3-5.500 10-5.500 13 0-3 5.500-10 5.500-13 0M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4'), commenti: segnoSvg('M2.500 3h11v8H7l-3 2.500V11H2.500z') };
+
 export const nomeRegione = (id) => state.regionData?.[id]?.name || state.mapDataGlobal?.[id]?.name || '—';
 
-const loc = () => (getLang() === 'ar' ? 'ar-u-nu-latn' : getLang());
+const loc = () => (linguaAttiva() === 'ar' ? 'ar-u-nu-latn' : linguaAttiva());
 export const num = (n) => Math.round(Number(n) || 0).toLocaleString(loc());
-export const compatto = (n) => new Intl.NumberFormat(loc(), { notation: 'compact', maximumFractionDigits: 1 }).format(Number(n) || 0);
+export const decimali = (n, d) => Number(n).toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
+// In tedesco le migliaia non si abbreviano: senza arrotondare uscirebbe «134.576,3».
+export const compatto = (n) => { const v = Number(n) || 0; return new Intl.NumberFormat(loc(), { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(v) >= 1000 ? Math.round(v) : v); };
 export const segno = (n, d = 0) => new Intl.NumberFormat(loc(), { signDisplay: 'exceptZero', maximumFractionDigits: d }).format(n);
 export const giorno = (ts, o = { day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat(loc(), o).format(new Date(ts));
 export const ora = (ts) => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
