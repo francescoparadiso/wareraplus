@@ -14,6 +14,14 @@ body.light-theme #wp-tm-bar, body.light-theme #wp-tm-panel { --tm-gold: #a86f12;
   transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s;
 }
 #wp-tm-bar.open { transform: none; visibility: visible; transition-delay: 0s; }
+/* L'alleanza che cambia: una riga sopra la barra, mai sopra il fronte. */
+.wp-tm-note {
+  position: absolute; left: 14px; bottom: calc(100% + 6px); max-width: calc(100% - 28px); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-weight: 600; color: #e6edf3; text-shadow: 0 0 3px #05080f, 0 0 3px #05080f, 0 1px 5px #05080f; pointer-events: none; opacity: 0; transition: opacity .25s;
+}
+.wp-tm-note.on { opacity: 1; }
+.wp-tm-note::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 7px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
+body.light-theme .wp-tm-note { color: #2b2418; text-shadow: 0 0 3px #faf4e6, 0 0 3px #faf4e6, 0 1px 5px #faf4e6; }
 .wp-tm-bar-top { display: flex; align-items: center; gap: 4px; }
 #wp-tm-bar button, #wp-tm-bar select {
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; min-width: 34px; padding: 0 8px;

@@ -225,22 +225,26 @@ function _clusters(ownerOf) {
 
 const _font = () => (state.theme === 'light' ? '700 100px "Cinzel", Georgia, serif' : '700 100px "Inter", system-ui, sans-serif');
 const _letters = new Map();
+const _cut = globalThis.Intl?.Segmenter ? new Intl.Segmenter() : null;
 /** Le lettere di un nome con la loro larghezza, in corpi. */
 function _spell(ctx, name, font) {
   const key = `${font}|${name}`;
   if (!_letters.has(key)) {
     ctx.font = font;
-    const chars = [...name.toUpperCase()], w = chars.map(c => ctx.measureText(c).width / 100);
+    // Per lettera intera, non per codice: una faccina o una bandiera sono più codici insieme.
+    const chars = _cut ? Array.from(_cut.segment(name.toUpperCase()), x => x.segment) : [...name.toUpperCase()], w = chars.map(c => ctx.measureText(c).width / 100);
     _letters.set(key, { chars, w, wide: w.reduce((a, b) => a + b, 0) + 0.05 * (chars.length - 1) });
   }
   return _letters.get(key);
 }
 
 let _names = [];                       // quelli in scena, anche se stanno sfumando
-let _sig = '', _last = 0;
-export function resetTerritoryNames() { _sig = ''; _letters.clear(); _shapes.clear(); }
+let _sig = '', _last = 0, _rev = 0;
+export function resetTerritoryNames() { _sig = ''; _letters.clear(); _shapes.clear(); state.map?.triggerRepaint(); }
 // Il font arriva dalla rete dopo il primo disegno: le misure prese prima sono di un altro.
 document.fonts?.ready.then(resetTerritoryNames);
+// E quello dell'altro tema arriva al primo cambio di tema.
+document.fonts?.addEventListener?.('loadingdone', resetTerritoryNames);
 
 /**
  * Ricalcola i nomi se i padroni sono cambiati.
@@ -252,7 +256,9 @@ export function layTerritoryNames(ctx, ownerOf, nameOf) {
   _prepare();
   const font = _font();
   let sig = font;
-  for (const rid of _polys.keys()) sig += `${ownerOf(rid) || ''},`;
+  const owners = new Set();
+  for (const rid of _polys.keys()) { const o = ownerOf(rid); sig += `${o || ''},`; if (o) owners.add(o); }
+  for (const o of owners) sig += `|${nameOf(o)}`;   // un'alleanza cambia nome senza cambiare territorio
   if (sig === _sig) return false;
   const first = !_names.length;
   if (_shapes.size > 4000) _shapes.clear();
@@ -275,13 +281,15 @@ export function layTerritoryNames(ctx, ownerOf, nameOf) {
     const to = _shapes.get(key);
     if (!to) continue;
     // Lo stesso territorio cresciuto o ridotto: il nome ci si riadatta, non riappare.
-    const was = (old.get(owner) || []).map(n => [n, Math.hypot(n.to[2] - to[2], n.to[3] - to[3])]).sort((a, b) => a[1] - b[1])[0];
+    // Solo se è lo stesso nome: la curva è misurata su quello, un nome più lungo ci si accavalla.
+    const was = (old.get(owner) || []).filter(n => n.name === name).map(n => [n, Math.hypot(n.to[2] - to[2], n.to[3] - to[3])]).sort((a, b) => a[1] - b[1])[0];
     if (was && was[1] < 0.06) { old.set(owner, old.get(owner).filter(n => n !== was[0])); was[0].to = to; next.push(was[0]); }
     else next.push({ owner, name, to, at: [...to], a: first ? 1 : 0 });
   }
   // A metà strada i nomi di prima restano dove sono: spariranno a conti finiti.
   if (late) for (const l of old.values()) for (const n of l) if (!next.includes(n)) next.push(n);
   _sig = late ? '' : sig;
+  _rev++;
   const keep = new Set(next);
   _names = [...next, ..._names.filter(n => !keep.has(n) && n.a > 0.02).map(n => { n.to = null; return n; })];
   return late;
@@ -341,7 +349,7 @@ export function drawTerritoryNames(ctx, W, H, ratio, colorOf, alphaOf) {
     return moving;
   }
   const m = _matrix();
-  let key = `${state.theme}|${_sig ? 1 : 0}|${_names.length}`;
+  let key = `${state.theme}|${_rev}|${_names.length}`;
   for (const [id, l] of looks) key += id + l;
   let t = _pic && !moving && _pic.key === key && _pic.W === W && _pic.H === H && _pic.ratio === ratio ? _move(_pic.m, m) : null;
   if (t && !_covers(t, W, H, state.map.isMoving())) t = null;
@@ -392,8 +400,9 @@ function _write(ctx, W, H, ratio, looks, at) {
   ctx.lineJoin = 'round';
   ctx.strokeStyle = state.theme === 'light' ? 'rgba(255,250,238,.75)' : 'rgba(5,8,14,.72)';
   for (const n of _names) {
-    const [x0, y0, x1, y1, x2, y2, f, L] = n.at, [color, seen] = looks.get(n.owner);
+    const [x0, y0, x1, y1, x2, y2, , L] = n.at, [color, seen] = looks.get(n.owner);
     const sp = _spell(ctx, n.name, font);
+    const f = Math.min(n.at[6], L * 0.84 / sp.wide);   // mai più grande di quanto ci sta: le lettere non si toccano
     const run = Math.min(L * 0.84, sp.wide * f * MAX_TRACK), track = sp.chars.length > 1 ? (run / f - sp.wide) / (sp.chars.length - 1) + 0.05 : 0;
     for (let copy = -1; copy <= 1; copy++) {
       let [Ax, Ay] = at(x0 + copy, y0), [Cx, Cy] = at(x2 + copy, y2);
@@ -426,4 +435,13 @@ function _write(ctx, W, H, ratio, looks, at) {
   }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.globalAlpha = 1;
+}
+
+/** Per le prove: quanto spazio resta fra le lettere di ogni nome in scena, in corpi (0,05 = naturale). */
+export function territoryNamesCheck() {
+  const ctx = document.createElement('canvas').getContext('2d'), font = _font();
+  return _names.map(n => {
+    const sp = _spell(ctx, n.name, font), L = n.at[7], f = n.at[6];
+    return { name: n.name, on: Boolean(n.to), gap: sp.chars.length > 1 ? (Math.min(L * 0.84, sp.wide * f * MAX_TRACK) / f - sp.wide) / (sp.chars.length - 1) + 0.05 : 0.05 };
+  });
 }

@@ -1,9 +1,11 @@
 /* ══════════════════════════════════════════════════════════════
    WarEra+ — I lampi delle alleanze nella time machine
    ------------------------------------------------------------------
-   Durante la riproduzione, un anello sulla capitale quando una nazione
-   entra in un blocco (blu), ne esce (grigio) o ne viene espulsa (rosso),
-   con l'etichetta. Dal registro eventi (timeMachineAlliances.js): una
+   Durante la riproduzione, un anello piccolo sulla capitale quando una
+   nazione entra in un blocco (blu), ne esce (grigio) o ne viene espulsa
+   (rosso). Il testo sta in una riga sopra la barra del tempo e NON sulla
+   mappa: i cartellini di prima coprivano il fronte che avanza (tolti il
+   2026-12-27 su richiesta dell'utente). Dal registro eventi (timeMachineAlliances.js): una
    richiesta da ~80 KB per sessione.
 
    Qui stavano anche le conquiste, come frecce dalla capitale: tolte il
@@ -17,10 +19,8 @@
 import { state } from '../diplomacy/state.js';
 import { countryAnchor } from '../diplomacy/flowGeometry.js';
 import { getTimeMachineMap, TM_LYR_FILL } from './timeMachineMap.js';
-import maplibregl from 'maplibre-gl';
 import { allianceEventsBetween, allianceHistoryReady, loadAllianceHistory } from './timeMachineAlliances.js';
 import { getLang } from '../shared/i18n.js';
-import { escapeHtml } from '../diplomacy/utils.js';
 import { animationsOn } from '../shared/motion.js';
 
 const SRC = 'wp-tm-flash-src';
@@ -30,7 +30,8 @@ export const MAX_SPAN_MS = 4 * 24 * 60 * 60 * 1000;
 const MAX_LIVE = 8;
 const ALLY_LABEL_GAP_MS = 1400;
 const STAGGER_MS = 70;      // fra due lampi dello stesso fotogramma
-const RING_MS = 1300;
+const RING_MS = 900;
+const NOTE_MS = 3200;
 
 let _capitals = null;
 let _capitalsFrom = null;
@@ -63,9 +64,9 @@ function ensureLayers(map) {
     paint: {
       'circle-radius': ['get', 'r'],
       'circle-color': ['get', 'c'],
-      'circle-opacity': ['*', ['get', 'o'], 0.35],
+      'circle-opacity': 0,
       'circle-stroke-color': ['get', 'c'],
-      'circle-stroke-width': 3.5,
+      'circle-stroke-width': 2,
       'circle-stroke-opacity': ['get', 'o'],
     },
   });
@@ -76,7 +77,7 @@ function frameFeatures(now) {
   _effects = _effects.filter(e => now - e.start < RING_MS);
   return _effects.filter(e => now >= e.start).map((e) => {
     const x = (now - e.start) / RING_MS;
-    return { type: 'Feature', properties: { c: e.color, r: 6 + 44 * x, o: (1 - x) * (1 - x) }, geometry: { type: 'Point', coordinates: e.to } };
+    return { type: 'Feature', properties: { c: e.color, r: 4 + 14 * x, o: (1 - x) * (1 - x) }, geometry: { type: 'Point', coordinates: e.to } };
   });
 }
 
@@ -116,19 +117,17 @@ const ALLY_COLORS = { join: '#58a6ff', leave: '#8b949e', kick: '#f85149' };
 const MAX_ALLY_PER_FRAME = 4;
 let _askedAlliances = false;
 
-const _pills = new Set();      // etichette in vista: saltando altrove spariscono subito
-function allyLabel(map, at, text, color) {
-  const el = document.createElement('div');
-  el.style.pointerEvents = 'none';
-  el.style.zIndex = '600';   // sopra ai nomi (labels.js: canvas a 500)
-  const inner = document.createElement('div');
-  inner.className = 'wp-ping-label';
-  inner.style.setProperty('--ping-c', color);
-  inner.innerHTML = escapeHtml(text);
-  el.appendChild(inner);
-  const marker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -14] }).setLngLat(at).addTo(map);
-  _pills.add(marker);
-  setTimeout(() => { marker.remove(); _pills.delete(marker); }, 3600);
+let _note = null, _noteOff = 0;
+function note(text, color) {
+  const bar = document.getElementById('wp-tm-bar');
+  if (!bar) return;
+  if (!_note) { _note = document.createElement('div'); _note.className = 'wp-tm-note'; _note.dir = 'auto'; }
+  if (_note.parentNode !== bar) bar.append(_note);
+  _note.textContent = text;
+  _note.style.setProperty('--c', color);
+  _note.classList.add('on');
+  clearTimeout(_noteOff);
+  _noteOff = setTimeout(() => _note.classList.remove('on'), NOTE_MS);
 }
 
 /** Ingressi e uscite dai blocchi in (prevTs, ts]: anello + etichetta. */
@@ -153,7 +152,7 @@ export function animateAlliances(prevTs, ts) {
     if (now - _lastAllyLabel < ALLY_LABEL_GAP_MS) return;
     _lastAllyLabel = now;
     const key = e.kind === 'join' ? '{a} joins {b}' : e.kind === 'kick' ? '{a} is expelled from {b}' : '{a} leaves {b}';
-    allyLabel(map, pos, `🤝 ${aT(key, { a: state.nationMap.get(e.country)?.name || '—', b: e.name || '—' })}`, color);
+    note(aT(key, { a: state.nationMap.get(e.country)?.name || '—', b: e.name || '—' }), color);
   });
   if (_effects.length > MAX_LIVE) _effects = _effects.slice(-MAX_LIVE);
   if (!_raf) _raf = requestAnimationFrame(tick);
@@ -164,7 +163,7 @@ export function clearFlashes() {
   if (_raf) cancelAnimationFrame(_raf);
   _raf = null;
   _effects = [];
-  for (const m of _pills) m.remove();
-  _pills.clear();
+  clearTimeout(_noteOff);
+  _note?.classList.remove('on');
   if (_on) setData([]);
 }

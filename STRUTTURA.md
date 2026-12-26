@@ -1332,7 +1332,7 @@ wareraPlus/
     │   │                         shader, niente geometrie rimandate a ogni fotogramma.
     │   │                         ⚠️ firma render(gl, matrix) di MapLibre 4, la 5 la cambia.
     │   │                         Chi parte e quando lo decide timeMachineMap.js (_launch).
-    │   ├── timeMachineFlashes.js ← NUOVO — gli anelli con etichetta quando una nazione
+    │   ├── timeMachineFlashes.js ← NUOVO — anello piccolo + riga sopra la barra quando una nazione
     │   │                         entra in un'alleanza o ne esce (solo blocchi: le
     │   │                         bilaterali sono ~250 al giorno).
     │   ├── timeMachineLinks.js ← NUOVO — guerre (rosso, trattini che scorrono),
