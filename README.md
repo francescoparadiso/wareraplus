@@ -316,7 +316,7 @@ Tutto quanto segue è nuovo di WarEra+ (dettagli in `CLAUDE.md`, file per file i
   sarebbe fuorviante.
 - **Barre menù** desktop (ricerca ⌘K, Preferiti) e mobile (drawer),
   **Preferiti** su nazioni/alleanze/unità, **Guida "Come si usa"**.
-- **i18n a 9 lingue** (EN/IT/ES/DE/FR/NL/SV/PT/AR) in tutte le viste, con
+- **i18n a 10 lingue** (EN/IT/ES/DE/FR/NL/SV/PT/AR/HI) in tutte le viste, con
   ritraduzione a overlay già aperto.
 - **PWA**, analytics (Vercel + Umami), schermata di attesa comune e
   `lazyModule.js` per gestire i chunk spariti dopo un deploy.

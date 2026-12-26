@@ -3,7 +3,7 @@
    ------------------------------------------------------------------
    Stessa meccanica degli overlay Political ed Eco (politicalOverlay.js /
    economyOverlay.js): full-screen sopra la mappa, aperto da
-   "Approfondimenti → News". La vista vera (src/app/newsView.js) si carica
+   "Approfondimenti → News". La vista vera (src/news/main.js) si carica
    via import() dinamico alla PRIMA apertura, così non pesa sul boot.
    Riaperture successive riusano il DOM già montato dentro #wp-news-root,
    ma ricaricano i contenuti (initNewsView è idempotente e ridisegna).
@@ -15,7 +15,7 @@ import { withModuleLoading } from '../shared/loadingScreen.js';
 import { enterOverlay, leaveOverlay } from './overlayChrome.js';
 import { pushBack, dropBack } from './backNav.js';
 
-let overlayEl, backBtn, rootEl;
+let overlayEl, backBtn, rootEl, sezione;
 
 export function initNewsOverlay() {
   overlayEl = document.getElementById('wp-news-overlay');
@@ -29,7 +29,8 @@ export function initNewsOverlay() {
   });
 }
 
-export async function openNewsView() {
+/** `link`: scheda, articolo, giorno o bozza da un indirizzo condiviso. */
+export async function openNewsView(link = {}) {
   if (!overlayEl) return;
   overlayEl.classList.add('open');
   overlayEl.setAttribute('aria-hidden', 'false');
@@ -43,8 +44,10 @@ export async function openNewsView() {
   pushBack('news', closeNewsView, isNewsViewOpen, { section: 'news' });
 
   await withModuleLoading('news', async () => {
-    const { initNewsView } = await loadModule(() => import('./newsView.js'), 'news');
-    await initNewsView(rootEl);
+    // WarEra+ 2026-12-26: la sezione ha cinque schede (src/news/main.js); la vista
+    // di prima, newsView.js, è quella «In diretta».
+    sezione = await loadModule(() => import('../news/main.js'), 'news');
+    await sezione.initNewsSection(rootEl, link);
   });
 
   trackEvent('news-open');
@@ -52,6 +55,7 @@ export async function openNewsView() {
 
 export function closeNewsView() {
   if (!overlayEl) return;
+  sezione?.fermaNews();
   overlayEl.classList.remove('open');
   overlayEl.setAttribute('aria-hidden', 'true');
   leaveOverlay(overlayEl);

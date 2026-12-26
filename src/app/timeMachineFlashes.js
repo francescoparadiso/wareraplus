@@ -100,11 +100,11 @@ function tick() {
 }
 
 /* ── Lampi delle alleanze ── */
-const ORDINE = ['it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar'];
+const ORDINE = ['it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar', 'hi'];
 const AT = {
-  '{a} joins {b}': ['{a} entra in {b}', '{a} se une a {b}', '{a} tritt {b} bei', '{a} rejoint {b}', '{a} treedt toe tot {b}', '{a} går med i {b}', '{a} entra em {b}', 'تنضم {a} إلى {b}'],
-  '{a} leaves {b}': ['{a} lascia {b}', '{a} abandona {b}', '{a} verlässt {b}', '{a} quitte {b}', '{a} verlaat {b}', '{a} lämnar {b}', '{a} sai de {b}', 'تغادر {a} {b}'],
-  '{a} is expelled from {b}': ['{a} viene espulsa da {b}', '{a} es expulsada de {b}', '{a} wird aus {b} ausgeschlossen', '{a} est exclue de {b}', '{a} wordt uit {b} gezet', '{a} utesluts ur {b}', '{a} é expulsa de {b}', 'تُطرد {a} من {b}'],
+  '{a} joins {b}': ['{a} entra in {b}', '{a} se une a {b}', '{a} tritt {b} bei', '{a} rejoint {b}', '{a} treedt toe tot {b}', '{a} går med i {b}', '{a} entra em {b}', 'تنضم {a} إلى {b}', '{a} {b} में शामिल'],
+  '{a} leaves {b}': ['{a} lascia {b}', '{a} abandona {b}', '{a} verlässt {b}', '{a} quitte {b}', '{a} verlaat {b}', '{a} lämnar {b}', '{a} sai de {b}', 'تغادر {a} {b}', '{a} ने {b} छोड़ा'],
+  '{a} is expelled from {b}': ['{a} viene espulsa da {b}', '{a} es expulsada de {b}', '{a} wird aus {b} ausgeschlossen', '{a} est exclue de {b}', '{a} wordt uit {b} gezet', '{a} utesluts ur {b}', '{a} é expulsa de {b}', 'تُطرد {a} من {b}', '{a} को {b} से निकाला गया'],
 };
 function aT(k, vars) {
   const i = ORDINE.indexOf(getLang());
@@ -116,6 +116,7 @@ const ALLY_COLORS = { join: '#58a6ff', leave: '#8b949e', kick: '#f85149' };
 const MAX_ALLY_PER_FRAME = 4;
 let _askedAlliances = false;
 
+const _pills = new Set();      // etichette in vista: saltando altrove spariscono subito
 function allyLabel(map, at, text, color) {
   const el = document.createElement('div');
   el.style.pointerEvents = 'none';
@@ -126,7 +127,8 @@ function allyLabel(map, at, text, color) {
   inner.innerHTML = escapeHtml(text);
   el.appendChild(inner);
   const marker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -14] }).setLngLat(at).addTo(map);
-  setTimeout(() => marker.remove(), 3600);
+  _pills.add(marker);
+  setTimeout(() => { marker.remove(); _pills.delete(marker); }, 3600);
 }
 
 /** Ingressi e uscite dai blocchi in (prevTs, ts]: anello + etichetta. */
@@ -162,5 +164,7 @@ export function clearFlashes() {
   if (_raf) cancelAnimationFrame(_raf);
   _raf = null;
   _effects = [];
+  for (const m of _pills) m.remove();
+  _pills.clear();
   if (_on) setData([]);
 }

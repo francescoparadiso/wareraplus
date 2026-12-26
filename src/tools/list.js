@@ -33,6 +33,7 @@ export const TOOLS = [
       sv: 'Analys av dina företag (vinst, leveranskedja, anställda), en strids- och färdighetsoptimerare och sidor om länder och militära enheter. Vissa funktioner kräver ett konto; det finns en demo.',
       pt: 'Análise das tuas empresas (lucro, cadeia de abastecimento, funcionários), um otimizador de combate e habilidades, e fichas de países e unidades militares. Algumas funções pedem uma conta; há uma demo.',
       ar: 'تحليل شركاتك (الربح، سلسلة الإمداد، الموظفون)، ومُحسِّن للقتال والمهارات، وصفحات معلومات عن الدول والوحدات العسكرية. بعض الميزات تتطلب حسابًا، وهناك نسخة تجريبية.',
+      hi: 'आपकी कंपनियों का विश्लेषण (लाभ, आपूर्ति शृंखला, कर्मचारी), युद्ध और कौशल ऑप्टिमाइज़र, और देशों व सैन्य यूनिटों की जानकारी के पृष्ठ। कुछ सुविधाओं के लिए खाता चाहिए; एक डेमो है।',
     },
   },
   {
@@ -48,6 +49,7 @@ export const TOOLS = [
       sv: 'Statistik och topplistor: ett flöde över vad som händer på kartan, skaderekord, pågående strider och dagliga diagram över piller, skada och förmögenhet.',
       pt: 'Estatísticas e classificações: um feed do que acontece no mapa, recordes de dano, batalhas em curso e gráficos diários de pílulas, dano e riqueza.',
       ar: 'إحصاءات وتصنيفات: موجز لما يحدث على الخريطة، وأرقام قياسية للضرر، والمعارك الجارية، ورسوم بيانية يومية للحبوب والضرر والثروة.',
+      hi: 'आँकड़े और रैंकिंग: मानचित्र पर क्या हो रहा है उसकी फ़ीड, क्षति के रिकॉर्ड, जारी लड़ाइयाँ, और गोलियों, क्षति और संपत्ति के दैनिक चार्ट।',
     },
   },
   {
@@ -63,6 +65,7 @@ export const TOOLS = [
       sv: 'Dussintals gratisverktyg utan inloggning: spelare, militära enheter, strider, marknader, statskassor och legosoldatkontrakt, plus en tidslinje över de senaste händelserna.',
       pt: 'Dezenas de ferramentas gratuitas, sem login: jogadores, unidades militares, batalhas, mercados, tesouros e contratos de mercenários, mais uma cronologia dos últimos eventos.',
       ar: 'عشرات الأدوات المجانية دون تسجيل دخول: اللاعبون، والوحدات العسكرية، والمعارك، والأسواق، والخزائن، وعقود المرتزقة، مع خط زمني لآخر الأحداث.',
+      hi: 'दर्जनों मुफ़्त टूल, बिना लॉगिन: खिलाड़ी, सैन्य यूनिटें, लड़ाइयाँ, बाज़ार, कोष और भाड़े के अनुबंध, साथ में हाल की घटनाओं की समयरेखा।',
     },
   },
   {
@@ -78,6 +81,7 @@ export const TOOLS = [
       sv: 'En samling verktyg: bonuskompendium, företagsanalys, marknadskrönika, vinst- och byggkalkylatorer — plus ett kortspel i WarEras värld.',
       pt: 'Uma coleção de ferramentas: compêndio de bônus, análise de empresas, crónica do mercado, calculadoras de lucro e de build — e ainda um jogo de cartas no mundo de WarEra.',
       ar: 'مجموعة أدوات: موسوعة المكافآت، وتحليل الشركات، وسجلّ السوق، وحاسبات الربح والبناء — بالإضافة إلى لعبة بطاقات في عالم WarEra.',
+      hi: 'टूल का संग्रह: बोनस संकलन, कंपनियों का विश्लेषण, बाज़ार का इतिहास, लाभ और बिल्ड कैलकुलेटर — और WarEra पर आधारित एक कार्ड गेम।',
     },
   },
 ];

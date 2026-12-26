@@ -11,7 +11,7 @@
 
    SE AGGIUNGI UNA SEZIONE ALL'APP: aggiungi la chiave in SECTIONS
    (src/guide/main.js, con la sua icona) e la voce corrispondente in
-   TUTTE e nove le lingue qui sotto. Una lingua che non ha la chiave
+   TUTTE e dieci le lingue qui sotto. Una lingua che non ha la chiave
    ricade sull'inglese scheda per scheda, quindi una dimenticanza non
    rompe la vista — ma si vede.
    ══════════════════════════════════════════════════════════════ */
@@ -105,7 +105,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Settings and shortcuts",
         b: [
-          "Light theme (antique map) or dark theme, and nine languages.",
+          "Light theme (antique map) or dark theme, and ten languages.",
           "The search box finds nations, alliances and units; the star pins them to your favourites.",
           "Installs as an app and keeps working offline on the data already downloaded.",
         ],
@@ -201,7 +201,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Impostazioni e scorciatoie",
         b: [
-          "Tema chiaro (mappa antica) o scuro, e nove lingue.",
+          "Tema chiaro (mappa antica) o scuro, e dieci lingue.",
           "La ricerca in alto trova nazioni, alleanze e unità; la stella le fissa fra i preferiti.",
           "Si installa come app e continua a funzionare offline sui dati già scaricati.",
         ],
@@ -297,7 +297,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Ajustes y atajos",
         b: [
-          "Tema claro (mapa antiguo) u oscuro, y nueve idiomas.",
+          "Tema claro (mapa antiguo) u oscuro, y diez idiomas.",
           "La búsqueda de arriba encuentra naciones, alianzas y unidades; la estrella las fija como favoritas.",
           "Se instala como aplicación y sigue funcionando sin conexión con los datos ya descargados.",
         ],
@@ -393,7 +393,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Einstellungen und Kniffe",
         b: [
-          "Helles Thema (antike Karte) oder dunkles, und neun Sprachen.",
+          "Helles Thema (antike Karte) oder dunkles, und zehn Sprachen.",
           "Die Suche oben findet Nationen, Bündnisse und Einheiten; der Stern heftet sie an die Favoriten.",
           "Lässt sich als App installieren und funktioniert offline mit den bereits geladenen Daten weiter.",
         ],
@@ -489,7 +489,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Paramètres et raccourcis",
         b: [
-          "Thème clair (carte ancienne) ou sombre, et neuf langues.",
+          "Thème clair (carte ancienne) ou sombre, et dix langues.",
           "La recherche en haut trouve nations, alliances et unités ; l'étoile les épingle en favoris.",
           "S'installe comme une application et continue de fonctionner hors ligne sur les données déjà téléchargées.",
         ],
@@ -585,7 +585,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Instellingen en handigheidjes",
         b: [
-          "Licht thema (antieke kaart) of donker, en negen talen.",
+          "Licht thema (antieke kaart) of donker, en tien talen.",
           "De zoekbalk vindt naties, bondgenootschappen en eenheden; de ster zet ze bij favorieten.",
           "Installeert als app en blijft offline werken op de al opgehaalde data.",
         ],
@@ -681,7 +681,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Inställningar och genvägar",
         b: [
-          "Ljust tema (antik karta) eller mörkt, och nio språk.",
+          "Ljust tema (antik karta) eller mörkt, och tio språk.",
           "Sökrutan hittar nationer, allianser och enheter; stjärnan fäster dem som favoriter.",
           "Installeras som app och fortsätter fungera offline på redan hämtad data.",
         ],
@@ -777,7 +777,7 @@ export const GUIDE_DICT = {
       settings: {
         t: "Definições e atalhos",
         b: [
-          "Tema claro (mapa antigo) ou escuro, e nove idiomas.",
+          "Tema claro (mapa antigo) ou escuro, e dez idiomas.",
           "A pesquisa no topo encontra nações, alianças e unidades; a estrela fixa-as nos favoritos.",
           "Instala-se como aplicação e continua a funcionar offline com os dados já descarregados.",
         ],
@@ -873,10 +873,61 @@ export const GUIDE_DICT = {
       settings: {
         t: "الإعدادات والاختصارات",
         b: [
-          "سمة فاتحة (خريطة عتيقة) أو داكنة، وتسع لغات.",
+          "سمة فاتحة (خريطة عتيقة) أو داكنة، وعشر لغات.",
           "البحث في الأعلى يجد الدول والتحالفات والوحدات؛ والنجمة تثبّتها في المفضلة.",
           "يمكن تثبيته كتطبيق ويستمر بالعمل دون اتصال بالبيانات المنزّلة سابقاً.",
         ],
+      },
+    },
+  },
+  hi: {
+    title: 'WarEra+ का उपयोग कैसे करें',
+    intro: 'WarEra+ रणनीतिक मानचित्र, राजनीति और गेम के आँकड़ों को एक जगह लाता है। हर अनुभाग क्या करता है, यह यहाँ है।',
+    tip: 'लगभग सब कुछ ऊपर की पट्टी से खुलता है: “मानचित्र दृश्य” रंग बदलता है, “विश्लेषण” में अनुभाग हैं, “सेटिंग्स” में थीम और भाषा। मोबाइल पर यही चीज़ें ☰ मेनू में हैं।',
+    sections: {
+      map: {
+        t: 'मानचित्र',
+        b: ['किसी राष्ट्र पर क्लिक करके उसका साइड पैनल खोलें। “मानचित्र दृश्य” मेनू रंग बदलता है: कूटनीति, गठबंधन, प्रभाव क्षेत्र, साप्ताहिक क्षति, जनसंख्या, दैनिक आय, विवादित क्षेत्र, युद्ध इतिहास, युद्ध बनाम अर्थव्यवस्था।', 'किसी दृश्य में जाते ही पैनल उसके सारांश पर खुलता है: जो आप देख रहे हैं उसकी रैंकिंग, और कम स्पष्ट दृश्यों में यह भी कि रंग असल में क्या गिनता है। मोबाइल पर यह “विवरण देखें” टैब के पीछे रहता है।', '“लड़ाइयाँ” बटन सक्रिय मोर्चे दिखाता और छिपाता है, चिह्नों और हीट मैप के साथ। समुद्री मार्ग सजावटी हैं — चलते जहाज़ पर कर्सर ले जाकर देखें कि वह क्या ले जा रहा है।'],
+      },
+      panel: {
+        t: 'राष्ट्र पैनल',
+        b: ['क्लिक पर खुलता है और केवल मानचित्र के लिए पहले से लोड डेटा इस्तेमाल करता है: कोई अतिरिक्त इंतज़ार नहीं।', 'क्षेत्र, गठबंधन और NAP, संसद का अर्धवृत्त, सरकार का प्रकार और दैनिक आय, और नागरिकों की युद्ध/अर्थव्यवस्था खेल शैली।', 'सारांश की पंक्ति से आप राष्ट्र या गठबंधन तक जाते हैं, और “← सारांश” से वापस। “विस्तार करें” राजनीति खोलता है; पैनल चौड़ा करने के लिए उसका किनारा खींचें।'],
+      },
+      politics: {
+        t: 'राजनीति',
+        b: ['चुने गए राष्ट्र के राष्ट्रपति और कांग्रेस चुनाव, दल और सीनेट।', 'राष्ट्र पैनल से या विश्लेषण → राजनीति से खुलता है; ऊपर का चयनकर्ता राष्ट्र बदलता है।', 'डेटा एक समर्पित प्रॉक्सी से आता है, इसलिए गेम के व्यस्त समय में अनुरोध विफल नहीं होते।'],
+      },
+      nations: {
+        t: 'राष्ट्र आँकड़े',
+        b: ['हर राष्ट्र का सारांश, क्रमबद्ध होने वाले कॉलम के साथ।', '“1 बनाम 2” दो राष्ट्रों को उन्हीं मापों पर आमने-सामने रखता है।', 'राष्ट्र का कार्ड चार्ट और नागरिकों की सूची जोड़ता है।'],
+      },
+      alliances: {
+        t: 'गठबंधन आँकड़े',
+        b: ['गुटों की रैंकिंग: क्षेत्र, क्षति, जनसंख्या, संपत्ति।', 'ऊपर की पट्टी आज की क्षति बताती है, जो दिन में एक बार ली जाती है।', 'यहाँ से आप किसी एक गठबंधन और उसके सदस्यों तक पहुँचते हैं।'],
+      },
+      mu: {
+        t: 'सैन्य यूनिटें',
+        b: ['हर यूनिट की सूची, क्रमबद्ध होने वाले कॉलम, और श्रेणी के रंग में हर यूनिट की रैंक।', '“संरचना” कॉलम बताता है कि हर राष्ट्र से कितने सदस्य हैं और किसी देश की वास्तविक यूनिट को चिह्नित करता है।', 'यूनिट का कार्ड छह रैंकिंग, राष्ट्रीयता के अनुसार संरचना और सदस्यों की सूची दिखाता है।'],
+      },
+      eco: {
+        t: 'औद्योगिक ऑप्टिमाइज़र',
+        b: ['आपके कर्मचारी आपको सच में कितना कमाकर देते हैं, कंपनी-दर-कंपनी: हर अंक का मूल्य और लागत, दैनिक मार्जिन और चेतावनी के संकेत (घाटा, ख़ाली दिन, भरा गोदाम)।', 'अर्थव्यवस्था के कौशल अंक कैसे बाँटें, इसका सुझाव देता है: कंपनियाँ, ऊर्जा, उत्पादन और प्रबंधन।', 'गेम के बाहर से कर्मचारी ख़ुद नहीं देखे जा सकते (आँकड़े, गुण, ख़ुशी): यह दृश्य गेम के मापे उत्पादन और वेतन पर काम करता है, और अंदाज़ा लगाने के बजाय यह साफ़ बताता है।'],
+      },
+      news: {
+        t: 'समाचार',
+        b: ['वे सभी समाचार जिनका मानचित्र के ऊपर का टिकर केवल नमूना दिखाता है।', 'श्रेणी के अनुसार: जारी लड़ाइयाँ, चुनाव, नए युद्ध, घोषित शत्रु, विश्व की घटनाएँ।', 'भीतर ही खोज, और आपकी पिछली यात्रा के बाद से आए समाचारों की गिनती।'],
+      },
+      timeMachine: {
+        t: 'टाइम मशीन',
+        b: ['नीचे का स्लाइडर मानचित्र को पीछे ले जाता है और दिखाता है कि उस समय हर क्षेत्र किसका था।', 'क्षेत्रों का दिखाया गया डेटा केवल स्वामित्व है: किसी क्षेत्र की पुरानी जनसंख्या या विकास कभी दर्ज नहीं हुए, इसलिए उन्हें दिखाना भ्रामक होता।', 'यह मुख्य मानचित्र पर चलता है: किसी राष्ट्र पर क्लिक करें या उसे खोजें, और समय में उसका पीछा करें — उस दिन के युद्ध, संधियाँ और गठबंधन के साथ, जहाँ वे दर्ज हैं।'],
+      },
+      tools: {
+        t: 'अन्य टूल',
+        b: ['WarEra समुदाय की बनाई अन्य साइटों के लिंक, हर एक का कार्ड और एक पंक्ति में उसका काम।', 'ये अन्य लोगों के टूल हैं, WarEra+ से जुड़े नहीं: नए टैब में खुलते हैं और उनका अपना डेटा और खाते होते हैं।', 'उन चीज़ों के लिए उपयोगी जो WarEra+ में नहीं हैं, जैसे कंपनियों का विश्लेषण, युद्ध ऑप्टिमाइज़र या कार्ड गेम।'],
+      },
+      settings: {
+        t: 'सेटिंग्स और शॉर्टकट',
+        b: ['हल्की थीम (पुराना मानचित्र) या गहरी थीम, और दस भाषाएँ।', 'खोज बॉक्स राष्ट्र, गठबंधन और यूनिटें ढूँढता है; तारा उन्हें आपके पसंदीदा में पिन करता है।', 'ऐप के रूप में इंस्टॉल होता है और पहले से लोड डेटा पर ऑफ़लाइन भी चलता है।'],
       },
     },
   },

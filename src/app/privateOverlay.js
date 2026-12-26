@@ -144,6 +144,12 @@ export function initPrivateOverlay() {
           { openVotes: true, voteId: voto || null }))
         .catch(() => openPrivateView());
     }, { once: true });
+  } else if (appenaEntrato && !authError && ritorno?.startsWith('news:')) {
+    // News (src/news/drafts.js: entraConDiscord): si torna alla scheda, e alla bozza, da cui si era partiti.
+    const [, tab, draft] = ritorno.split(':');
+    window.addEventListener('wareraplus:diplomacy-ready', () => {
+      import('./newsOverlay.js').then(m => m.openNewsView({ tab, draft: draft || undefined })).catch(() => openPrivateView());
+    }, { once: true });
   } else if (appenaEntrato || authError) {
     window.addEventListener('wareraplus:diplomacy-ready', () => { openPrivateView(); }, { once: true });
   }

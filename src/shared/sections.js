@@ -63,6 +63,7 @@ const T = {
   es: { fold: 'Contraer / expandir', move: 'Arrastra para mover (o usa las flechas arriba y abajo)' },
   de: { fold: 'Ein- / ausklappen', move: 'Zum Verschieben ziehen (oder Pfeil hoch / runter)' },
   fr: { fold: 'Replier / déplier', move: 'Glisser pour déplacer (ou flèches haut et bas)' },
+  hi: { fold: 'समेटें / फैलाएँ', move: 'जगह बदलने के लिए खींचें (या ऊपर-नीचे तीर कुंजियाँ)' },
 };
 const tt = (k) => (T[getLang()] || T.en)[k];
 

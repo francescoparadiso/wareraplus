@@ -961,7 +961,21 @@ function timelineStatus() {
   };
 }
 
+/** Il danno di ogni nazione fra due istanti, id → danno: per il giornale
+ *  (digest.js). Un'ora mai campionata manca e basta, come in readPulse. */
+function damageBetween(da, a) {
+  const st = _readState();
+  const out = new Map();
+  for (const [k, b] of Object.entries(st.hours)) {
+    const t = Number(k) - _lagAt(st, Number(k));
+    if (t < da || t >= a || !b.d) continue;
+    for (let i = 0; i < b.d.length; i++) if (b.d[i]) out.set(st.ids[i], (out.get(st.ids[i]) || 0) + b.d[i]);
+  }
+  return out;
+}
+
 module.exports = {
+  damageBetween,
   initDamageTimeline,
   sampleDamage,
   refreshPillConfig,

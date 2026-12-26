@@ -61,7 +61,7 @@ function _index(base, raw) {
     byRegion.get(e.regionId).push(e);
     if (from[i] !== e.toCountry) perDay[Math.floor((e.ts - min) / DAY_MS)]++;
   });
-  return { min, max, events, from, byRegion, perDay, owners, pos: events.length };
+  return { min, max, base: base.regions, events, from, byRegion, perDay, owners, pos: events.length };
 }
 
 /** Quanti eventi sono successi fino a `ts` compreso. */
@@ -86,6 +86,19 @@ export function moveTo(ts) {
 export const currentOwners = () => _h?.owners || null;
 export const historyRange = () => (_h ? { min: _h.min, max: _h.max } : null);
 export const eventsPerDay = () => _h?.perDay || null;
+
+/** Quante regioni aveva ogni nazione in ciascun istante di `times` (in ordine):
+ *  una passata sola su tutto lo storico, senza muovere il cursore. */
+export function regionCounts(times) {
+  const counts = new Map();
+  const add = (id, n) => { if (id) counts.set(id, (counts.get(id) || 0) + n); };
+  for (const rid in _h.base) add(_h.base[rid], 1);
+  let i = 0;
+  return times.map((ts) => {
+    for (; i < _h.events.length && _h.events[i].ts <= ts; i++) { add(_h.from[i], -1); add(_h.events[i].toCountry, 1); }
+    return new Map(counts);
+  });
+}
 
 /** Il passaggio di mano dopo (dir > 0) o prima di `ts`; null agli estremi. */
 export function neighbourEvent(ts, dir) {

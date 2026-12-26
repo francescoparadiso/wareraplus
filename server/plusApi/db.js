@@ -536,6 +536,72 @@ CREATE TABLE IF NOT EXISTS bot_event (
   testo      TEXT    NOT NULL
 );
 
+-- I giornali: redazioni di giocatori che si passano le bozze degli articoli.
+-- Vedi giornali.js. Una bozza con giornale_id NULL è personale. Cancellare un
+-- giornale porta via membri e bozze: il client lo dice prima di farlo.
+CREATE TABLE IF NOT EXISTS giornale (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  nome       TEXT    NOT NULL,
+  motto      TEXT,
+  logo       TEXT,                                 -- URL di un'immagine
+  colore     TEXT,
+  lingua     TEXT,
+  country_id TEXT,
+  pubblico   INTEGER NOT NULL DEFAULT 1,           -- compare nell'edicola di tutti
+  created_by INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS giornale_membro (
+  giornale_id INTEGER NOT NULL REFERENCES giornale(id) ON DELETE CASCADE,
+  account_id  INTEGER NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+  ruolo       TEXT    NOT NULL,                    -- direttore | redattore | autore | lettore
+  stato       TEXT    NOT NULL,                    -- invitato | attivo
+  invited_by  INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  at          INTEGER NOT NULL,
+  PRIMARY KEY (giornale_id, account_id)
+);
+CREATE INDEX IF NOT EXISTS idx_giornale_membro_account ON giornale_membro(account_id);
+CREATE TABLE IF NOT EXISTS bozza (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  giornale_id INTEGER REFERENCES giornale(id) ON DELETE CASCADE,
+  author_id   INTEGER REFERENCES account(id) ON DELETE CASCADE,
+  titolo      TEXT    NOT NULL DEFAULT '',
+  html        TEXT    NOT NULL DEFAULT '',
+  lingua      TEXT,
+  categoria   TEXT,
+  stato       TEXT    NOT NULL DEFAULT 'bozza',    -- idea | bozza | revisione | pronto | pubblicato
+  chiusa      INTEGER NOT NULL DEFAULT 0,          -- 1 = la scrivono solo l'autore e la redazione
+  rev         INTEGER NOT NULL DEFAULT 1,
+  article_id  TEXT,                                -- l'articolo uscito nel gioco
+  published_at INTEGER,
+  lock_by     INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  lock_until  INTEGER,
+  updated_by  INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bozza_giornale ON bozza(giornale_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_bozza_autore ON bozza(author_id, updated_at);
+CREATE TABLE IF NOT EXISTS bozza_versione (
+  bozza_id INTEGER NOT NULL REFERENCES bozza(id) ON DELETE CASCADE,
+  rev      INTEGER NOT NULL,
+  titolo   TEXT    NOT NULL,
+  html     TEXT    NOT NULL,
+  by_id    INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  at       INTEGER NOT NULL,
+  PRIMARY KEY (bozza_id, rev)
+);
+CREATE TABLE IF NOT EXISTS bozza_commento (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  bozza_id INTEGER NOT NULL REFERENCES bozza(id) ON DELETE CASCADE,
+  by_id    INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  testo    TEXT    NOT NULL,
+  risolto  INTEGER NOT NULL DEFAULT 0,
+  at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bozza_commento ON bozza_commento(bozza_id, at);
+
 -- ⚠️ L'indice su (mu_id, slot) NON sta qui ma in migrate(). SCHEMA gira
 -- PRIMA delle migrazioni: su un database che ha ancora la colonna day
 -- la CREATE TABLE viene saltata (IF NOT EXISTS) ma la CREATE INDEX no, e

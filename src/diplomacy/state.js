@@ -111,6 +111,7 @@ export const state = {
   // nazione (ricerca e preferiti). Tutti null a time machine chiusa.
   timeMachineLabels: null,
   timeMachineFocus: null,
+  timeMachineGroups: null,      // nazione → colore dell'alleanza di allora (vista «Alleanze»)
   timeMachineRender: null,
   timeMachineExit: null,
   timeMachineSelect: null,

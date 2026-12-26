@@ -78,22 +78,22 @@ const FRAME_MS = 100;
 const MIN_TICKS = 3;
 
 /* ── Testi (dizionario LOCALE, chiave = inglese, 9 lingue) ── */
-const ORDINE = ['it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar'];
+const ORDINE = ['it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar', 'hi'];
 const T = {
-  'Battle replay': ['Replay della battaglia', 'Repetición de la batalla', 'Schlacht-Wiederholung', 'Rejouer la bataille', 'Herhaling van de slag', 'Repris av striden', 'Repetição da batalha', 'إعادة المعركة'],
-  'Play': ['Avvia', 'Reproducir', 'Abspielen', 'Lecture', 'Afspelen', 'Spela', 'Reproduzir', 'تشغيل'],
-  'Pause': ['Pausa', 'Pausa', 'Pause', 'Pause', 'Pauze', 'Paus', 'Pausa', 'إيقاف مؤقت'],
-  'Speed': ['Velocità', 'Velocidad', 'Tempo', 'Vitesse', 'Snelheid', 'Hastighet', 'Velocidade', 'السرعة'],
-  'Close replay': ['Chiudi il replay', 'Cerrar la repetición', 'Wiederholung schließen', 'Fermer le replay', 'Herhaling sluiten', 'Stäng repriset', 'Fechar a repetição', 'إغلاق الإعادة'],
-  'Round {n}': ['Round {n}', 'Ronda {n}', 'Runde {n}', 'Manche {n}', 'Ronde {n}', 'Rond {n}', 'Ronda {n}', 'الجولة {n}'],
-  'Attackers take the lead': ['Gli attaccanti passano avanti', 'Los atacantes toman la delantera', 'Die Angreifer gehen in Führung', 'Les attaquants prennent l’avantage', 'De aanvallers nemen de leiding', 'Anfallarna tar ledningen', 'Os atacantes passam à frente', 'المهاجمون يتقدمون'],
-  'Defenders take the lead': ['I difensori passano avanti', 'Los defensores toman la delantera', 'Die Verteidiger gehen in Führung', 'Les défenseurs prennent l’avantage', 'De verdedigers nemen de leiding', 'Försvararna tar ledningen', 'Os defensores passam à frente', 'المدافعون يتقدمون'],
-  '{name} joins': ['Entra {name}', 'Entra {name}', '{name} steigt ein', '{name} entre', '{name} doet mee', '{name} går in', 'Entra {name}', 'تنضم {name}'],
-  'Round {n}: attackers win': ['Round {n} agli attaccanti', 'Ronda {n} para los atacantes', 'Runde {n} an die Angreifer', 'Manche {n} aux attaquants', 'Ronde {n} voor de aanvallers', 'Rond {n} till anfallarna', 'Ronda {n} para os atacantes', 'الجولة {n} للمهاجمين'],
-  'Round {n}: defenders win': ['Round {n} ai difensori', 'Ronda {n} para los defensores', 'Runde {n} an die Verteidiger', 'Manche {n} aux défenseurs', 'Ronde {n} voor de verdedigers', 'Rond {n} till försvararna', 'Ronda {n} para os defensores', 'الجولة {n} للمدافعين'],
-  'Attackers win the battle': ['Battaglia vinta dagli attaccanti', 'Los atacantes ganan la batalla', 'Die Angreifer gewinnen die Schlacht', 'Les attaquants gagnent la bataille', 'De aanvallers winnen de slag', 'Anfallarna vinner striden', 'Os atacantes vencem a batalha', 'المهاجمون يفوزون بالمعركة'],
-  'Defenders win the battle': ['Battaglia vinta dai difensori', 'Los defensores ganan la batalla', 'Die Verteidiger gewinnen die Schlacht', 'Les défenseurs gagnent la bataille', 'De verdedigers winnen de slag', 'Försvararna vinner striden', 'Os defensores vencem a batalha', 'المدافعون يفوزون بالمعركة'],
-  'Front line: damage share in the current round': ['Il muro: quota di danno nel round in corso', 'El frente: reparto del daño en la ronda actual', 'Die Front: Schadensanteil in der laufenden Runde', 'Le front : part des dégâts dans la manche en cours', 'Het front: aandeel in de schade deze ronde', 'Fronten: andel av skadan i pågående rond', 'A frente: parte do dano na ronda atual', 'خط الجبهة: حصة الضرر في الجولة الحالية'],
+  'Battle replay': ['Replay della battaglia', 'Repetición de la batalla', 'Schlacht-Wiederholung', 'Rejouer la bataille', 'Herhaling van de slag', 'Repris av striden', 'Repetição da batalha', 'إعادة المعركة', 'लड़ाई का रीप्ले'],
+  'Play': ['Avvia', 'Reproducir', 'Abspielen', 'Lecture', 'Afspelen', 'Spela', 'Reproduzir', 'تشغيل', 'चलाएँ'],
+  'Pause': ['Pausa', 'Pausa', 'Pause', 'Pause', 'Pauze', 'Paus', 'Pausa', 'إيقاف مؤقت', 'रोकें'],
+  'Speed': ['Velocità', 'Velocidad', 'Tempo', 'Vitesse', 'Snelheid', 'Hastighet', 'Velocidade', 'السرعة', 'गति'],
+  'Close replay': ['Chiudi il replay', 'Cerrar la repetición', 'Wiederholung schließen', 'Fermer le replay', 'Herhaling sluiten', 'Stäng repriset', 'Fechar a repetição', 'إغلاق الإعادة', 'रीप्ले बंद करें'],
+  'Round {n}': ['Round {n}', 'Ronda {n}', 'Runde {n}', 'Manche {n}', 'Ronde {n}', 'Rond {n}', 'Ronda {n}', 'الجولة {n}', 'राउंड {n}'],
+  'Attackers take the lead': ['Gli attaccanti passano avanti', 'Los atacantes toman la delantera', 'Die Angreifer gehen in Führung', 'Les attaquants prennent l’avantage', 'De aanvallers nemen de leiding', 'Anfallarna tar ledningen', 'Os atacantes passam à frente', 'المهاجمون يتقدمون', 'हमलावर आगे निकले'],
+  'Defenders take the lead': ['I difensori passano avanti', 'Los defensores toman la delantera', 'Die Verteidiger gehen in Führung', 'Les défenseurs prennent l’avantage', 'De verdedigers nemen de leiding', 'Försvararna tar ledningen', 'Os defensores passam à frente', 'المدافعون يتقدمون', 'रक्षक आगे निकले'],
+  '{name} joins': ['Entra {name}', 'Entra {name}', '{name} steigt ein', '{name} entre', '{name} doet mee', '{name} går in', 'Entra {name}', 'تنضم {name}', '{name} शामिल हुआ'],
+  'Round {n}: attackers win': ['Round {n} agli attaccanti', 'Ronda {n} para los atacantes', 'Runde {n} an die Angreifer', 'Manche {n} aux attaquants', 'Ronde {n} voor de aanvallers', 'Rond {n} till anfallarna', 'Ronda {n} para os atacantes', 'الجولة {n} للمهاجمين', 'राउंड {n}: हमलावर जीते'],
+  'Round {n}: defenders win': ['Round {n} ai difensori', 'Ronda {n} para los defensores', 'Runde {n} an die Verteidiger', 'Manche {n} aux défenseurs', 'Ronde {n} voor de verdedigers', 'Rond {n} till försvararna', 'Ronda {n} para os defensores', 'الجولة {n} للمدافعين', 'राउंड {n}: रक्षक जीते'],
+  'Attackers win the battle': ['Battaglia vinta dagli attaccanti', 'Los atacantes ganan la batalla', 'Die Angreifer gewinnen die Schlacht', 'Les attaquants gagnent la bataille', 'De aanvallers winnen de slag', 'Anfallarna vinner striden', 'Os atacantes vencem a batalha', 'المهاجمون يفوزون بالمعركة', 'हमलावर लड़ाई जीते'],
+  'Defenders win the battle': ['Battaglia vinta dai difensori', 'Los defensores ganan la batalla', 'Die Verteidiger gewinnen die Schlacht', 'Les défenseurs gagnent la bataille', 'De verdedigers winnen de slag', 'Försvararna vinner striden', 'Os defensores vencem a batalha', 'المدافعون يفوزون بالمعركة', 'रक्षक लड़ाई जीते'],
+  'Front line: damage share in the current round': ['Il muro: quota di danno nel round in corso', 'El frente: reparto del daño en la ronda actual', 'Die Front: Schadensanteil in der laufenden Runde', 'Le front : part des dégâts dans la manche en cours', 'Het front: aandeel in de schade deze ronde', 'Fronten: andel av skadan i pågående rond', 'A frente: parte do dano na ronda atual', 'خط الجبهة: حصة الضرر في الجولة الحالية', 'मोर्चे की रेखा: वर्तमान राउंड में क्षति का हिस्सा'],
   'Recorded from {time}: damage done before arrives all at once.': [
     'Registrata dalle {time}: il danno fatto prima arriva tutto in un colpo.',
     'Registrada desde las {time}: el daño anterior llega de golpe.',
@@ -102,7 +102,8 @@ const T = {
     'Vastgelegd vanaf {time}: eerdere schade komt in één keer binnen.',
     'Inspelad från {time}: tidigare skada kommer på en gång.',
     'Registada desde as {time}: o dano anterior chega de uma vez.',
-    'مسجّلة منذ {time}: يصل الضرر السابق دفعة واحدة.'],
+    'مسجّلة منذ {time}: يصل الضرر السابق دفعة واحدة.',
+    '{time} से दर्ज: उससे पहले की क्षति एक साथ आती है।'],
 };
 function rT(k, vars) {
   const i = ORDINE.indexOf(getLang());

@@ -84,6 +84,7 @@ const NOTE = {
   sv: 'Andelar från nivå 20; de som ligger under levlar fortfarande och räknas separat.',
   pt: 'Percentagens a partir do nível 20; abaixo disso ainda estão a subir de nível e contam à parte.',
   ar: 'النسب ابتداءً من المستوى 20؛ من هم دونه ما زالوا يرفعون مستواهم ويُحسبون على حدة.',
+  hi: 'हिस्से स्तर 20 से ऊपर गिने जाते हैं; उससे नीचे के खिलाड़ी अभी स्तर बढ़ा रहे हैं और अलग गिने जाते हैं।',
 };
 /** L'etichetta e la spiegazione di "Leveling", uguali in tutte le viste. */
 export const levelingLabel = () => LEVELING[getLang()] || SHORT;

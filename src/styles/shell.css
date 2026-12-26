@@ -3177,3 +3177,8 @@ body.wp-no-motion .wp-num-delta { animation: none; }
 .wp-sec-drop-after { box-shadow: 0 3px 0 0 var(--wp-ov-accent, #39d0d8); }
 body.wp-sec-drag-on { user-select: none; cursor: grabbing; }
 body.wp-sec-drag-on * { cursor: grabbing !important; }
+
+/* ── Hindi ──
+   Il devanagari ha una linea che unisce le lettere di ogni parola: qualunque
+   spaziatura la spezza, e i titoli del tool ne usano parecchia. */
+html[lang="hi"] :is(body, body *) { letter-spacing: 0 !important; }

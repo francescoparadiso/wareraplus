@@ -37,6 +37,7 @@ const DICT = {
   sv: { me: 'Min karaktär', hint: 'Koppla din karaktär: din enhet, nation och turneringslag följs överallt.', ph: 'Din karaktärs namn…', go: 'Koppla', searching: 'Söker…', none: 'Ingen karaktär hittades.', unlink: 'Koppla bort', unit: 'Enhet', error: 'Sökningen misslyckades. Försök igen.' },
   pt: { me: 'A minha personagem', hint: 'Liga a tua personagem: a tua unidade, nação e equipa do torneio são seguidas em todo o lado.', ph: 'Nome da tua personagem…', go: 'Ligar', searching: 'A procurar…', none: 'Nenhuma personagem encontrada.', unlink: 'Desligar', unit: 'Unidade', error: 'A pesquisa falhou. Tenta de novo.' },
   ar: { me: 'شخصيتي', hint: 'اربط شخصيتك: تُتابَع وحدتك ودولتك وفريقك في البطولة في كل مكان.', ph: 'اسم شخصيتك…', go: 'ربط', searching: 'جارٍ البحث…', none: 'لم يُعثر على شخصية.', unlink: 'فك الربط', unit: 'الوحدة', error: 'فشل البحث. حاول مرة أخرى.' },
+  hi: { me: 'मेरा पात्र', hint: 'अपना पात्र जोड़ें: फिर आपकी यूनिट, राष्ट्र और टूर्नामेंट टीम हर जगह दिखेगी।', ph: 'आपके पात्र का नाम…', go: 'जोड़ें', searching: 'खोज जारी है…', none: 'कोई पात्र नहीं मिला।', unlink: 'अलग करें', unit: 'यूनिट', error: 'खोज विफल रही। फिर कोशिश करें।' },
 };
 const t = (k) => DICT[getLang()]?.[k] ?? DICT.en[k] ?? k;
 

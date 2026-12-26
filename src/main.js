@@ -205,7 +205,7 @@ async function handleIncomingDeepLink() {
       // initEconomyView ricade da sé sui Prezzi.
       return openEconomyView({ tab: item ? 'prices' : (params.get('tab') || undefined) });
     },
-    news: () => openNewsView(),
+    news: () => openNewsView({ tab: params.get('tab'), article: params.get('article'), day: params.get('day') || undefined, paper: params.get('paper'), draft: params.get('draft') }),
     mu: () => openMuView(params.get('mu') || undefined,
       { tab: params.get('tab'), a: params.get('mua'), b: params.get('mub') }),
     nations: () => openNationsView(params.get('nation') || undefined),

@@ -324,6 +324,8 @@ export function drawLabels() {
     // WarEra+ v0.27: le etichette del gioco non hanno più `textColor` (solo
     // `scheme`): il nome si colora schiarendo il colore della nazione, come
     // la time machine. Senza, tutti i nomi diventerebbero grigi.
+    // WarEra+: time machine per alleanze, il nome segue il colore dell'alleanza.
+    else if (state.timeMachineGroups && !state.timeMachineFocus) textColor = lightenForLabel(state.timeMachineGroups.get(cId)) || '#8a93a3';
     else textColor = (state.selectedCountryId || state.timeMachineFocus) ? '#ffffff'
       : (props.textColor || lightenForLabel(state.nationBaseColorMap.get(cId)) || '#cccccc');
 

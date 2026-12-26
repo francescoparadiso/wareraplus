@@ -30,6 +30,7 @@ import { escapeHtml } from '../diplomacy/utils.js';
 import { t } from '../shared/i18n.js';
 import { fuoriPortata } from './timeMachineDay.js';
 import { tmT } from './timeMachineI18n.js';
+import { mountBlocs, renderBlocs, resetBlocs } from './timeMachineBlocs.js';
 
 const TOP = 20;
 const BATTLES_TOP = 8;
@@ -64,6 +65,10 @@ export function ensurePanel(handlers) {
     <button type="button" class="wp-panel-close" data-tm-close>✕</button>
     <div class="wp-tm-main">
       <div class="wp-tm-title">Time machine</div>
+      <div class="wp-tm-seg" role="group"><button type="button" data-view="nations"></button><button type="button" data-view="blocs"></button></div>
+    </div>
+    <div class="wp-tm-blocs" hidden></div>
+    <div class="wp-tm-main" data-part="nations">
       <dl class="wp-tm-figs"><div><dd data-f="nations"></dd><dt></dt></div><div><dd data-f="moved"></dd><dt></dt></div><div><dd data-f="battles"></dd><dt></dt></div></dl>
       <div class="wp-tm-listhead"></div>
       <div class="wp-tm-list" data-nosort></div>
@@ -73,12 +78,14 @@ export function ensurePanel(handlers) {
     <div class="wp-tm-nation" hidden></div>
     <a class="wp-tm-credit" href="${NETTRIX_URL}" target="_blank" rel="noopener"><span></span> <strong>Nettrix</strong> ↗</a>`;
   document.body.appendChild(_el);
+  mountBlocs(_el.querySelector('.wp-tm-blocs'), { onBloc: _on.onBloc, onNation: _on.onFocus, onGoTo: _on.onGoTo, onRefresh: _on.onRefresh });
   _list = _el.querySelector('.wp-tm-list');
   _body = _el.querySelector('.wp-tm-nation');
   _el.addEventListener('click', (e) => {
     const hit = s => e.target.closest(s);
     if (hit('[data-tm-close]')) _on.onClose();
     else if (hit('[data-tm-back]')) _on.onBack();
+    else if (hit('[data-view]')) _on.onView(hit('[data-view]').dataset.view);
     else if (hit('[data-tm-all]')) { _showAll = true; _on.onRefresh(); }
     else if (hit('[data-cid]')) _on.onFocus(hit('[data-cid]').dataset.cid);
     else if (hit('[data-rid]')) _on.onRegion(hit('[data-rid]').dataset.rid);
@@ -92,6 +99,9 @@ export function refreshPanelTexts() {
   const dt = _el.querySelectorAll('.wp-tm-figs dt');
   [tmT('nations'), tmT('moved'), tmT('battles')].forEach((s, i) => { dt[i].textContent = s; });
   _el.querySelector('.wp-tm-listhead').textContent = tmT('regions7');
+  _el.querySelector('[data-view="nations"]').textContent = tmT('vNations');
+  _el.querySelector('[data-view="blocs"]').textContent = tmT('blocs');
+  resetBlocs();
   _el.querySelector('.wp-tm-credit span').textContent = t('tm_credit_prefix');
   _el.querySelector('[data-tm-close]').setAttribute('aria-label', t('tm_close'));
   _focusHtml = _battlesHtml = '';
@@ -197,19 +207,30 @@ function _group(label, ids, color, empty = '', count = ids?.length) {
     ${ids?.length ? `<div class="wp-tm-chips">${ids.map(_chip).join('')}</div>` : `<p class="wp-tm-dim">${escapeHtml(empty)}</p>`}`;
 }
 
-/** `null` = torna alla classifica. */
-export function renderNation(f) {
+/** Classifica delle nazioni o vista «Alleanze» (2026-12-26). */
+export function renderOverview(view, f) {
+  renderNation(null, view);
+  if (view === 'blocs') renderBlocs(f);
+  else renderRanking(f);
+}
+
+/** `null` = torna all'elenco (`view`: nazioni o alleanze). */
+export function renderNation(f, view = 'nations') {
   _body.hidden = !f;
-  _el.querySelector('.wp-tm-main').hidden = Boolean(f);
+  const [head, nations] = _el.querySelectorAll('.wp-tm-main');
+  head.hidden = Boolean(f);
+  nations.hidden = Boolean(f) || view === 'blocs';
+  _el.querySelector('.wp-tm-blocs').hidden = Boolean(f) || view !== 'blocs';
+  head.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
   if (!f) { _focusHtml = ''; return; }
-  const { id, owners, change, since, president, day, dayKey, dip, alliance: al } = f;
+  const { id, owners, change, since, president, day, dayKey, dip, alliance: al, back } = f;
   let regions = 0;
   for (const rid in owners) if (owners[rid] === id) regions++;
   const d = change.delta.get(id) || 0;
   const code = state.nationMap.get(id)?.code;
   const fig = (v, label) => `<div><dd>${v}</dd><dt>${escapeHtml(label)}</dt></div>`;
 
-  let html = `<button type="button" class="wp-tm-back" data-tm-back>← ${escapeHtml(tmT('back'))}</button>
+  let html = `<button type="button" class="wp-tm-back" data-tm-back>← ${escapeHtml(back || tmT('back'))}</button>
     <div class="wp-tm-title">${flag(code, 'wp-tm-flag is-big')}${escapeHtml(nameOf(id))}</div>
     <dl class="wp-tm-figs">${fig(`${regions}${d ? ` <small class="${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : ''}`, t('tm_focus_regions'))}
       ${dip?.wealth != null ? fig(fmtCompact(dip.wealth), t('tm_focus_treasury')) : ''}</dl>`;

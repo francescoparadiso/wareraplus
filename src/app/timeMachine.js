@@ -12,6 +12,7 @@
                                                       → timeMachineHistory.js
    · il pannello a destra delle altre viste           → timeMachinePanel.js
    · guerre, patti e battaglie giorno per giorno      → timeMachineDay.js
+   · la mappa per alleanze e il loro andamento        → timeMachineBlocs.js
    Questo file tiene insieme i pezzi: barra in basso, riproduzione,
    tastiera, nazione selezionata, link ?tm=.
 
@@ -46,16 +47,18 @@ import { pauseShipAnimation as pauseShipsAntique, resumeShipAnimation as resumeS
 import { closePanel, getCurrentNationId, selectNationInPanel } from '../panel/countryPanel.js';
 import { fetchPresidents } from '../political/plusApi.js';
 import { trackEvent } from '../shared/analytics.js';
-import { t } from '../shared/i18n.js';
+import { t, getLang } from '../shared/i18n.js';
 import { pushBack, dropBack } from './backNav.js';
 import {
   DAY_MS, loadHistory, moveTo, currentOwners, historyRange, eventsPerDay, neighbourEvent, ownedSince, netChange,
 } from './timeMachineHistory.js';
 import {
   activateTimeMachineMap, deactivateTimeMachineMap, paintOwners, repaintAll, setRelations, setTimeMachineFocus,
-  updateLabels, captureFrame, settleFronts, TM_LYR_FILL,
+  setGroupColors, updateLabels, captureFrame, settleFronts, TM_LYR_FILL,
 } from './timeMachineMap.js';
-import { ensurePanel, refreshPanelTexts, renderNation, renderRanking, showPanel, panelIsOpen } from './timeMachinePanel.js';
+import { ensurePanel, refreshPanelTexts, renderNation, renderOverview, showPanel, panelIsOpen } from './timeMachinePanel.js';
+import { blocNameAt } from './timeMachineAlliances.js';
+import { blocOf, eraAt, groupColorsAt, resetBlocs } from './timeMachineBlocs.js';
 import { dayKey, fetchDay, cachedDay, fuoriPortata } from './timeMachineDay.js';
 import { loadAllianceHistory, allianceHistoryReady, alliancesAt, blocIdAt } from './timeMachineAlliances.js';
 import { animateAlliances, clearFlashes, MAX_SPAN_MS } from './timeMachineFlashes.js';
@@ -82,6 +85,7 @@ let _ts = 0;
 let _day = null;               // il giorno di gioco mostrato
 let _prevMode = null;
 let _focusId = null, _focusRegion = null;
+let _view = 'nations', _bloc = null;   // vista «Alleanze» e alleanza aperta (timeMachineBlocs.js)
 let _presidents;               // undefined = mai chiesti, null = non disponibili
 
 // ==================== APRIRE E CHIUDERE ====================
@@ -133,6 +137,9 @@ async function _open(initialTs) {
 
   const selected = state.selectedCountryId || getCurrentNationId();
   _prevMode = state.coloringMode;
+  // Chi guardava la mappa per alleanze la ritrova; il link la può chiedere.
+  _view = _prevMode === 'blocs' || new URL(window.location.href).searchParams.get('tmv') === 'blocs' ? 'blocs' : 'nations';
+  _bloc = null;
   state.timeMachineExit = null;    // il passaggio a Diplomazia qui sotto è nostro
   if (_prevMode === 'battleHeatmap') {
     (await import('../diplomacy/battleHeatmap.js')).exitBattleHeatmap();
@@ -165,6 +172,7 @@ async function _open(initialTs) {
     // La ✕ chiude il pannello; dalla time machine si esce con «Torna a oggi».
     onClose: () => _togglePanel(false),
     onRegion: _flyToRegion,
+    onView: _setView, onBloc: _setBloc, onGoTo: ts => _goTo(ts),
   });
   _togglePanel(!isMobile());
   _drawTrack();
@@ -204,7 +212,7 @@ function _close({ restore = true } = {}) {
   clearTimeout(_dayTimer);
   cancelAnimationFrame(_dragRaf); _dragRaf = 0;
   _hideTip();
-  _focusId = _focusRegion = null;
+  _focusId = _focusRegion = _bloc = null;
   clearFlashes();
   clearTimeMachineLinks();
   clearTimeMachineBattles();
@@ -232,6 +240,8 @@ function _close({ restore = true } = {}) {
 /** renderMap() mentre si è nel passato (tema, dati nuovi): si ridipinge
  *  l'istante mostrato, la mappa di oggi si rifà uscendo. */
 function _restyle() {
+  resetBlocs();          // i colori delle alleanze possono essere arrivati ora
+  _paintGroups(cachedDay(_day));
   repaintAll();
   state.map.triggerRepaint();
   requestAnimationFrame(_drawTrack);   // le barre sono disegnate coi colori del tema
@@ -277,12 +287,13 @@ function _side() {
   // In riproduzione i nomi cambiano più di rado del resto: la dissolvenza di
   // uno deve finire prima che arrivi il successivo.
   if (!_playing || _sideAt - _labelsAt > LABELS_MS) { _labelsAt = _sideAt; updateLabels(); }
+  _paintGroups(day);
   _paintFocus(owners, day);
   setTimeMachineBattles(day?.battles || null, owners, _focusId);
   if (!panelIsOpen()) return;
   const change = netChange(_ts, WEEK_MS);
   if (_focusId) _renderFocus(owners, day, change);
-  else { renderNation(null); renderRanking({ owners, change, day, dayKey: _day }); }
+  else renderOverview(_view, { ts: _ts, owners, change, day, dayKey: _day, bloc: _bloc });
 }
 
 // ==================== IL GIORNO ====================
@@ -335,6 +346,33 @@ function _applyRelations() {
     if (da?.pacts.includes(b) || db?.pacts.includes(a)) return BORDER_COLORS.DEFENSIVE_PACT;
     return null;
   });
+}
+
+// ==================== PER ALLEANZE ====================
+// La mappa prende i colori delle alleanze di quell'istante; con un'alleanza
+// aperta restano accese solo le sue nazioni e quelle con cui era in guerra.
+
+function _paintGroups(day) {
+  if (_view !== 'blocs' || !allianceHistoryReady()) { setGroupColors(null); return; }
+  setGroupColors(groupColorsAt(_ts, _bloc, day && !fuoriPortata(day, _day) ? day.diplomacy : null));
+}
+
+function _setView(view) {
+  if (view === _view) return;
+  _view = view;
+  if (_bloc) _setBloc(null);
+  else _side();
+  _syncUrl(false);
+  trackEvent('time-machine-view', { view });
+}
+
+function _setBloc(id) {
+  _bloc = id;
+  if (id) pushBack('tm/bloc', () => _setBloc(null), () => Boolean(_bloc));
+  else dropBack('tm/bloc');
+  if (!state.timeMachineActive) return;
+  _side();
+  document.getElementById('wp-tm-panel')?.scrollTo({ top: 0 });
 }
 
 // ==================== LA NAZIONE SELEZIONATA ====================
@@ -394,6 +432,7 @@ function _renderFocus(owners, day, change) {
   renderNation({
     id: _focusId, owners, change, day, dayKey: _day, dip: _dipOf(day),
     alliance: alliancesAt(_focusId, _ts), president: _presidentAt(_focusId, _ts),
+    back: _view === 'blocs' ? (_bloc ? blocNameAt(_bloc, _ts) : tmT('blocs')) : '',
     since: _focusRegion && owners[_focusRegion] === _focusId ? _sinceText(_focusRegion) : '',
   });
 }
@@ -406,10 +445,16 @@ function _regionAt(point) {
 
 function _onMapClick(e) {
   const rid = _regionAt(e.point), owner = rid && currentOwners()[rid];
-  if (owner && state.nationMap.has(owner)) {
+  // Per alleanze il primo clic apre l'alleanza; dentro all'alleanza, la nazione.
+  const bloc = _view === 'blocs' && !_focusId && owner ? blocOf(owner, _ts) : null;
+  if (bloc && bloc.id !== _bloc) {
+    _setBloc(bloc.id);
+    if (isMobile()) _togglePanel(true);
+  } else if (owner && state.nationMap.has(owner)) {
     _setFocus(owner, rid);
     if (isMobile()) _togglePanel(true);
   } else if (_focusId) _clearFocus();
+  else if (_bloc) _setBloc(null);
 }
 
 let _tip = null;
@@ -419,10 +464,11 @@ function _onHover(e) {
   const nation = owner && state.nationMap.get(owner);
   if (!nation) { _hideTip(); return; }
   _tip ||= new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: 'wp-tm-tip', maxWidth: '280px' });
-  const key = `${rid}|${owner}`;
+  const bloc = eraAt(_ts) === 'bloc' ? blocOf(owner, _ts) : null;
+  const key = `${rid}|${owner}|${bloc?.id || ''}`;
   if (_tip.key !== key || !_tip.isOpen()) {
     _tip.key = key;
-    _tip.setHTML(`<img src="https://media.warera.io/images/flags/${escapeHtml((nation.code || '').toLowerCase())}.svg?v=16" alt=""><b>${escapeHtml(nation.name)}</b><span>${escapeHtml(_sinceText(rid))}</span>`);
+    _tip.setHTML(`<img src="https://media.warera.io/images/flags/${escapeHtml((nation.code || '').toLowerCase())}.svg?v=16" alt=""><b>${escapeHtml(nation.name)}</b>${bloc ? `<span><i style="background:${bloc.color}"></i>${escapeHtml(bloc.name)}</span>` : ''}<span>${escapeHtml(_sinceText(rid))}</span>`);
   }
   _tip.setLngLat(e.lngLat);
   if (!_tip.isOpen()) _tip.addTo(state.map);
@@ -511,6 +557,7 @@ function _onKeydown(e) {
   else if (e.key === 'ArrowRight') _goTo(_ts + DAY_MS, { animate: true });
   else if (e.key === ' ' && !at?.matches('button, a')) { if (_playing) _stop(); else _play(); }
   else if (e.key === 'Escape' && _focusId) _clearFocus();
+  else if (e.key === 'Escape' && _bloc) _setBloc(null);
   else return;
   e.preventDefault();
 }
@@ -607,7 +654,7 @@ function _setPlayIcon() {
 
 const pad = n => String(n).padStart(2, '0');
 const _dateValue = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const _fmtDay = ts => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const _fmtDay = ts => new Date(ts).toLocaleDateString(getLang(), { day: 'numeric', month: 'short', year: 'numeric' });
 const _put = (el, key, v) => { if (el[key] !== v) el[key] = v; };
 
 const BAR_MS = 32;
@@ -687,7 +734,7 @@ function _drawTrack() {
     if (m % every) continue;
     const x = (d.getTime() - range.min) / span * 100;
     if (x > 97) continue;
-    out.push(`<span style="left:${x.toFixed(2)}%"${m ? '' : ' class="is-year"'}>${escapeHtml(m ? d.toLocaleDateString(undefined, { month: 'short' }) : String(d.getFullYear()))}</span>`);
+    out.push(`<span style="left:${x.toFixed(2)}%"${m ? '' : ' class="is-year"'}>${escapeHtml(m ? d.toLocaleDateString(getLang(), { month: 'short' }) : String(d.getFullYear()))}</span>`);
   }
   _bar.querySelector('.wp-tm-months').innerHTML = out.join('');
 }
@@ -702,6 +749,7 @@ function _syncUrl(moving) {
   _urlAt = Date.now();
   const url = new URL(window.location.href);
   url.searchParams.set('tm', String(Math.round(_ts)));
+  if (_view === 'blocs') url.searchParams.set('tmv', 'blocs'); else url.searchParams.delete('tmv');
   // history.state e non null: la voce può essere la sentinella di backNav.js.
   try { history.replaceState(history.state, '', url); } catch { /* file:// */ }
 }
@@ -709,6 +757,7 @@ function _clearUrl() {
   const url = new URL(window.location.href);
   if (!url.searchParams.has('tm')) return;
   url.searchParams.delete('tm');
+  url.searchParams.delete('tmv');
   try { history.replaceState(history.state, '', url); } catch { /* file:// */ }
 }
 

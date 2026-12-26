@@ -106,7 +106,8 @@ export default defineConfig({
         // ma era 19 voci su 70 del precache — ~480 KB scaricati in
         // background da ogni installazione per una pagina che nessuno apre.
         // Resta deployato e raggiungibile a mano come riferimento/rollback.
-        globIgnores: ['**/icons/ocean/**', 'political/**'],
+        // L'editor di News → Scrivi (TipTap, ~0,5 MB): si scarica a chi scrive.
+        globIgnores: ['**/icons/ocean/**', 'political/**', '**/assets/drafts-*.js', '**/assets/write-*.js'],
         // I file politici sono tanti e alcuni superano il default:
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 

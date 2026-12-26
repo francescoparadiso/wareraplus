@@ -360,6 +360,14 @@ nuova, migrazione automatica) e `riAccodata: true` nella forma pubblica.
 - Solo `altra_unita`: `parametri_diversi`, `nessuna_offerta` e `mai_aperta` non
   si riaccodano.
 
+## I giornali (`giornali.js`)
+
+Redazioni di giocatori e bozze condivise, per News → Scrivi e Redazioni. Le tabelle le
+crea `db.js` all'avvio. Le rotte stanno sotto `/giornali` e accettano corpi fino a
+700 KB (una bozza è HTML): se nginx ha un `client_max_body_size` più basso, i
+salvataggi lunghi falliscono con 413. Si entra in un giornale solo accettando un
+invito, e l'amministratore non può leggere le bozze altrui.
+
 ## Aggiornare
 
 ```bash

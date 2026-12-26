@@ -58,6 +58,8 @@ const { buildRisorseRouter } = require('./risorse');
 const { buildAccordiRouter } = require('./accordi');
 // Le votazioni del congresso e i referendum. Vedi votazioni.js.
 const { buildVotazioniRouter, initVotazioni, statoVotazioni } = require('./votazioni');
+// I giornali: redazioni e bozze condivise. Vedi giornali.js.
+const { buildGiornaliRouter } = require('./giornali');
 const { initConfini, statoConfini } = require('./confini');
 // Le fotografie orarie per le frecce "rispetto a 24 ore fa" della scheda.
 const { initIstantanee, statoIstantanee } = require('./istantanee');
@@ -121,6 +123,10 @@ app.use(cors({
   maxAge: 86400,
 }));
 
+// Le bozze degli articoli superano i 32 KB (il 99° percentile di quelli usciti nel
+// gioco è 38 KB, il più lungo 157): solo lì il tetto è più alto. Va PRIMA di
+// quello generale, che altrimenti le rifiuta lui.
+app.use('/giornali', express.json({ limit: '700kb' }));
 app.use(express.json({ limit: '32kb' }));
 
 // ---------------------------------------------------------------------------
@@ -206,6 +212,10 @@ app.use('/accordi', buildAccordiRouter({ requireAuth, risolviIdentita, bloccaScr
 // l'esito secondo la visibilità scelta), vota chi è nel corpo elettorale.
 // Niente filtro nazione: è Political, aperto a ogni nazione. Vedi votazioni.js.
 app.use('/votazioni', buildVotazioniRouter({ requireAuth, risolviIdentita, bloccaScrittureSottoLente }));
+
+// I giornali: l'edicola si legge senza login, le bozze solo chi ne fa parte.
+// Niente filtro nazione: una redazione può essere di nazioni diverse.
+app.use('/giornali', buildGiornaliRouter({ requireAuth }));
 
 // Il bot Discord dei contratti (gira su un altro VPS): ritira gli avvisi e
 // chiede di approvare/aprire/creare per conto di chi preme un bottone.

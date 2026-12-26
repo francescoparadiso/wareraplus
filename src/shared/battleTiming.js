@@ -144,6 +144,7 @@ const DICT = {
   sv: { round: 'Rond {n} ({pa}–{pd} p): anfallare ~{att}, försvarare ~{dif}', battle: 'Striden slutar {da}–{a}', battleOne: 'Striden slutar {da}', hint: 'Rond: tidigast, om en sida tar varje tick på 2 minuter. Strid: från ett ensidigt 2–0 till ett typiskt 2–1' },
   pt: { round: 'Rodada {n} ({pa}–{pd} pts): atacante ~{att}, defensor ~{dif}', battle: 'Fim da batalha {da}–{a}', battleOne: 'Fim da batalha {da}', hint: 'Rodada: no mínimo, se um lado levar cada tick de 2 minutos. Batalha: de um 2–0 unilateral a um 2–1 típico' },
   ar: { round: 'الجولة {n} ({pa}–{pd} نقطة): المهاجم ~{att}، المدافع ~{dif}', battle: 'نهاية المعركة {da}–{a}', battleOne: 'نهاية المعركة {da}', hint: 'الجولة: الأقرب، إذا أخذ طرف كل نبضة من دقيقتين. المعركة: من 2–0 من طرف واحد إلى 2–1 نموذجي' },
+  hi: { round: 'राउंड {n} ({pa}–{pd} अंक): हमलावर ~{att}, रक्षक ~{dif}', battle: 'लड़ाई की समाप्ति {da}–{a}', battleOne: 'लड़ाई की समाप्ति {da}', hint: 'राउंड: सबसे जल्दी, यदि एक पक्ष 2 मिनट का हर टिक जीते। लड़ाई: एकतरफ़ा 2–0 से सामान्य 2–1 तक' },
 };
 
 function tt(key, vars) {

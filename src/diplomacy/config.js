@@ -14,7 +14,9 @@ export const CACHE_API_BASE_URL = 'https://gateway.warerastats.io'
 // src/diplomacy/cacheClient.js per come viene consumato (sempre con
 // fallback alla chiamata diretta se il server è irraggiungibile o i dati
 // sono troppo vecchi — non deve MAI essere un punto di fallimento unico).
-export const WARERA_CACHE_BASE = 'https://warera-oracle.duckdns.org/warera-cache';
+// In `npm run dev` si può puntare a un server di prova (VITE_WP_CACHE_BASE e
+// VITE_WP_API_BASE in .env.local); nella build il ramo sparisce.
+export const WARERA_CACHE_BASE = (import.meta.env?.DEV && import.meta.env.VITE_WP_CACHE_BASE) || 'https://warera-oracle.duckdns.org/warera-cache';
 
 // WarEra+: Worker Cloudflare con API_TOKEN server-side (limite 500
 // batch/minuto invece di 100). Il codice del worker incollato dall'utente
@@ -83,7 +85,7 @@ export const ECO_PROXY_BASE = WORKER_API_BASE;
 // Discord conosca (il redirect URI sta sul VPS, non su localhost).
 export const WARERA_PLUS_API_BASE = IS_LIVE
   ? 'https://warera-oracle.duckdns.org/warera-plus-api'
-  : 'https://warera-oracle.duckdns.org/warera-plus-api-dev';
+  : (import.meta.env?.DEV && import.meta.env.VITE_WP_API_BASE) || 'https://warera-oracle.duckdns.org/warera-plus-api-dev';
 
 // ⚠️ RIMOSSA: la chiave era in chiaro nel bundle servito al browser, quindi
 // leggibile da chiunque aprisse i devtools. Nessun modulo la usava davvero

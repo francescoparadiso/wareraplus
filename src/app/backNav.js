@@ -49,7 +49,9 @@ export const URL_KEYS = ['map', 'focus', 'days', 'region', 'country', 'alliance'
   // WarEra+ (2026-11-26) Battaglie: guerra aperta, vista per alleanza,
   // alleanza aperta nelle spese, colonne "Conti". ⚠️ `ally` e non
   // `alliance`: quella apre l'alleanza sulla MAPPA (main.js, passo 2).
-  'war', 'by', 'ally', 'cols'];
+  'war', 'by', 'ally', 'cols',
+  // WarEra+ (2026-12-26) News: articolo aperto, giorno del giornale, redazione, bozza condivisa.
+  'article', 'day', 'paper', 'draft'];
 
 /** @type {{ id: string, onBack: () => void, isOpen?: () => boolean, params?: object }[]} */
 const stack = [];

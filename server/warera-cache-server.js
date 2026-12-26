@@ -190,6 +190,7 @@ const {
 // un campo delle risposte getUserLite che prima si buttava via. Vedi il
 // blocco in testa a server/damageTimeline.js.
 const {
+  damageBetween,
   initDamageTimeline, sampleDamage, refreshPillConfig, recordPills,
   readTimeline, readPulse, timelineStatus,
 } = require('./damageTimeline');
@@ -269,6 +270,10 @@ const { initBattleNations, readBattleNations, statoBattleNations } = require('./
 // prende un epico (o meglio). Si calcola a richiesta, 90 s in memoria. Vedi
 // server/battleLoot.js.
 const { initBattleLoot, readBattleLoot, statoBattleLoot } = require('./battleLoot');
+// WarEra+ articoli del gioco (indice con filtri e ricerca) e giornale: i fatti
+// della giornata presi dagli archivi qui sopra. Vedi articles.js e digest.js.
+const { initArticles, pollArticles, refreshStats, backfillArticles, readArticles, readFacets, statoArticles } = require('./articles');
+const { initDigest, readDigest, congelaEdizioni } = require('./digest');
 // WarEra+ censimento aziende: per risorsa quante aziende, quanti dipendenti
 // e quante tasse sui salari incassa lo Stato dove operano. Un giro al
 // giorno di notte, partendo dai cittadini attivi del censimento. Vedi il
@@ -527,6 +532,9 @@ initCitizenWealth({
   get usersFile() { return MU_USER_COUNTRIES_FILE; },
   lastPartsDay, iteratePartsDay,
 });
+
+// Articoli: elenco pubblico su api6, nomi degli autori con la chiave.
+initArticles({ cacheDir: CACHE_DIR, trpcBatch: (...args) => trpcBatch(...args) });
 
 // Mercato dell'equipaggiamento: gameConfig pubblica via trpcBatch, le
 // transazioni con la chiave del VPS (come i bonifici), archivio sqlite.
@@ -2781,6 +2789,12 @@ cron.schedule('27 * * * *', pollPrices);
 // di getTopOrders, una procedura per risorsa.
 cron.schedule('42 * * * *', pollOrderMoney);
 
+// WarEra+ articoli: gli ultimi ogni 5 minuti, i numeri delle ultime 48 ore ogni
+// 30 (5 pagine), le edizioni finite del giornale una volta l'ora (vedi articles.js).
+cron.schedule('4,9,14,19,24,29,34,39,44,49,54,59 * * * *', pollArticles);
+cron.schedule('16,46 * * * *', refreshStats);
+cron.schedule('21 * * * *', () => { congelaEdizioni().catch(err => console.error('[digest] edizioni:', err.message)); });
+
 // WarEra+ mercato dell'equipaggiamento: ogni 10 minuti, ai minuti :08 (fuori
 // dai bonifici :11/:31/:51, dai prezzi :27 e dagli ordini :42). ~45 richieste a
 // giro: vendite e craft si leggono tutti, le casse e gli smontaggi si
@@ -2899,6 +2913,9 @@ cron.schedule('* * * * *', () => {
   // minuti). Con l'archivio gia' avviato aspetta la finestra notturna.
   setTimeout(refreshReserves, 60 * 1000);   // riserve per nazione, se manca il giorno (citizenWealth.js)
   sweepAlPrimoAvvio().catch(err => console.error('[player-parts] avvio:', err.message));
+  // Articoli: gli ultimi subito, poi l'archivio all'indietro con calma (una
+  // pagina ogni 4 secondi, riprende dal cursore salvato). Senza await.
+  pollArticles().then(backfillArticles).catch(err => console.error('[articles] avvio:', err.message));
   // Mercato dell'equipaggiamento: senza await, il primo avvio sfoglia ~450
   // pagine con calma (qualche minuto); con l'archivio gia' pieno non fa niente.
   bootstrapGearMarket()
@@ -3097,6 +3114,52 @@ app.get('/users-lite', async (req, res) => {
   } catch (err) {
     console.error('[users-lite] richiesta fallita:', err.message);
     res.json({ data: {} });
+  }
+});
+
+// Gli articoli del gioco: filtri per lingua, categoria, nazione, autore, testo
+// (server/articles.js). 404 = sqlite non c'e': il client ricade sull'API del gioco.
+app.get('/articles', (req, res) => {
+  try {
+    const out = readArticles(req.query);
+    if (!out) return res.status(404).json({ error: 'articoli non disponibili' });
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json(out);
+  } catch (err) {
+    console.error('[articles] richiesta fallita:', err.message);
+    res.status(500).json({ error: 'articoli non disponibili' });
+  }
+});
+app.get('/articles/facets', (req, res) => {
+  const out = readFacets(req.query.days);
+  if (!out) return res.status(404).json({ error: 'articoli non disponibili' });
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json(out);
+});
+
+// Il giornale: i fatti di un giorno, o delle ultime 24 ore (server/digest.js).
+// Le letture sono le stesse delle rotte che servono le altre sezioni.
+initDigest({
+  regionEvents: () => readCacheShared(REGION_EVENTS_FILE, []),
+  battleArchive: () => readBattleArchive(),
+  prices: (giorni) => readPriceHistory(giorni),
+  transfers: () => readMoneyTransfers(),
+  alliances: () => readAllianceHistory(),
+  elections: () => readCacheShared('elections-by-country', { data: {} }),
+  damageBetween: (da, a) => damageBetween(da, a),
+  donations: (giorni) => readDonationsByCountry(giorni),
+  migrations: (giorni) => readMigrationFlows(giorni, { userInfo: readCacheShared(MU_USER_COUNTRIES_FILE, { data: {} }).data || {} }),
+  users: (ids) => resolveUsersLite(ids),
+});
+app.get('/digest', async (req, res) => {
+  try {
+    const out = await readDigest(req.query.day ? String(req.query.day) : null);
+    if (!out) return res.status(400).json({ error: 'day' });
+    res.set('Cache-Control', 'public, max-age=120');
+    res.json(out);
+  } catch (err) {
+    console.error('[digest] richiesta fallita:', err.message);
+    res.status(500).json({ error: 'giornale non disponibile' });
   }
 });
 
@@ -4536,6 +4599,7 @@ function _buildHealth() { return {
   battleOrders: statoBattleOrders(),
   battleNations: statoBattleNations(),
   battleLoot: statoBattleLoot(),
+  articles: statoArticles(),
   // Classifiche intere (getRankingPage): righe, `complete`, ora dell'ultima.
   fullRanking: fullRankingHealth(),
 }; }

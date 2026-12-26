@@ -94,6 +94,7 @@ if [ -d "$CACHE_DIR" ]; then
   tar -cf - --warning=no-file-changed \
       --exclude='bootstrap-raw-battles.json' \
       --exclude='gear-market.sqlite*' \
+      --exclude='articles.sqlite*' \
       --exclude='player-parts.sqlite*' \
       --exclude='donations.sqlite*' \
       --exclude='archivio.sqlite*' \

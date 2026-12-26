@@ -192,6 +192,12 @@ wareraPlus/
 │   │                              e i cambi di nome non sono nel registro: si mostra il
 │   │                              nome di oggi + "allora si chiamava". Endpoint:
 │   │                              /alliance-history.
+│   ├── articles.js             ← NUOVO — archivio degli articoli del gioco (/articles): lingua,
+│   │                              categoria, nazionalità dell'autore, ricerca, ordinamenti.
+│   │                              Il gioco filtra solo lingua e categoria.
+│   ├── digest.js               ← NUOVO — «Il WarEra Times» (/digest): l'edizione del giorno
+│   │                              dagli archivi che il server ha già (conquiste, battaglie,
+│   │                              guerre, alleanze, tesori, prezzi, elezioni, articoli).
 │   ├── politicalHistory.js     ← NUOVO — storico politico. Elezioni RIASSUNTE e
 │   │                              presidenti nel tempo (completi dal lancio: sono già
 │   │                              in `elections-by-country`), più tre archivi che
@@ -346,7 +352,7 @@ wareraPlus/
     │   ├── viewLegend.js, legendI18n.js ← NUOVI — la legenda di tutte le viste tematiche
     │   │                          (renderViewLegend, chiamata da ui.js): passando su una
     │   │                          fascia si accendono le sue nazioni, col clic restano accese.
-    │   │                          Testi nelle 9 lingue in legendI18n.js, CSS in mapLegend.css.
+    │   │                          Testi nelle 10 lingue in legendI18n.js, CSS in mapLegend.css.
     │   │                          In Alleanze e Sfere parte chiusa: l'elenco è nel pannello.
     │   ├── alliances.js, naps.js (solo NAP manuali), sphereOfInfluence.js (solo il colore: il CSV delle sfere è stato tolto il 2026-11-12, restano i rilevamenti del radar), blocs.js (dead, vedi sotto)
     │   ├── accordiNaps.js       ← NUOVO — gli Accordi in vigore come NAP sulla mappa: si
@@ -456,7 +462,7 @@ wareraPlus/
     │   │                        e "il tuo bonus" nel riepilogo del pannello
     │   │                        (viewOverview.js: battleBonusHtml). Sulla mappa
     │   │                        solo le voci della NAZIONE: ordine e QG dell'unità
-    │   │                        sono del singolo giocatore. Testi in 9 lingue qui.
+    │   │                        sono del singolo giocatore. Testi in 10 lingue qui.
     │   ├── battleSpending.js  ← NUOVO — quanto è costata una battaglia: taglie
     │   │                        pagate (classifica "money" per nazione) + contratti
     │   │                        mercenari aggiudicati, per schieramento. Tre procedure
@@ -507,7 +513,7 @@ wareraPlus/
     │   │                        Nazioni = membri di OGGI. Pubblica, nessun cancello;
     │   │                        senza rideploy del cache-server la rotta è 404 e la
     │   │                        sezione lo dice (pagina) o non compare (1 vs 2).
-    │   ├── blocStatsI18n.js ← NUOVO — traduzioni (9 lingue) di Statistiche
+    │   ├── blocStatsI18n.js ← NUOVO — traduzioni (10 lingue) di Statistiche
     │   │                        alleanze: la CHIAVE è il testo inglese, bT('Weekly
     │   │                        damage'), e ciò che manca ricade sull'inglese.
     │   ├── dualBadges.js, blocStats.js (la scheda di un'alleanza è una PAGINA nel suo contenitore, non un popup: openBlocDetail/renderBlocDetail), weeklyDamage.js, population.js,
@@ -541,7 +547,7 @@ wareraPlus/
     │   │                          (arancio) e da dove arrivano (azzurro). Una richiesta a
     │   │                          /migration-flows per tutto il mondo, NESSUN ripiego (non
     │   │                          esiste una chiamata WarEra equivalente). Riepilogo in
-    │   │                          viewOverview.js, testi in migrationI18n.js (9 lingue).
+    │   │                          viewOverview.js, testi in migrationI18n.js (10 lingue).
     │   │                          Cursore GIORNO PER GIORNO (30 gg, /migration-flows?
     │   │                          daily=1): un giorno scelto sostituisce la finestra
     │   │                          per mappa, classifiche e frecce; con una nazione a
@@ -647,15 +653,15 @@ wareraPlus/
     │   │                          cambiarne una sola sfasa l'animazione dall'esito.
     │   ├── votesApi.js, votesI18n.js ← client dell'API (token dell'area riservata,
     │   │                          ritorno da Discord `votazioni:<paese>:<id>`) e
-    │   │                          dizionario a 9 lingue
-    │   └── plusApi.js, plusCharts.js, plusViews.js, plusI18n.js (9 lingue)
+    │   │                          dizionario a 10 lingue
+    │   └── plusApi.js, plusCharts.js, plusViews.js, plusI18n.js (10 lingue)
     ├── mu/                       ← NUOVO — Esplora Unità Militari
     │   ├── main.js              ← initMuView(container) + openMuDetail(muId)
     │   ├── api.js               ← directory dal server di cache (/mu-directory) con
     │   │                          fallback a paginazione diretta; dettaglio e membri
     │   │                          on-demand. La directory sta in MEMORIA per la
     │   │                          sessione (~550 KB), mai in localStorage.
-    │   ├── i18n.js, ui.js       ← dizionario locale (9 lingue) e pezzi di UI comuni
+    │   ├── i18n.js, ui.js       ← dizionario locale (10 lingue) e pezzi di UI comuni
     │   ├── playstyle.js         ← classificatore guerra/economia dai punti abilità
     │   │                          (gemello di classifyPlaystyle nel cache-server: se
     │   │                          cambi soglie o elenchi di skill, cambiali in tutti e due)
@@ -706,7 +712,7 @@ wareraPlus/
     │   ├── companyCount.js      ← NUOVO (2026-11-26) — aziende che STANNO nella nazione:
     │   │                          /company-count (tutte, ultima notte → scheda e 1vs2) e
     │   │                          ?countryId= (serie → carta della scheda Economia, con
-    │   │                          selettore 7/30/60/90 g). Dizionario a 9 lingue dentro.
+    │   │                          selettore 7/30/60/90 g). Dizionario a 10 lingue dentro.
     │   │                          ⚠️ proprietari attivi negli ultimi 3 giorni (soglia del
     │   │                          censimento); notti prima del 26/11 dai backup, buchi veri.
     │   │                          Filtro attive (dipendenti in rosa) / inattive /
@@ -783,7 +789,7 @@ wareraPlus/
     │   │                          sua curva. ⚠️ ogni curva ha la SUA scala: le altezze non
     │   │                          si confrontano fra loro. Vale per nazione e alleanza.
     │   │                          Serie da playstyleTrend.js.
-    │   ├── nationList.js, nationCompare.js, nationDetail.js, i18n.js (9 lingue)
+    │   ├── nationList.js, nationCompare.js, nationDetail.js, i18n.js (10 lingue)
     ├── players/                  ← NUOVO (2026-10-14) — Giocatori: voce di Approfondimenti
     │   │                            (2026-11-03: la scheda Ricchezza si divide nelle cinque
     │   │                            CATEGORIE del gioco, selezionabili — partsChart.js,
@@ -818,7 +824,7 @@ wareraPlus/
     │   │                          ≈ 7 richieste, "cerca più indietro" fino a 31. Il
     │   │                          riepilogo NON dice lo schieramento: la vista non indovina.
     │   │                          I 404 in console sono i batch dove non ha combattuto.
-    │   └── main.js, i18n.js (9 lingue); stile in styles/players.css (wp-ply-*), il versus in styles/versus.css
+    │   └── main.js, i18n.js (10 lingue); stile in styles/players.css (wp-ply-*), il versus in styles/versus.css
     ├── economy/                  ← NUOVO — Economia: UNA voce di Approfondimenti,
     │   │                            TRE schede (Prezzi, Produzione, Ottimizzatore).
     │   │                            Dal 2026-10-30 NON ci sono più le Rendite di
@@ -887,7 +893,7 @@ wareraPlus/
     │   │                          I vecchi link ?section=economy&tab=wealth aprono il
     │   │                          "mio" giocatore (src/main.js). ⚠️ La differenza fra
     │   │                          due giorni è il saldo NETTO, non "spese".
-    │   └── i18nPlus.js           ← dizionario (9 lingue) della scheda Produzione e,
+    │   └── i18nPlus.js           ← dizionario (10 lingue) della scheda Produzione e,
     │                              in prestito, della Ricchezza di Giocatori (plusT)
     ├── eco/                      ← NUOVO — Ottimizzatore industriale (port del bot Discord
     │   │                            "WarEra Eco Optimizer" di ArgusIA; la sua card in
@@ -938,7 +944,7 @@ wareraPlus/
     │   │                          (/accordi/:id/controllo: attacchi diretti e tetto)
     │   ├── api.js                ← lettura pubblica, scrittura col token di private/api.js;
     │   │                          "Entra con Discord" torna qui (wp_after_login)
-    │   └── i18n.js               ← dizionario locale (9 lingue)
+    │   └── i18n.js               ← dizionario locale (10 lingue)
     ├── battles/                  ← NUOVO — Battaglie: una voce, due schede.
     │   │                            "Archivio battaglie" (in corso + concluse, con danno,
     │   │                            taglia pagata e contratti mercenari) e "Spese di
@@ -995,7 +1001,7 @@ wareraPlus/
     │   │                  una battaglia chiusa prima del deploy, non compare.
     │   │                  ⚠️ una battaglia già aperta al primo sguardo ha la prima
     │   │                  lettura come FONDO (`baseAt`): chi c'era non è un
-    │   │                  ingresso. Testi in timelineI18n.js (9 lingue).
+    │   │                  ingresso. Testi in timelineI18n.js (10 lingue).
     │   │                  + SOLDI SPESI (analyzeMoney), scheda a sé "Timeline taglie": totale,
     │   │                  taglia e contratti cumulati, per lato. Taglia =
     │   │                  discesa del salvadanaio (solo battaglie registrate
@@ -1034,7 +1040,7 @@ wareraPlus/
     │   │                            battaglia (<a href> vero), "🔗 Copia link". L'URL segue
     │   │                            la vista (?tab= &war= &by= &ally= &nation= &days= &cols=,
     │   │                            linkState/applyLinkState in main.js, URL_KEYS in backNav).
-    │   ├── main.js, battleList.js, warExpenses.js, i18n.js (9 lingue)
+    │   ├── main.js, battleList.js, warExpenses.js, i18n.js (10 lingue)
     │   │                       warExpenses.js: vista per nazione o per ALLEANZA (somma sui
     │   │                       membri, state.nationAlliancesMap) + colonne Incassato/Saldo
     │   │                       dal flusso /war-flows (aggregateFlows in api.js). Dal
@@ -1080,9 +1086,9 @@ wareraPlus/
     │   │                          Composizione della squadra (/tournament/team, nomi da
     │   │                          players/api.js fetchNames), registro delle previsioni,
     │   │                          simulazione: vincitori scelti a mano, solo in memoria.
-    │   └── i18n.js               ← dizionario locale (9 lingue)
+    │   └── i18n.js               ← dizionario locale (10 lingue)
     ├── guide/                    ← NUOVO — Guida "Come si usa": SOLO testo statico
-    │   ├── main.js                  (zero fetch, zero stato) + i18n.js a 9 lingue.
+    │   ├── main.js                  (zero fetch, zero stato) + i18n.js a 10 lingue.
     │   └── i18n.js                  È la vista più leggera dell'app, deve restarlo.
     ├── tools/                    ← NUOVO (2026-10-26) — Altri strumenti: link ai tool
     │   │                            della community WarEra, DI TERZI (avviso in testa).
@@ -1091,7 +1097,7 @@ wareraPlus/
     │   ├── list.js              ← l'elenco dei siti: UNICO posto, una voce per sito
     │   │                          (nome, url, una riga per lingua). Niente loghi.
     │   ├── main.js              ← le schede (link interi, nuova scheda, noopener)
-    │   └── i18n.js              ← titolo, intro, avviso, etichette in 9 lingue
+    │   └── i18n.js              ← titolo, intro, avviso, etichette in 10 lingue
     ├── private/                  ← NUOVO — Area riservata (login Discord + personaggio
     │   │                            verificato). Parla SOLO con warera-plus-api
     │   │                            (server/plusApi/, processo separato, vedi il suo README).
@@ -1126,11 +1132,11 @@ wareraPlus/
     │   │                          `stato()` rispecchia quella del server (filtroNazione,
     │   │                          capacitaDi), che resta l'unico a decidere. Le funzioni fuori
     │   │                          dall'area chiudono l'overlay e aprono la sezione.
-    │   ├── i18nPanoramica.js    ← dizionario (9 lingue) di panoramica.js
+    │   ├── i18nPanoramica.js    ← dizionario (10 lingue) di panoramica.js
     │   ├── admin.js + i18nAdmin.js ← pannello permessi: si sceglie il DIRITTO (governo, gestire una
     │   │                          nazione, chiedere per un'unità, bloccare un ruolo), non "ambito/ruolo/grant";
     │   │                          mostra poteri effettivi (GET /roles/admin/account/:id) e modifiche con "Togli"
-    │   ├── i18nNazione.js       ← dizionario (9 lingue) di nazione.js e delle sezioni
+    │   ├── i18nNazione.js       ← dizionario (10 lingue) di nazione.js e delle sezioni
     │   ├── operazioni.js        ← NUOVO (2026-10-22) — pagina "Operazioni", subito dopo la
     │   │                          nazione: la lavagna dei piani. Un flowchart su un asse
     │   │                          orario — corsie rivolte / fronte / supporto, una scheda per
@@ -1156,7 +1162,7 @@ wareraPlus/
     │   │                          NON regionData.position: vedi regionGraph.js.
     │   ├── operazioniComuni.js  ← numero, stato ricavato, orario e colori di un passo:
     │   │                          condivisi da lavagna e mappa
-    │   ├── i18nOperazioni.js    ← dizionario (9 lingue) delle operazioni
+    │   ├── i18nOperazioni.js    ← dizionario (10 lingue) delle operazioni
     │   ├── board.js, battles.js ← contratti mercenari (tavolo, battaglie, lista permessi)
     │   └── admin.js, selettori.js, api.js, i18n.js
     ├── panel/                   ← NUOVO
@@ -1185,6 +1191,19 @@ wareraPlus/
     │   │                          due pannelli (erano privati in countryPanel.js)
     │   ├── parliamentChart.js   ← grafico emiciclo nel pannello (nativo, indipendente da src/political/)
     │   └── panelResize.js       ← drag per ridimensionare il pannello
+    ├── news/                    ← NUOVO (2026-12-26) — la sezione News, cinque schede
+    │   ├── main.js              ← schede e link (?section=news&tab=…&day=&article=&draft=&paper=)
+    │   ├── digest.js            ← Giornale: l'edizione del giorno, anche come articolo
+    │   ├── articles.js, filterMenu.js, reader.js ← Articoli: elenco, filtri, lettore
+    │   ├── translate.js         ← traduzione: quella del browser dove c'è, se no MyMemory
+    │   ├── write.js, editor.js, editorExt.js, templates.js, entities.js ← Scrivi: editor
+    │   │                          TipTap che produce l'HTML degli articoli del gioco
+    │   ├── drafts.js            ← bozze: sul dispositivo, sull'account o in un giornale
+    │   ├── rooms.js             ← Redazioni: giornali, membri, inviti, edicola
+    │   ├── sanitize.js          ← ⚠️ l'HTML degli articoli è di terzi: in pagina solo da qui
+    │   ├── api.js, util.js
+    │   └── i18n.js, i18nWrite.js ← una riga per frase, dieci lingue separate da «|»
+    │                              (stili in newsPlus.css e newsWrite.css)
     ├── app/                     ← NUOVO — orchestrazione integrazione
     │   ├── politicalOverlay.js ← apre Political in-page (import() dinamico di src/political/main.js)
     │   ├── muOverlay.js        ← apre Esplora Unità Militari
@@ -1232,7 +1251,7 @@ wareraPlus/
     │   │                         la richiama dal vivo, verificato); chiave API dal
     │   │                         frammento #k=, tolta subito, in memoria.
     │   │                         setPaused → mapIdle. Niente <select> visibili: crash.
-    │   ├── newsOverlay.js      ← apre la vista News
+    │   ├── newsOverlay.js      ← apre la sezione News (src/news/main.js)
     │   ├── guideOverlay.js     ← apre la Guida "Come si usa"
     │   ├── toolsOverlay.js     ← apre Altri strumenti (src/tools/*)
     │   ├── newsTicker.js       ← ticker in cima alla mappa: battaglie, elezioni, nuove
@@ -1252,7 +1271,7 @@ wareraPlus/
     │   │                         vola sul posto e rifà il ping: newsTicker.js tiene
     │   │                         il bersaglio di ogni messaggio (newsTargetFor) e
     │   │                         pingNewsTarget lo suona.
-    │   ├── newsView.js         ← vista "News": lo STESSO materiale del ticker, completo,
+    │   ├── newsView.js         ← News → In diretta: lo STESSO materiale del ticker, completo,
     │   │                         fermo e raggruppato per categoria. Zero fetch nuove —
     │   │                         riusa getNewsGroups() del ticker.
     │   ├── timeMachine.js      ← la time machine: barra in basso, riproduzione, selezione,
@@ -1271,7 +1290,13 @@ wareraPlus/
     │   │                         territorio (con variazione a 7 giorni), battaglie del
     │   │                         giorno, scheda della nazione selezionata. Stesso guscio
     │   │                         (.wp-panel) di quello di oggi.
-    │   ├── timeMachineI18n.js  ← NUOVO — i testi propri della time machine, 9 lingue.
+    │   ├── timeMachineBlocs.js ← NUOVO — la vista «Alleanze»: colori della mappa per
+    │   │                         alleanza a quell'istante, elenco con regioni e variazione
+    │   │                         a 7 giorni, grafico dell'andamento, scheda di un'alleanza
+    │   │                         (membri, nemici, ingressi e uscite). Zero richieste nuove.
+    │   │                         Prima del 10 giugno 2026 non ci sono gruppi: mostra quanti
+    │   │                         alleati aveva ogni nazione. Link ?tmv=blocs.
+    │   ├── timeMachineI18n.js  ← NUOVO — i testi propri della time machine, 10 lingue.
     │   ├── timeMachineDay.js   ← NUOVO — la giornata storica per la time machine
     │   │                         (/day-history): patti, guerre, nemico giurato nel
     │   │                         popup del click e battaglie aperte sotto la
@@ -1387,7 +1412,7 @@ wareraPlus/
     │   │                          di contenuto delle sezioni caricate a richiesta
     │   ├── lazyModule.js       ← import() dinamico con rete di sicurezza (in produzione
     │   │                          un chunk può sparire dopo un deploy: retry/reload)
-    │   ├── i18n.js             ← traduzioni condivise dello shell, 9 lingue
+    │   ├── i18n.js             ← traduzioni condivise dello shell, 10 lingue
     │   │                          (namespace diverso da src/political/i18n.js)
     │   ├── countries.js        ← getAllCountries() legge state.nazioniGlobal (sola lettura)
     │   ├── battleBonus.js      ← NUOVO — bonus danno di battaglia per chi combatte:
@@ -1405,7 +1430,7 @@ wareraPlus/
     │   │                          posti (alleanza, Fazione 1 vs 2, nazione, 1 vs 2 nazioni).
     │   │                          ⚠️ Mediane sugli elenchi di /citizen-wealth, mai sulle mediane.
     │   │                          Solo per i governi P.A.S.T.A. (govAccess.js)
-    │   ├── economyReportI18n.js   il suo dizionario, 9 lingue
+    │   ├── economyReportI18n.js   il suo dizionario, 10 lingue
     │   ├── govAccess.js        ← NUOVO (2026-12-24) — chi guarda siede in un governo
     │   │                          P.A.S.T.A.? Cancello comune di economyReport.js e delle
     │   │                          curve del danno di gruppo (diplomacy/blocDamageCurves.js)
@@ -1419,7 +1444,7 @@ wareraPlus/
     │   ├── government.js       ← NUOVO (2026-11-08) — chi siede in governo: presidente,
     │   │                          vice e i ministri a ELENCO (`ministers`, fino a 20,
     │   │                          titoli ripetibili e personalizzati), con ripiego sui
-    │   │                          tre campi fissi di prima. Etichette in 9 lingue. Lo
+    │   │                          tre campi fissi di prima. Etichette in 10 lingue. Lo
     │   │                          usano pannello, Political, Giocatori. Gemello server:
     │   │                          server/plusApi/governo.js (anche i DIRITTI di gioco).
     │   ├── strategicResources.js ← NUOVO (2026-11-08) — risorse strategiche come

@@ -72,13 +72,13 @@ function savePrefs() {
 }
 
 /* ── Testi dei comandi (dizionario LOCALE, chiave = inglese, 9 lingue) ── */
-const ORDINE = ['it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar'];
+const ORDINE = ['it', 'es', 'de', 'fr', 'nl', 'sv', 'pt', 'ar', 'hi'];
 const T = {
-  'Links on the map': ['Fili sulla mappa', 'Hilos en el mapa', 'Fäden auf der Karte', 'Fils sur la carte', 'Draden op de kaart', 'Trådar på kartan', 'Fios no mapa', 'الخيوط على الخريطة'],
-  'Open sphere': ['Sfera aperta', 'Esfera abierta', 'Offene Sphäre', 'Sphère ouverte', 'Open sfeer', 'Öppen sfär', 'Esfera aberta', 'النطاق المفتوح'],
-  'All': ['Tutte', 'Todas', 'Alle', 'Toutes', 'Alle', 'Alla', 'Todas', 'الكل'],
-  'None': ['Nessuno', 'Ninguno', 'Keine', 'Aucun', 'Geen', 'Inga', 'Nenhum', 'لا شيء'],
-  'Click a sphere to see its links.': ['Clicca una sfera per vederne i fili.', 'Haz clic en una esfera para ver sus hilos.', 'Klicke auf eine Sphäre, um ihre Fäden zu sehen.', 'Clique sur une sphère pour voir ses fils.', 'Klik op een sfeer om de draden te zien.', 'Klicka på en sfär för att se dess trådar.', 'Clica numa esfera para ver os seus fios.', 'انقر على نطاق لترى خيوطه.'],
+  'Links on the map': ['Fili sulla mappa', 'Hilos en el mapa', 'Fäden auf der Karte', 'Fils sur la carte', 'Draden op de kaart', 'Trådar på kartan', 'Fios no mapa', 'الخيوط على الخريطة', 'मानचित्र पर कड़ियाँ'],
+  'Open sphere': ['Sfera aperta', 'Esfera abierta', 'Offene Sphäre', 'Sphère ouverte', 'Open sfeer', 'Öppen sfär', 'Esfera aberta', 'النطاق المفتوح', 'खुला प्रभाव क्षेत्र'],
+  'All': ['Tutte', 'Todas', 'Alle', 'Toutes', 'Alle', 'Alla', 'Todas', 'الكل', 'सभी'],
+  'None': ['Nessuno', 'Ninguno', 'Keine', 'Aucun', 'Geen', 'Inga', 'Nenhum', 'لا شيء', 'कोई नहीं'],
+  'Click a sphere to see its links.': ['Clicca una sfera per vederne i fili.', 'Haz clic en una esfera para ver sus hilos.', 'Klicke auf eine Sphäre, um ihre Fäden zu sehen.', 'Clique sur une sphère pour voir ses fils.', 'Klik op een sfeer om de draden te zien.', 'Klicka på en sfär för att se dess trådar.', 'Clica numa esfera para ver os seus fios.', 'انقر على نطاق لترى خيوطه.', 'किसी प्रभाव क्षेत्र पर क्लिक करके उसकी कड़ियाँ देखें।'],
 };
 function sT(k) {
   const i = ORDINE.indexOf(getLang());

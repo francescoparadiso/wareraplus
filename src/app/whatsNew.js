@@ -54,6 +54,7 @@ const DICT = {
   sv: { title: 'Nyheter', kicker: 'WarEra+ uppdatering', ok: 'Uppfattat', close: 'Stäng', new: 'Nytt', improved: 'Förbättrat', fix: 'Åtgärdat' },
   pt: { title: 'Novidades', kicker: 'Atualização do WarEra+', ok: 'Entendi', close: 'Fechar', new: 'Novo', improved: 'Melhorado', fix: 'Corrigido' },
   ar: { title: 'الجديد', kicker: 'تحديث WarEra+', ok: 'فهمت', close: 'إغلاق', new: 'جديد', improved: 'مُحسَّن', fix: 'تم إصلاحه' },
+  hi: { title: 'नया क्या है', kicker: 'WarEra+ अपडेट', ok: 'समझ गया', close: 'बंद करें', new: 'नया', improved: 'बेहतर', fix: 'ठीक किया' },
 };
 
 function lang() {

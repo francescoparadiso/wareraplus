@@ -39,6 +39,7 @@ const LABELS = {
   sv: { president: 'President', vicePresident: 'Vicepresident', minOfDefense: 'Försvarsminister', minOfForeignAffairs: 'Utrikesminister', minOfEconomy: 'Ekonomiminister', minOfInterior: 'Inrikesminister', minOfCommunication: 'Kommunikationsminister', chiefOfStaff: 'Stabschef', advisor: 'Rådgivare', minister: 'Minister' },
   pt: { president: 'Presidente', vicePresident: 'Vice-presidente', minOfDefense: 'Ministro da defesa', minOfForeignAffairs: 'Ministro dos negócios estrangeiros', minOfEconomy: 'Ministro da economia', minOfInterior: 'Ministro da administração interna', minOfCommunication: 'Ministro da comunicação', chiefOfStaff: 'Chefe de gabinete', advisor: 'Conselheiro', minister: 'Ministro' },
   ar: { president: 'الرئيس', vicePresident: 'نائب الرئيس', minOfDefense: 'وزير الدفاع', minOfForeignAffairs: 'وزير الخارجية', minOfEconomy: 'وزير الاقتصاد', minOfInterior: 'وزير الداخلية', minOfCommunication: 'وزير الاتصال', chiefOfStaff: 'رئيس الديوان', advisor: 'مستشار', minister: 'وزير' },
+  hi: { president: 'राष्ट्रपति', vicePresident: 'उपराष्ट्रपति', minOfDefense: 'रक्षा मंत्री', minOfForeignAffairs: 'विदेश मंत्री', minOfEconomy: 'अर्थव्यवस्था मंत्री', minOfInterior: 'गृह मंत्री', minOfCommunication: 'संचार मंत्री', chiefOfStaff: 'चीफ़ ऑफ़ स्टाफ़', advisor: 'सलाहकार', minister: 'मंत्री' },
 };
 
 /** Il nome di una carica nella lingua di chi guarda. */

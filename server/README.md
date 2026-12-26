@@ -930,3 +930,14 @@ ricava le **curve prezzo(tiro)** di ogni pezzo e le frequenze di uscita.
 - Le transazioni `craftItem` registrano solo le scraps: l'acciaio per craft
   (dalla schermata «Craft items» del gioco) è una costante in
   `src/economy/craftingModel.js`.
+
+## Round 10 — articoli e giornale (`articles.js`, `digest.js`)
+
+`/articles` è l'archivio degli articoli del gioco: serve perché l'API di WarEra filtra
+solo lingua e categoria, mentre qui ci sono anche nazionalità dell'autore, ricerca nel
+testo e ordinamenti. `/digest` è l'edizione del giorno della sezione News
+(`?day=AAAA-MM-GG` per una passata), fatta con gli archivi che il server ha già.
+
+Al deploy si copiano `articles.js`, `digest.js`, `damageTimeline.js`,
+`warera-cache-server.js` e `backup.sh`, poi `sudo systemctl restart warera-cache`.
+Le testate dei due moduli dicono da dove viene ogni dato e quanto costa.

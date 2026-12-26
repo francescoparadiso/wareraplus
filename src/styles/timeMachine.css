@@ -114,6 +114,28 @@ button.wp-tm-batt { cursor: pointer; }
 .wp-tm-credit { display: block; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--wb-line); font-size: 13px; color: var(--wb-dim); text-decoration: none; }
 .wp-tm-credit:hover { color: var(--wb-ink); }
 
+/* ══ Vista «Alleanze» ══ */
+.wp-tm-seg { display: flex; gap: 2px; margin: 0 0 14px; padding: 3px; border-radius: 9px; background: var(--wb-soft); }
+.wp-tm-seg button { flex: 1; min-height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--wb-dim); font-size: 14px; font-weight: 600; cursor: pointer; }
+.wp-tm-seg button:hover { color: var(--wb-ink); }
+.wp-tm-seg button[aria-pressed="true"] { background: var(--wb-card); color: var(--wb-ink); box-shadow: 0 0 0 1px var(--wb-line); }
+.wp-tm-seg.is-small { flex: none; margin: 0; }
+.wp-tm-seg.is-small button { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
+.wp-tm-charthead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+#wp-tm-panel .wp-tm-charthead h3 { margin: 0; }
+.wp-tm-chart { display: block; width: 100%; margin: 0 0 14px; direction: ltr; }
+.wp-tm-chart text { fill: var(--wb-dim); font-size: 11px; }
+.wp-tm-chart .ax { stroke: var(--wb-line); stroke-width: 1; }
+.wp-tm-chart .now { stroke: var(--tm-gold); stroke-width: 1.5; pointer-events: none; }
+.wp-tm-chart .wp-tip-hit { cursor: pointer; }
+.wp-tm-row.is-bloc { grid-template-columns: 24px minmax(0, 1fr) auto auto 32px; }
+.wp-tm-row small, .wp-tm-chip small { font-size: 12.5px; color: var(--wb-dim); }
+.wp-tm-blocs [data-b="rest"] > p:first-child { margin-top: 14px; }
+#wp-tm-panel .wp-tm-note { margin-bottom: 14px; }
+.wp-tm-dot { flex: none; width: 16px; height: 16px; border-radius: 5px; }
+.wp-tm-link { padding: 0; border: 0; background: none; color: var(--tm-gold); font-size: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.wp-tm-tip i { display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; border-radius: 3px; }
+
 @media (min-width: 769px) {
   /* Sotto barra e ticker, come #wp-country-panel (menubar.css). */
   #wp-tm-panel { top: calc(var(--wp-bar-h, 42px) + 30px); height: calc(100vh - var(--wp-bar-h, 42px) - 30px); }
@@ -134,6 +156,8 @@ button.wp-tm-batt { cursor: pointer; }
   .wp-tm-row { min-height: 44px; }
   .wp-tm-chip, .wp-tm-batt { min-height: 38px; }
   .wp-tm-back { min-height: 40px; }
+  .wp-tm-seg button { min-height: 40px; }
+  .wp-tm-seg.is-small button { min-height: 36px; }
   /* Il pannello è un foglio sopra la barra: la mappa resta visibile. */
   #wp-tm-panel { top: auto; bottom: calc(var(--wp-mbottom-h, 58px) + env(safe-area-inset-bottom, 0px) + 172px); left: 8px; right: 8px; width: auto; height: 42vh; padding: 14px 14px 18px; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--wb-line), 0 10px 32px rgba(0, 0, 0, .45); transform: translateY(24px); opacity: 0; }
   #wp-tm-panel.open { transform: none; opacity: 1; }

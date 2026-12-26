@@ -65,6 +65,7 @@ const _edgeShown = [];             // indice → "n|colore" scritto
 let _owners = {};
 let _relationOf = () => null;      // (a, b) → colore del confine, o null
 let _focusColors = null;           // Map countryId → colore, o null = colori delle nazioni
+let _groupColors = null;           // vista «Alleanze»: Map countryId → colore dell'alleanza, o null
 
 /** La mappa su cui disegnano conquiste, legami e battaglie. */
 export function getTimeMachineMap() {
@@ -161,6 +162,7 @@ function _innerColor(fill) {
 function _fillColor(owner) {
   const theme = THEMES[state.theme];
   if (_focusColors) return _focusColors.get(owner) || theme.NEUTRAL_UNSELECTED;
+  if (_groupColors) return _groupColors.get(owner) || theme.NEUTRAL_UNSELECTED;
   return (owner && state.nationBaseColorMap.get(owner)) || theme.DEFAULT_LAND;
 }
 
@@ -320,6 +322,20 @@ export function setRelations(relationOf) {
   if (_on) _edges.forEach((_, i) => _paintEdge(i));
 }
 
+/** Vista «Alleanze»: ogni nazione col colore della sua, le altre spente.
+ *  null = colori delle nazioni. Una nazione selezionata vince su questi. */
+export function setGroupColors(colors) {
+  const sig = colors ? JSON.stringify([...colors]) : '';
+  if (sig === _groupSig) return;
+  _groupSig = sig;
+  _groupColors = colors;
+  state.timeMachineGroups = colors;      // i nomi prendono lo stesso colore (labels.js)
+  repaintAll();
+  refreshLabelLayout();
+  if (_on) state.map.triggerRepaint();
+}
+let _groupSig = '';
+
 /** La diplomazia della nazione selezionata, con gli stessi colori della
  *  vista Diplomazia: { self, wars, pacts, sworn, allies, alliesColor }.
  *  null = colori normali. Se una nazione ricade in due gruppi vince il
@@ -442,9 +458,9 @@ export function deactivateTimeMachineMap() {
   clearTimeout(_fadeTimer);
   settleFronts();
   _on = false;
-  _focusColors = null;
-  _focusSig = '';
-  state.timeMachineFocus = null;
+  _focusColors = _groupColors = null;
+  _focusSig = _groupSig = '';
+  state.timeMachineFocus = state.timeMachineGroups = null;
   state.timeMachineLabels = null;
   refreshLabelLayout();
   vis(LIVE[0], true);

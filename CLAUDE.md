@@ -374,7 +374,9 @@ punto di fallimento. Vedi il ⚠️ in fondo per cosa degrada e come.
 - Stato applicativo Diplomacy centralizzato nell'oggetto singolo `state`
   (`src/diplomacy/state.js`), mutato in place — non introdurre un secondo
   store parallelo.
-- **i18n a 9 lingue** (EN/IT/ES/DE/FR/NL/SV/PT/AR) ovunque. Le etichette
+- **i18n a 10 lingue** (EN/IT/ES/DE/FR/NL/SV/PT/AR/HI) ovunque; l'hindi c'è dal
+  2026-12-26. I dizionari a righe di lista hanno l'ordine in `ORDINE`/`ORDER`:
+  una riga nuova ha dieci voci (nove dove la chiave è l'inglese). Le etichette
   usate da una sola vista stanno in un dizionario LOCALE a quella vista
   (`src/mu/i18n.js`, `src/nations/i18n.js`, `src/guide/i18n.js`, le costanti
   `*_DICT` nelle barre menù e in `newsView.js`); solo quelle davvero
@@ -1067,6 +1069,30 @@ saperlo prima di crederle rotte:
   e dichiara che l'archivio manca. Lo storico c'è subito: è la classifica
   mondiale che plusApi fotografa ogni notte dal 2026-09-19, più l'import dal
   19 giugno.
+
+La sezione **News** (`src/news/*`, dal 2026-12-26) ha cinque schede: Giornale, In
+diretta, Articoli, Scrivi, Redazioni. Dipende da DUE redeploy:
+
+- **cache-server** (`/articles`, `/digest`: `server/articles.js`, `server/digest.js`).
+  Senza, il Giornale dice che manca l'edizione e gli Articoli si leggono dal gioco,
+  che filtra solo lingua e categoria (la vista lo dichiara). Le edizioni passate
+  portano solo ciò che gli archivi avevano quel giorno;
+- **warera-plus-api** (`/giornali`: `server/plusApi/giornali.js`). Senza, si scrive
+  lo stesso e le bozze restano sul dispositivo; le Redazioni dicono che il server non c'è.
+  Live e dev hanno database separati: un giornale creato sul dev non esiste sul live.
+
+⚠️ WarEra non fa pubblicare dall'API: «Pubblica nel gioco» controlla l'articolo e lo
+copia, l'incolla lo fa l'utente. ⚠️ Il testo di una bozza è HTML di altri: si mostra
+solo passando da `sanitize.js`. Due autori sulla stessa bozza: uno scrive (blocco di
+45 secondi), gli altri vedono; se due salvataggi si incrociano il server risponde 409 e
+la versione che perde resta fra le bozze del dispositivo. In sviluppo `VITE_WP_CACHE_BASE`
+e `VITE_WP_API_BASE` (in `.env.local`) puntano a server di prova.
+
+La vista **Alleanze** della time machine (`src/app/timeMachineBlocs.js`, dal 2026-12-26)
+non dipende da nessun deploy. ⚠️ Quando un'alleanza si scioglie il gioco NON registra
+l'uscita dei membri: `_scioglimenti` in `timeMachineAlliances.js` li conta fino
+all'ultimo evento dell'alleanza (erano 32 ingressi su 330 persi). Chi l'ha fondata ed è
+rimasto fino alla fine non ha nessun evento, e manca.
 
 La **time machine** mostrava solo l'ownership per una ragione scritta in
 testa a `src/app/timeMachine.js`: gli altri dati «non sono mai stati salvati

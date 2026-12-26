@@ -34,6 +34,7 @@ const TXT = {
   sv: { note: 'Axeln jämför alla {n}: linjen är mitten av rankningen, längre åt höger är värdet högre.', tip: 'Högre än {n} av de andra {t}' },
   pt: { note: 'O eixo compara os {n}: a linha é o meio da classificação; mais à direita, valor mais alto.', tip: 'Mais alto do que {n} dos outros {t}' },
   ar: { note: 'يقارن المحور بين الـ{n} جميعًا: الخط هو منتصف الترتيب، وكلما اتجهنا يمينًا كانت القيمة أعلى.', tip: 'أعلى من {n} من الـ{t} الآخرين' },
+  hi: { note: 'अक्ष सभी {n} की तुलना करता है: रेखा रैंकिंग का मध्य है, जितना दाईं ओर उतना ऊँचा मान।', tip: 'बाकी {t} में से {n} से ऊपर' },
 };
 export function insT(key, vars = {}) {
   const s = TXT[getLang()]?.[key] || TXT.en[key];
