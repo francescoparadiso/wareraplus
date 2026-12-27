@@ -1149,6 +1149,8 @@ wareraPlus/
     │   │                          mano. Dati da /nazione e /nazione/nemici: nessuna chiamata nuova.
     │   │                          In PERSONE, dal 2026-10-26, "Aziende all'estero" (cittadini con
     │   │                          aziende in regioni di altre nazioni) da /nazione/aziende-estero.
+    │   ├── fronti.js            ← quale guerra conta adesso: battaglie e danno degli ultimi 7
+    │   │                          giorni, non i pillati. Ordina i nemici in «Adesso», Fronte e plancia.
     │   ├── panoramica.js        ← NUOVO (2026-10-30) — "Cosa puoi fare": prima pagina dopo il
     │   │                          login. Una card per funzione (nazione, operazioni, contratti,
     │   │                          amministrazione + Bilancio unità, Accordi, Votazioni) con

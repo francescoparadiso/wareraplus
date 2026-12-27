@@ -500,7 +500,7 @@ async function quadroConfini(countryId) {
     pendingOre: Number(cfg?.upgradesConfig?.bunker?.pendingDurationHours) || PENDING_H_DEFAULT,
     proprie,
     confinanti,
-    eventi: sorvegliata ? eventiConfini(countryId, Date.now() - 14 * 24 * 3600_000) : [],
+    eventi: sorvegliata ? eventiConfini(countryId, Date.now() - 14 * 24 * 3600_000, 600) : [],
   };
 }
 
@@ -550,13 +550,20 @@ async function attivazioniAlleanza(countryId, giorni = 14) {
 
   const visti = new Map();
   for (const cid of ammesse) {
-    for (const e of eventiConfini(cid, ora - giorni * 24 * 3600_000, 400)) {
+    for (const e of eventiConfini(cid, ora - giorni * 24 * 3600_000, 600)) {
       const k = `${e.regionId}:${e.tipo}:${e.evento}:${e.at}`;
-      if (!visti.has(k)) visti.set(k, { ...e, relazione: e.ownerId === countryId ? 'nostra' : relazione(noi, e.ownerId, paesi), tocca: [] });
-      visti.get(k).tocca.push(cid);
+      // Solo ciò che la plancia mostra: sono ~950 righe in due settimane.
+      if (!visti.has(k)) {
+        visti.set(k, {
+          at: e.at, regionId: e.regionId, regionNome: e.regionNome, ownerId: e.ownerId, tipo: e.tipo, evento: e.evento, livelloA: e.livelloA,
+          relazione: e.ownerId === countryId ? 'nostra' : relazione(noi, e.ownerId, paesi),
+        });
+      }
     }
   }
-  const eventi = [...visti.values()].sort((a, b) => b.at - a.at).slice(0, 400);
+  // Un tetto basso taglia i giorni più vecchi e li fa sembrare vuoti: a 400
+  // (fino al 2026-12-27) la prima settimana non c'era. 3.000 è solo una rete.
+  const eventi = [...visti.values()].sort((a, b) => b.at - a.at).slice(0, 3000);
   return { alleanza: alleanzaAmmessa().nome || null, ultimoGiro: _stato.ultimoGiro, dal: inizioSorveglianzaConfini(), inCorso, attive, eventi };
 }
 

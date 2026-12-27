@@ -140,13 +140,36 @@ body:not(.wp-no-motion) .wp-cr-segno-btl::after { content: ''; position: absolut
 .wp-cr-legenda i.amica { background: var(--cr-amica); } .wp-cr-legenda i.neutra { background: var(--ins-neutral); }
 
 /* ── Striscia del tempo ───────────────────────────────────────── */
-.wp-cr-striscia { padding: 6px 0 0; display: grid; gap: 8px; }
+.wp-cr-striscia { padding: 6px 0 0; display: grid; gap: var(--ins-gap); }
+.wp-cr-ev-t { fill: var(--pv-ink); font-size: 13px; }
+.wp-cr-ev:is(:hover, :focus-visible, .scelto) .wp-cr-ev-t { text-decoration: underline; text-underline-offset: 3px; }
+.wp-cr-cal-box { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.wp-cr-cal-box > * { max-width: 100%; }
+.wp-cr-cal-box > .wp-cr-tab-scorri, .wp-cr-cal-det { width: 100%; }
+.wp-cr-cal { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+.wp-cr-cal th { font-size: var(--ins-fs-label); font-weight: 500; color: var(--pv-ink-soft); text-align: left; padding: 0 0 4px; white-space: nowrap; }
+.wp-cr-cal th:first-child { width: 230px; }
+.wp-cr-cal :is(th, td).g { text-align: center; font-variant-numeric: tabular-nums; }
+.wp-cr-cal th.oggi { color: var(--pv-accent); font-weight: 700; }
+.wp-cr-cal td { height: 30px; padding: 0; }
+.wp-cr-cal td.g { background: var(--ins-line-soft); border-radius: 4px; }
+.wp-cr-cal td.g.tot { background: none; font-weight: 650; }
+.wp-cr-cal td.ignoto { background: repeating-linear-gradient(135deg, var(--ins-line-soft) 0 2px, transparent 2px 7px); }
+.wp-cr-cal tr { --t: var(--ins-neutral); }
+.wp-cr-cal tr.ostile { --t: var(--ins-war); } .wp-cr-cal tr.amica { --t: var(--cr-amica); } .wp-cr-cal tr.nostra { --t: var(--pv-accent); }
+.wp-cr-cal tr.tutte td { background: none; color: var(--pv-ink-soft); font-size: var(--ins-fs-small); }
+.wp-cr-cal-c { appearance: none; border: 0; width: 100%; height: 30px; border-radius: 4px; cursor: pointer; font: inherit; font-weight: 600; color: var(--pv-ink); background: color-mix(in srgb, var(--t) var(--q), transparent); }
+.wp-cr-cal-c:is(:hover, .scelta), .wp-cr-cal-c:focus-visible { outline: 2px solid var(--pv-ink); outline-offset: -1px; }
+.wp-cr-cal-n { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; display: flex; align-items: center; gap: 8px; max-width: 100%; text-align: left; }
+.wp-cr-cal-n:hover .wp-cr-paese { text-decoration: underline; text-underline-offset: 3px; }
+.wp-cr-cal-det { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--ins-line); }
+.wp-cr-cal-det-t { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 639px) { .wp-cr-cal th:first-child { width: 112px; } .wp-cr-cal th:last-child { width: 44px; } .wp-cr-cal .wp-cr-rel { display: none; } .wp-cr-cal { border-spacing: 2px; } }
 .wp-cr-futuro { fill: color-mix(in srgb, var(--pv-accent) 9%, transparent); }
 .wp-cr-ora { stroke: var(--pv-accent); stroke-width: 2; }
 .wp-cr-tacca.wp-cr-ora-t { fill: var(--pv-accent); font-weight: 700; }
 .wp-cr-ev { cursor: pointer; fill: var(--ins-neutral); outline: none; }
 .wp-cr-ev.nostra { fill: var(--pv-accent); } .wp-cr-ev.ostile { fill: var(--ins-war); } .wp-cr-ev.amica { fill: var(--cr-amica); }
-.wp-cr-ev.spento path { fill: none; stroke: var(--ins-neutral); stroke-width: 1.3; }
 .wp-cr-ev.scelto path, .wp-cr-ev:focus-visible path { stroke: var(--pv-ink); stroke-width: 1.6; }
 
 /* ── Le porte del presidente ──────────────────────────────────── */

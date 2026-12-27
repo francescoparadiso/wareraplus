@@ -34,6 +34,8 @@
 
 import { levelingLabel, levelingNote } from '../mu/playstyle.js';
 import { nzT } from './i18nNazione.js';
+import { crT } from './i18nCruscotto.js';
+import { fronti, ordinaNemici } from './fronti.js';
 import { pvT, pvErr } from './i18n.js';
 import {
   leggiNazione, leggiNemici, impostaCanaleConfini, impostaCanaleAlleanza, ApiError,
@@ -803,6 +805,12 @@ export function creaQuadroNazione(ctx) {
    * Niente di tutto questo: "nessuna minaccia immediata", con i numeri
    * che lo dicono. Le soglie sono dichiarate qui e solo qui.
    */
+  /** «battaglie aperte adesso: 1, concluse in 7 giorni: 5». */
+  const contaFronte = (f, completo) => [
+    f?.aperte ? crT('frOpen', { n: f.aperte }) : null,
+    f?.battaglie ? `${crT('frWeek', { n: f.battaglie })}${completo ? '' : '+'}` : null,
+  ].filter(Boolean).join(', ');
+
   function sintesi() {
     const out = [];
     const p = dati.paese;
@@ -833,12 +841,21 @@ export function creaQuadroNazione(ctx) {
 
     const noiBuff = nemici?.noi?.pillole?.buff ?? null;
     if (noiBuff != null) {
-      for (const n of nemici.nemici || []) {
+      // Il fronte più acceso si dice sempre; un nemico con cui non si combatte
+      // da una settimana può avere mille pillati, ma non apre la pagina. Se
+      // non si combatte con nessuno restano le soglie sui pillati.
+      const f = fronti(dati);
+      const lista = ordinaNemici(nemici.nemici, dati);
+      const caldo = f.per.get(lista[0]?.id) ? lista[0] : null;
+      for (const n of lista) {
+        const suo = f.per.get(n.id);
         const loro = n.pillole?.buff || 0;
         const alto = loro >= 20 && loro >= noiBuff * 2;
         const medio = loro >= 10 && loro >= noiBuff * 1.5;
-        if (!alto && !medio) continue;
+        if (!alto && !medio && n !== caldo) continue;
         const testo = [];
+        if (n === caldo) testo.push(crT('frMain', { b: contaFronte(suo, f.completo) }));
+        else if (!suo && caldo && f.completo) testo.push(crT('frIdle'));
         if (n.osservato?.piccoOra?.t) testo.push(t('nowPillsPeak', { ora: ora(n.osservato.piccoOra.t) }));
         const potLoro = n.potenziale?.scenari?.adesso?.finestra;
         const potNoi = nemici.noi.potenziale?.scenari?.adesso?.finestra;
@@ -846,7 +863,8 @@ export function creaQuadroNazione(ctx) {
           testo.push(t('nowPillsPot', { h: n.potenziale.finestraOre, loro: compatto(potLoro), noi: compatto(potNoi) }));
         }
         out.push({
-          livello: alto ? 'alto' : 'medio', peso: alto ? 80 : 50,
+          livello: caldo && !suo ? 'medio' : alto ? 'alto' : medio || loro > noiBuff ? 'medio' : 'ok',
+          peso: caldo && !suo ? 20 : n === caldo ? 85 : alto ? 80 : 50,
           titolo: t('nowPillsTitle', { paese: nomeNazione(n.id) || '?', n: loro, m: noiBuff }),
           testo: testo.join(' '),
           vai: () => cambiaVista('fronte', { nemico: n.id }),
@@ -927,11 +945,15 @@ export function creaQuadroNazione(ctx) {
       { vai: () => cambiaVista('fronte'), tono: bt.length && avanti < bt.length ? 'medio' : null });
 
     const noi = nemici?.noi?.pillole?.buff;
-    const loro = (nemici?.nemici || []).map((n) => ({ id: n.id, n: n.pillole?.buff || 0 })).sort((a, b) => b.n - a.n);
+    const loro = ordinaNemici(nemici?.nemici, dati).map((n) => ({ id: n.id, n: n.pillole?.buff || 0 }));
     const somma = loro.reduce((s, x) => s + x.n, 0);
-    tesseraVar(box, nzT('tilePills'), nemici ? `${num(noi)} / ${num(somma)}` : '…',
-      loro[0]?.n ? t('tilePillsTop', { paese: nomeNazione(loro[0].id) || '?', n: loro[0].n }) : null,
-      { vai: () => cambiaVista('fronte'), tono: nemici && somma > (noi || 0) * 1.5 && somma >= 10 ? 'alto' : null });
+    // Contro chi si combatte davvero; senza un fronte acceso, contro tutti.
+    const caldo = fronti(dati).per.has(loro[0]?.id) ? loro[0] : null;
+    const contro = caldo ? caldo.n : somma;
+    tesseraVar(box, nzT('tilePills'), nemici ? `${num(noi)} / ${num(contro)}` : '…',
+      caldo ? crT('frTile', { p: nomeNazione(caldo.id) || '?', n: num(somma) })
+        : loro[0]?.n ? t('tilePillsTop', { paese: nomeNazione(loro[0].id) || '?', n: loro[0].n }) : null,
+      { vai: () => cambiaVista('fronte'), tono: nemici && contro > (noi || 0) * 1.5 && contro >= 10 ? 'alto' : null });
 
     tesseraVar(box, nzT('kDamageToday'), compatto(dati.oggi?.danno), null,
       { v: vv.dannoOggi, formato: compatto, esatto: num(dati.oggi?.danno), vai: () => cambiaVista('nazione') });
@@ -1002,7 +1024,8 @@ export function creaQuadroNazione(ctx) {
   }
 
   /**
-   * Chi ci minaccia adesso: una riga per nemico, dal più pillato. Pillati
+   * Chi ci minaccia adesso: una riga per nemico, dal fronte più acceso
+   * (battaglie e danno di 7 giorni, vedi fronti.js). Pillati
    * loro contro i nostri (due barre sulla stessa scala), quanto potrebbero
    * fare nella finestra di una pillola contro quanto noi, la loro ora più
    * forte di recente, le battaglie aperte contro di loro. Il clic apre il
@@ -1012,7 +1035,7 @@ export function creaQuadroNazione(ctx) {
     const card = scheda(nzT('threatsTitle'));
     if (erroreNemici) { card.appendChild(el('p', 'wp-pv-note', erroreNemici)); return card; }
     if (!nemici) { card.appendChild(el('p', 'wp-pv-note', caricamentoNemici ? nzT('enemiesLoading') : '…')); return card; }
-    const lista = [...(nemici.nemici || [])].sort((a, b) => (b.pillole?.buff || 0) - (a.pillole?.buff || 0));
+    const lista = ordinaNemici(nemici.nemici, dati);
     if (!lista.length) { card.appendChild(el('p', 'wp-pv-note', nzT('threatsNone'))); return card; }
     card.appendChild(tabellaMinacce(lista, (n) => cambiaVista('fronte', { nemico: n.id })));
     return card;
@@ -1022,6 +1045,7 @@ export function creaQuadroNazione(ctx) {
    *  `onRiga(n)` = cosa fa il clic su un nemico. */
   function tabellaMinacce(lista, onRiga, { piega = null } = {}) {
     const noi = nemici.noi || {};
+    const front = fronti(dati);
     const noiBuff = noi.pillole?.buff || 0;
     const max = Math.max(1, noiBuff, ...lista.map((n) => n.pillole?.buff || 0));
     const finestra = lista.find((n) => n.potenziale?.finestraOre)?.potenziale.finestraOre || noi.potenziale?.finestraOre || 8;
@@ -1060,11 +1084,13 @@ export function creaQuadroNazione(ctx) {
       r.appendChild(el('span', 'wp-pv-nz-tab-num', potLoro != null ? `${compatto(potLoro)}${potNoi != null ? ` / ${compatto(potNoi)}` : ''}` : '—'));
       r.appendChild(el('span', 'wp-pv-nz-tab-num', n.osservato?.piccoOra?.t ? ora(n.osservato.piccoOra.t) : '—'));
 
+      const suo = front.per.get(n.id);
       const contro = (dati.battaglie || []).filter((b) => b.avversario === n.id);
       const vinti = contro.reduce((s, b) => s + (b.round?.noi || 0), 0);
       const persi = contro.reduce((s, b) => s + (b.round?.loro || 0), 0);
       r.appendChild(el('span', `wp-pv-nz-tab-num${contro.length && persi > vinti ? ' wp-pv-nz-rosso' : ''}`,
-        contro.length ? t('battlesOpenN', { n: contro.length, noi: vinti, loro: persi }) : nzT('battlesNone')));
+        [contro.length ? t('battlesOpenN', { n: contro.length, noi: vinti, loro: persi }) : null,
+          suo?.battaglie ? contaFronte({ battaglie: suo.battaglie }, front.completo) : null].filter(Boolean).join(', ') || nzT('battlesNone')));
       if (piega != null) r.appendChild(el('span', 'wp-pv-nz-piega', piega ? nzT('frontHide') : nzT('frontDetails')));
 
       legaTip(r, () => ({
@@ -1189,7 +1215,7 @@ export function creaQuadroNazione(ctx) {
     // pagina che può non aspettare.
     if (daVedere.length) g.metti(cardAllarmi(true), 12);
     if (nemici?.nemici?.length) {
-      for (const n of [...nemici.nemici].sort((a, b) => (b.pillole?.buff || 0) - (a.pillole?.buff || 0))) {
+      for (const n of ordinaNemici(nemici.nemici, dati)) {
         g.metti(pannelloNemico(n), 12);
       }
     } else g.metti(cardMinacce(), 12);
@@ -1701,7 +1727,7 @@ export function creaQuadroNazione(ctx) {
     if (!nemici.nemici?.length) { card.appendChild(el('p', 'wp-pv-note', nzT('enemiesNone'))); return card; }
 
     const lista = el('div', 'wp-pv-nz-nemici');
-    for (const n of nemici.nemici) lista.appendChild(schedaNemico(n));
+    for (const n of ordinaNemici(nemici.nemici, dati)) lista.appendChild(schedaNemico(n));
     card.appendChild(lista);
     card.appendChild(el('p', 'wp-pv-note', nzT('potNote')));
     return card;

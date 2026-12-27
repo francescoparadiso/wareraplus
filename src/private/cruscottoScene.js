@@ -26,6 +26,7 @@ import { countryAnchor } from '../diplomacy/flowGeometry.js';
 import { crT } from './i18nCruscotto.js';
 import { nzT } from './i18nNazione.js';
 import { pvT } from './i18n.js';
+import { ordinaNemici } from './fronti.js';
 import { leggiAttivazioni, leggiAziendeEstero } from './api.js';
 import { nomeNazione, nomeRegione } from './battles.js';
 import { sezPetrolio } from './petrolio.js';
@@ -128,7 +129,7 @@ function sezBattaglie(k) {
 }
 
 function sezNemici(k) {
-  const lista = k.n?.nemici;
+  const lista = k.n?.nemici && ordinaNemici(k.n.nemici, k.d);
   if (!lista) return sezione('nemici', crT('sEnemies'), attesa(k.nemiciErrore ? null : undefined));
   if (!lista.length) return sezione('nemici', crT('sEnemies'), vuoto(nzT('enemiesNone')));
   const ore = lista.find((n) => n.potenziale?.finestraOre)?.potenziale.finestraOre || 8;
@@ -255,50 +256,141 @@ function dettaglioRegione(k, t) {
   return box;
 }
 
-/** Due settimane di cambi e le prossime dodici ore, sulla stessa riga. Il
- *  futuro è una riga vera e non una lista: «fra 3 ore» accanto a «ieri notte»
- *  dice se qualcuno sta preparando qualcosa. */
-function striscia(k, t) {
-  const box = el('div', 'wp-cr-striscia');
-  box.appendChild(el('h3', 'wp-cr-h3', crT('stripTitle')));
-  box.firstChild.dataset.sec = 'striscia';
-  const da = Date.now() - 14 * G;
-  const eventi = t.eventi.filter((e) => e.at >= da);
-  if (!eventi.length && !t.accensioni.length) {
-    box.appendChild(vuoto(t.dal ? crT('stripEmpty', { when: giorno(t.dal) }) : crT('noData')));
-    return box;
+/* Due domande, due figure (2026-12-27). Prima stavano sulla stessa riga, un
+   segno per evento: con l'alleanza sono ~70 cambi al giorno e veniva un
+   tappeto di scudi.
+     · cosa si accende, e fra quanto: pochi segni, ognuno col suo nome;
+     · chi si sta armando: accensioni per nazione e per giorno, in numeri. */
+
+const PESO_REL = { ostile: 0, neutra: 1, amica: 2, nostra: 3 };
+const ICONA = { bunker: 'M6 .5 11 2.500v3.700C11 9.200 8.800 11 6 12 3.200 11 1 9.200 1 6.200V2.500z', base: 'M6 .5 11.500 7H8.500v4.500h-5V7H.5z' };
+
+/** Le prossime dodici ore: ogni accensione al suo minuto, col nome della
+ *  regione. I nomi che si toccherebbero scendono di una riga. */
+function prossime(k, t) {
+  const fine = t.pendingOre * H; const RIGA = 26; const SOTTO = 26;
+  const disponi = (W) => {
+    const ora = Date.now(); const corsie = [];
+    const x = (ms) => 8 + (Math.max(0, Math.min(fine, ms - ora)) / fine) * (W - 24);
+    const voci = t.accensioni.map((a) => {
+      const nome = `${a.regione.nome}, ${restano(a.attivoDal)}`;
+      const largo = 26 + nome.length * 7.3; const px = x(a.attivoDal);
+      const aSinistra = px + largo > W;
+      const da = aSinistra ? Math.max(0, px - largo + 12) : px; const fino = da + largo;
+      let c = corsie.findIndex((l) => l.every(([p, q]) => fino + 8 < p || da > q + 8));
+      if (c < 0) c = corsie.push([]) - 1;
+      corsie[c].push([da, fino]);
+      return { a, nome, px, aSinistra, c };
+    });
+    return { ora, x, voci, base: corsie.length * RIGA + 8 };
+  };
+  return tela((W) => disponi(W).base + SOTTO, (s, W) => {
+    const { ora, x, voci, base } = disponi(W);
+    const passo = (W < 600 ? 4 : 2) * H;
+    svg('rect', { x: 0, y: 0, width: W, height: base, class: 'wp-cr-futuro' }, s);
+    const primo = new Date(ora); primo.setMinutes(0, 0, 0);
+    for (let ms = primo.getTime() + H; ms < ora + fine; ms += H) {
+      if (new Date(ms).getHours() * H % passo || ms - ora < passo * 0.45) continue;
+      svg('line', { x1: x(ms), x2: x(ms), y1: 0, y2: base, class: 'wp-cr-asse' }, s);
+      svg('text', { x: Math.min(W - 18, x(ms)), y: base + 18, class: 'wp-cr-tacca', 'text-anchor': 'middle' }, s, new Date(ms).toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit' }));
+    }
+    svg('line', { x1: 1, x2: 1, y1: 0, y2: base, class: 'wp-cr-ora' }, s);
+    svg('text', { x: 0, y: base + 18, class: 'wp-cr-tacca wp-cr-ora-t' }, s, crT('now'));
+    for (const { a, nome, px, aSinistra, c } of voci) {
+      const tip = `${a.regione.nome}, ${nomeNazione(a.regione.ownerId) || '?'}\n${nomeDifesa(a.tipo, a.livello)}\t${restano(a.attivoDal)}\n${quando(a.attivoDal)}`;
+      const g = svg('g', { transform: `translate(${px.toFixed(1)} ${c * RIGA + 11})`, class: `wp-cr-ev ${tono(a.regione.rel)}${a.regione.id === k.st.regione ? ' scelto' : ''}`, 'data-tip': tip, tabindex: 0, role: 'button', 'aria-label': tip.replace(/[\n\t]/g, ' ') }, s);
+      const largo = nome.length * 7.3 + 22;
+      svg('rect', { x: aSinistra ? -largo : -8, y: -4, width: largo + 12, height: RIGA - 4, fill: 'transparent' }, g);
+      svg('path', { d: ICONA[a.tipo] || ICONA.base, transform: 'translate(-6 0)' }, g);
+      svg('text', { x: aSinistra ? -12 : 12, y: 11, class: 'wp-cr-ev-t', 'text-anchor': aSinistra ? 'end' : 'start' }, g, nome);
+      const vai = () => k.scegli(a.regione.id, true);
+      g.addEventListener('click', vai);
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter') vai(); });
+    }
+  }, crT('nxTitle', { h: t.pendingOre }));
+}
+
+/** Chi si sta armando: una riga per nazione (prima chi ci è ostile), una
+ *  casella per giorno col numero di accensioni avviate. La casella apre
+ *  l'elenco. I giorni prima della sorveglianza sono tratteggiati: lì nessuno
+ *  guardava, che è diverso da «niente». */
+function calendario(k, t) {
+  const quanti = window.innerWidth < 640 ? 7 : 14;
+  const giorni = Array.from({ length: quanti }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (quanti - 1 - i)); return d.getTime(); });
+  const indice = (at) => { for (let i = quanti - 1; i >= 0; i -= 1) if (at >= giorni[i]) return i; return -1; };
+  const righe = new Map();
+  for (const e of t.eventi) {
+    const i = indice(e.at);
+    if (i < 0 || e.evento !== 'attivazione') continue;
+    const r = righe.get(e.ownerId) || { id: e.ownerId, rel: e.relazione, n: Array(quanti).fill(0), tot: 0 };
+    r.n[i] += 1; r.tot += 1; righe.set(e.ownerId, r);
   }
-  box.appendChild(tela(104, (s, W, HH) => {
-    const ora = Date.now(); const base = HH - 24; const fine = t.pendingOre * H;
-    const xo = Math.round(W * (W < 600 ? 0.62 : 0.74));
-    const xp = (at) => 8 + ((at - da) / (ora - da)) * (xo - 20);
-    const xf = (at) => xo + 12 + (Math.min(fine, at - ora) / fine) * (W - xo - 40);
-    svg('rect', { x: xo, y: 0, width: W - xo, height: base, class: 'wp-cr-futuro' }, s);
-    svg('line', { x1: 0, x2: W, y1: base, y2: base, class: 'wp-cr-asse' }, s);
-    const passo = W < 600 ? 4 : 2;
-    for (let i = 14; i > 0; i -= passo) svg('text', { x: xp(ora - i * G), y: HH - 7, class: 'wp-cr-tacca' }, s, giorno(ora - i * G));
-    for (const h of [4, 8, 12]) if (h <= t.pendingOre) svg('text', { x: xf(ora + h * H), y: HH - 7, class: 'wp-cr-tacca', 'text-anchor': 'middle' }, s, `+${h}h`);
-    svg('line', { x1: xo, x2: xo, y1: 0, y2: base, class: 'wp-cr-ora' }, s);
-    svg('text', { x: xo, y: HH - 7, class: 'wp-cr-tacca wp-cr-ora-t', 'text-anchor': 'middle' }, s, crT('now'));
-    const pile = new Map();
-    const segno = (x, tipo, cls, tip, regionId) => {
-      const cella = Math.round(x / 13); const n = pile.get(cella) || 0; pile.set(cella, n + 1);
-      const g = svg('g', { transform: `translate(${(x - 6).toFixed(1)} ${base - 15 - (n % 6) * 14})`, class: `wp-cr-ev ${cls}${regionId === k.st.regione ? ' scelto' : ''}`, 'data-tip': tip, tabindex: 0, role: 'button', 'aria-label': tip.replace(/[\n\t]/g, ' ') }, s);
-      svg('rect', { x: -1, y: -1, width: 14, height: 14, fill: 'transparent' }, g);
-      svg('path', { d: tipo === 'bunker' ? 'M6 .5 11 2.500v3.700C11 9.200 8.800 11 6 12 3.200 11 1 9.200 1 6.200V2.500z' : 'M6 .5 11.500 7H8.500v4.500h-5V7H.5z' }, g);
-      g.addEventListener('click', () => k.scegli(regionId, true));
-      g.addEventListener('keydown', (e) => { if (e.key === 'Enter') k.scegli(regionId, true); });
-    };
-    for (const e of [...eventi].sort((a, b) => a.at - b.at)) {
-      const spento = ['disattivato', 'disattivazione', 'rimosso', 'livello_giu'].includes(e.evento);
-      segno(xp(e.at), e.tipo, `${tono(e.relazione)}${spento ? ' spento' : ''}`,
-        `${e.regionNome}, ${nomeNazione(e.ownerId) || '?'}\n${nomeDifesa(e.tipo, e.livelloA)} ${nzT(`ev_${e.evento}`)}\n${quando(e.at)}`, e.regionId);
+  if (!righe.size) return vuoto(t.dal ? crT('stripEmpty', { when: giorno(t.dal) }) : crT('noData'));
+  const tutte = [...righe.values()].sort((a, b) => PESO_REL[tono(a.rel)] - PESO_REL[tono(b.rel)] || b.tot - a.tot);
+  const viste = k.st.calTutte ? tutte : tutte.slice(0, 8);
+  const max = Math.max(...tutte.flatMap((r) => r.n));
+  const sel = k.st.cal || null;                 // { id, i }: i null = tutti i giorni
+  const scegli = (id, i) => k.cambia({ cal: sel && sel.id === id && sel.g === (i == null ? null : giorni[i]) ? null : { id, g: i == null ? null : giorni[i] } });
+
+  const tab = el('table', 'wp-cr-cal');
+  const testa = el('tr');
+  testa.appendChild(el('th', null, crT('cNation')));
+  giorni.forEach((g, i) => {
+    const d = new Date(g); const th = el('th', 'g', quanti > 7 && (i === 0 || d.getDate() === 1) ? giorno(g) : String(d.getDate()));
+    if (i === quanti - 1) th.classList.add('oggi');
+    testa.appendChild(th);
+  });
+  testa.appendChild(el('th', 'g', crT('hsTot')));
+  const corpo = el('tbody');
+  const riga = (r, nome) => {
+    const tr = el('tr', r.id ? tono(r.rel) : 'tutte');
+    tr.appendChild(con(el('td'), nome));
+    r.n.forEach((n, i) => {
+      const ignoto = t.dal && giorni[i] + G <= t.dal;
+      const td = el('td', `g${ignoto ? ' ignoto' : ''}`);
+      if (n && r.id) {
+        const b = el('button', `wp-cr-cal-c${sel?.id === r.id && sel.g === giorni[i] ? ' scelta' : ''}`, String(n));
+        b.type = 'button';
+        b.style.setProperty('--q', `${Math.round(20 + 60 * (n / max))}%`);
+        b.dataset.tip = `${nomeNazione(r.id) || '?'}\n${giorno(giorni[i])}\t${n}`;
+        b.setAttribute('aria-label', `${nomeNazione(r.id) || '?'}, ${giorno(giorni[i])}: ${n}`);
+        b.addEventListener('click', () => scegli(r.id, i));
+        td.appendChild(b);
+      } else if (n) td.textContent = String(n);
+      tr.appendChild(td);
+    });
+    tr.appendChild(el('td', 'g tot', String(r.tot)));
+    corpo.appendChild(tr);
+  };
+  for (const r of viste) riga(r, con(legame('', () => scegli(r.id, null), 'wp-cr-cal-n'), paese(r.id), r.rel === 'nostra' ? null : segnoRelazione(r.rel)));
+  if (tutte.length > 1) riga({ id: null, n: giorni.map((_, i) => tutte.reduce((s, r) => s + r.n[i], 0)), tot: tutte.reduce((s, r) => s + r.tot, 0) }, crT('hsSum', { n: tutte.length }));
+  const scorri = con(el('div', 'wp-cr-tab-scorri'), con(tab, con(el('thead'), testa), corpo));
+  // Righe tagliate alle prime otto e una riga di somma: niente ordinamento.
+  scorri.dataset.nosort = '';
+  const fuori = [scorri];
+  if (tutte.length > 8) fuori.push(legame(crT(k.st.calTutte ? 'hsLess' : 'hsAll', { n: tutte.length }), () => k.cambia({ calTutte: !k.st.calTutte })));
+  if (sel) {
+    // Dal numero, proprio quelle accensioni; dal nome, ogni cambio della nazione.
+    const ev = t.eventi.filter((e) => e.ownerId === sel.id && indice(e.at) >= 0 && (sel.g == null || (e.evento === 'attivazione' && giorni[indice(e.at)] === sel.g))).sort((a, b) => b.at - a.at);
+    if (ev.length) {
+      const chiudi = legame('×', () => k.cambia({ cal: null }), 'wp-cr-x'); chiudi.setAttribute('aria-label', pvT('cancel'));
+      fuori.push(con(el('div', 'wp-cr-cal-det'),
+        con(el('div', 'wp-cr-cal-det-t'), con(el('strong'), paese(sel.id)), el('span', 'wp-cr-nota', sel.g == null ? '' : giorno(sel.g)), chiudi),
+        tabella([[crT('cWork')], [crT('sRegions')], [crT('hsWhat')], [crT('hsWhen'), 1]], ev.slice(0, 60).map((e) => [
+          con(el('span', 'wp-cr-paese'), segnoDifesa(e.tipo), el('span', null, nomeDifesa(e.tipo, e.livelloA))), e.regionNome || nomeRegione(e.regionId) || '?',
+          nzT(`ev_${e.evento}`), { v: e.at, n: quando(e.at) }]), { onRiga: (i) => k.scegli(ev[i].regionId, true) })));
     }
-    for (const x of t.accensioni) {
-      segno(xf(x.attivoDal), x.tipo, `${tono(x.regione.rel)} futuro`, `${x.regione.nome}, ${nomeNazione(x.regione.ownerId) || '?'}\n${nomeDifesa(x.tipo, x.livello)}\t${restano(x.attivoDal)}\n${quando(x.attivoDal)}`, x.regione.id);
-    }
-  }, crT('stripTitle')));
-  return box;
+  }
+  return con(el('div', 'wp-cr-cal-box'), ...fuori);
+}
+
+function striscia(k, t) {
+  const titolo = (testo, sec) => { const h = el('h3', 'wp-cr-h3', testo); h.dataset.sec = sec; return h; };
+  return con(el('div', 'wp-cr-striscia'),
+    con(el('section', 'wp-cr-sez'), titolo(crT('nxTitle', { h: t.pendingOre }), 'prossime'),
+      t.accensioni.length ? prossime(k, t) : vuoto(t.attesa ? crT('loading') : t.assente ? crT('noData') : crT('pendingNone'))),
+    con(el('section', 'wp-cr-sez'), titolo(crT('hsTitle'), 'calendario'), el('p', 'wp-cr-nota', crT('hsNote')),
+      t.attesa ? vuoto(crT('loading')) : calendario(k, t)));
 }
 
 function testaDifesa(k, t) {
@@ -571,12 +663,13 @@ function folla(k, gente, per, tutti, dona) {
     ? [[0, 19], [20, 29], [30, 39], [40, 49], [50, 999]].map(([a, b]) => [b > 900 ? `${a}+` : `${a || 1}–${b}`, (u) => (u.lv || 0) >= a && (u.lv || 0) <= b])
     : per === 'danno'
       ? [[crT('fNone'), (u) => !(u.wk > 0)], ['< 1M', (u) => u.wk > 0 && u.wk < 1e6], ['1–10M', (u) => u.wk >= 1e6 && u.wk < 1e7], ['> 10M', (u) => u.wk >= 1e7]]
-      : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s]);
+      : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s, s === 'eco']);
   const liste = gruppi.map(([nome, fn]) => [nome, gente.filter(fn).sort((a, b) => (b.seen || 0) - (a.seen || 0))]);
   // Quanto mette ogni gruppo: su TUTTI i cittadini, anche quelli senza punto.
   const somma = (l, fn) => l.reduce((a, u) => a + (fn(u) || 0), 0);
   const donato = (u) => dona?.get(u.id) || 0;
-  const apporti = gruppi.map(([, fn]) => { const l = tutti.filter(fn); return { n: l.length, dmg: somma(l, (u) => u.wk), don: somma(l, donato) }; });
+  // Chi gioca di economia si misura su quanto dona: il suo danno non dice niente.
+  const apporti = gruppi.map(([, fn, soloDono]) => { const l = tutti.filter(fn); return { soloDono, n: l.length, dmg: somma(l, (u) => u.wk), don: somma(l, donato) }; });
   const totDmg = somma(apporti, (a) => a.dmg); const totDon = somma(apporti, (a) => a.don);
   // Dove sta ogni gruppo. Su schermo largo una colonna per gruppo, larga in
   // proporzione alla radice dei membri; su telefono uno sotto l'altro, perché
@@ -612,7 +705,7 @@ function folla(k, gente, per, tutti, dona) {
           cx: (x + P / 2 + (j % c) * P).toFixed(1), cy: (y + 46 + P / 2 + Math.floor(j / c) * P).toFixed(1),
           r: (P * (0.18 + 0.27 * Math.min(1, (u.lv || 1) / 55))).toFixed(1),
           style: `fill:var(${COLORE_STILE[stileDi(u)]});opacity:${eta < 1 ? 1 : eta < 2 ? 0.6 : 0.3}`,
-          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}${dona ? `\n${crT('apDonLong')}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
+          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}${apporti[i].soloDono ? '' : `\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}`}${dona ? `\n${crT('apDonLong')}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
         }, s);
       });
       const a = apporti[i];
@@ -622,6 +715,11 @@ function folla(k, gente, per, tutti, dona) {
         svg('text', { x: px, y: py, class: 'wp-cr-flusso-n', 'data-tip': tip }, s, compatto(valore));
         svg('text', { x: px, y: py + 18, class: 'wp-cr-flusso-t', 'data-tip': tip }, s, `${che} ${percento(totale ? valore / totale : 0)}`);
       };
+      if (a.soloDono) {
+        if (dona) riga(x + 2, base + 26, a.don, totDon, crT('apDon'), crT('apDonLong'));
+        else { svg('text', { x: x + 2, y: base + 26, class: 'wp-cr-flusso-n' }, s, '—'); svg('text', { x: x + 2, y: base + 44, class: 'wp-cr-flusso-t' }, s, crT('apDon')); }
+        return;
+      }
       riga(x + 2, base + 26, a.dmg, totDmg, crT('apDmg'), crT('cWeekDmg'));
       if (dona) riga(stretto ? W / 2 : x + 2, stretto ? base + 26 : base + 78, a.don, totDon, crT('apDon'), crT('apDonLong'));
     });
@@ -633,7 +731,7 @@ export function interni(k) {
   const mov = k.leggi(`mov:${k.cid}`, () => k.cache(`/citizen-moves?countryId=${k.cid}&days=30`));
   // Chi ha donato quanto (tesoro + unità di qui): un server non aggiornato
   // risponde 404, e sotto i gruppi resta il solo danno.
-  const don = k.leggi(`don:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=30&limit=2000&names=0`));
+  const don = k.leggi(`apporto:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=30&limit=2000&names=0`));
   const dona = don?.top ? new Map(don.top.map(([id, t, m]) => [id, t + m])) : null;
   const tutti = cit?.rows || [];
   const gente = [...tutti].sort((a, b) => (b.seen || 0) - (a.seen || 0)).slice(0, MAX_PUNTI);

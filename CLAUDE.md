@@ -835,6 +835,10 @@ c'è e il resto funziona. Tre cose da sapere:
 
 - le scene non danno permessi: mostrano ciò che la persona può già aprire, e «Guarda da»
   cambia solo l'ordine e la scelta delle sezioni;
+- i **nemici** si ordinano per guerra combattuta (battaglie e danno di 7 giorni,
+  `src/private/fronti.js`), non per pillati: la Germania con 118 pillati e nessuna battaglia
+  da settimane stava davanti all'Egitto. ⚠️ Un tetto basso sugli eventi dei confini
+  (`attivazioniAlleanza`) taglia i giorni più VECCHI e li fa sembrare vuoti;
 - ⚠️ il **petrolio** è solo CONSUMO orario, stimato con la formula del gioco (controllata sul
   registro degli Eserciti di Stato). Le riserve no: l'inventario di una nazione non è
   pubblico. Non scrivere un «finisce fra X» ricavato da altro;

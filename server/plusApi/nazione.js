@@ -438,6 +438,10 @@ function formaGuerra(archivio, spese, countryId, reg) {
     dannoFatto, dannoSubito,
     avversari: [...perAvversario.values()].sort((a, b) => b.battaglie - a.battaglie).slice(0, 6),
     ultime: righe.sort((a, b) => b.fine - a.fine).slice(0, 8),
+    // Tutte quelle di 7 giorni, senza nomi: servono a dire quale guerra si
+    // combatte davvero (src/private/fronti.js), e 8 possono coprire poche ore.
+    recenti: righe.filter((r) => r.fine >= Date.now() - 7 * GIORNO_MS)
+      .map(({ fine, avversario, dannoNoi, dannoLoro }) => ({ fine, avversario, dannoNoi, dannoLoro })),
     spese: { giorni, ultimi7g: somma(7), ultimi30g: somma(30) },
   };
 }
