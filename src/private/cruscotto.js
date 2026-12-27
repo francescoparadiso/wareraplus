@@ -1,13 +1,17 @@
 /* ══════════════════════════════════════════════════════════════
-   AREA RISERVATA — la plancia: una dashboard per carica (2026-12-27)
+   AREA RISERVATA — la mia nazione, a sezioni (2026-12-27)
    ------------------------------------------------------------------
-   Richiesta dell'utente: «una dashboard personalizzata anche graficamente,
-   in stile futuristico, in base a chi logga». Chi entra trova la propria:
-   il ministro della difesa la mappa dei confini con basi e bunker in
-   accensione, quello dell'economia il flusso dei soldi, e così via
-   (cruscottoScene.js). La carica decide solo da dove si PARTE: chi vede la
-   nazione può passare alle altre, perché in un governo piccolo una persona
-   copre due ministeri e un presidente li guarda tutti.
+   Prima erano due pagine, la plancia e «La mia nazione», con mezzi dati
+   ripetuti: richiesta dell'utente di fonderle, con una grafica che cambia
+   in base a cosa si guarda. Ora è una: Situazione, Difesa, Economia, Esteri,
+   Interni, Comunicazione, Impostazioni (cruscottoScene.js), ognuna con la sua
+   figura, il suo colore di fondo e la sua scena ai lati (scenario.js).
+
+   Si apre sulla sezione della propria CARICA: il ministro dell'economia
+   sull'Economia, quello della difesa sulla Difesa. La carica decide solo da
+   dove si PARTE: le altre sono a un clic, perché in un governo piccolo una
+   persona copre due ministeri. Quella scelta vale finché la scheda del browser
+   resta aperta (sessionStorage): alla visita dopo si riparte dalla propria.
 
    ── COSA NON FA ────────────────────────────────────────────────────
    Non apre dati nuovi: legge il quadro della nazione già caricato
@@ -16,10 +20,9 @@
    fatte di dati pubblici; il permesso lo decide il server, non questa vista.
 
    ── IL COLORE ──────────────────────────────────────────────────────
-   Ogni prospettiva ha il suo accento. Sta su `.wp-pv[data-pros]`
-   (privateCruscotto.css) e non qui dentro, così prende TUTTA l'area
-   riservata: anche nazione, operazioni e contratti hanno il colore di chi
-   le guarda.
+   Due cose distinte (privateCruscotto.css): l'accento, su `.wp-pv[data-pros]`,
+   resta anche in operazioni e contratti; il fondo e la scena ai lati, su
+   `#wp-private-root[data-fondo]`, ci sono solo in questa pagina.
 
    ── IL NODO RESTA ──────────────────────────────────────────────────
    main.js ridisegna l'area a ogni evento. La plancia tiene un nodo suo e
@@ -33,7 +36,8 @@ import { WARERA_CACHE_BASE } from '../diplomacy/config.js';
 import { state } from '../diplomacy/state.js';
 import { crT } from './i18nCruscotto.js';
 import { creaMappa } from './cruscottoMappa.js';
-import { el, con, scelta, vuoto, legame } from './pezzi.js';
+import { el, con, vuoto, legame } from './pezzi.js';
+import { nzT } from './i18nNazione.js';
 import { pvT } from './i18n.js';
 import * as scene from './cruscottoScene.js';
 
@@ -45,15 +49,17 @@ const DI_CARICA = {
   minOfInterior: 'interni', minOfCommunication: 'comunicazione',
 };
 const DI_GOVERNO = ['stato', 'difesa', 'economia', 'esteri', 'interni', 'comunicazione'];
+const nomeSezione = (v) => (v === 'impostazioni' ? nzT('viewSettings') : crT(`p_${v}`));
 const CHIAVE = 'wp_pv_prospettiva';
 const VECCHIO_MS = 10 * 60_000;
 const RIPROVA_MS = 25_000;
 
-/** Le prospettive aperte a questa persona, con davanti quella di partenza. */
-export function prospettive(ruoli, accesso) {
+/** Le sezioni aperte a questa persona, e quella di partenza. */
+export function prospettive(ruoli, accesso, conImpostazioni = false) {
   const comanda = Boolean(ruoli?.capacita?.chiedePer?.length);
   const l = accesso ? [...DI_GOVERNO] : ['cittadino'];
   if (comanda) l.push('comando');
+  if (accesso && conImpostazioni) l.push('impostazioni');
   const propria = accesso ? DI_CARICA[ruoli?.derivati?.carica] || (comanda ? 'comando' : 'stato') : (comanda ? 'comando' : 'cittadino');
   return { voci: l, propria };
 }
@@ -75,22 +81,23 @@ export function creaCruscotto(ctx) {
   // La scelta vale per persona E carica: chi cambia ministero riparte dal
   // suo, non da quello di prima.
   const chiaveScelta = () => `${ctx.ruoli()?.derivati?.warUserId || ''}|${ctx.ruoli()?.derivati?.carica || ''}`;
-  const salvate = () => { try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch { return {}; } };
+  const salvate = () => { try { return JSON.parse(sessionStorage.getItem(CHIAVE)) || {}; } catch { return {}; } };
 
   function attiva() {
     // Finché il server non ha detto se la nazione si vede si suppone di sì:
     // il colore dell'area non deve cambiare un secondo dopo l'apertura.
     const acc = ctx.quadro().accesso();
-    const p = prospettive(ctx.ruoli(), acc === true || (acc === null && ctx.nazioneAmmessa() && Boolean(ctx.ruoli()?.derivati?.carica)));
+    const p = prospettive(ctx.ruoli(), acc === true || (acc === null && ctx.nazioneAmmessa() && Boolean(ctx.ruoli()?.derivati?.carica)), ctx.quadro().impostazioni());
     const s = ctx.lente() ? null : salvate()[chiaveScelta()];
     return p.voci.includes(s) ? s : p.propria;
   }
 
   function cambiaPros(p) {
     trackEvent('private-dashboard-view', { view: p });
-    if (!ctx.lente()) { try { localStorage.setItem(CHIAVE, JSON.stringify({ ...salvate(), [chiaveScelta()]: p })); } catch { /* vale per questa apertura */ } }
+    if (!ctx.lente()) { try { sessionStorage.setItem(CHIAVE, JSON.stringify({ ...salvate(), [chiaveScelta()]: p })); } catch { /* vale per questa apertura */ } }
     ctx.cambiata();
     disegna();
+    nodo.closest('#wp-private-root')?.scrollTo?.({ top: 0 });
   }
 
   const chiediDisegno = () => {
@@ -127,10 +134,11 @@ export function creaCruscotto(ctx) {
     const st = (stati[pros] ??= {});
     const cambia = (m) => { Object.assign(st, m); disegna(); };
     return {
-      d: q.dati(), n: q.nemici(), nemiciErrore: Boolean(q.errore()), ruoli: r, st, cambia, leggi, cache,
+      d: q.dati(), ruoli: r, st, cambia, leggi, cache,
       cid: q.dati()?.paese?.id || r.derivati?.countryId || null,
       lente: () => ({ asAccount: ctx.lente(), paese: q.paeseScelto() }),
-      tavolo: ctx.tavolo, contrattiInAttesa: ctx.attesa, allarmi: () => q.nuovi(),
+      tavolo: ctx.tavolo, contrattiInAttesa: ctx.attesa,
+      scheda: q.scheda, sintesi: q.sintesi, daFare: q.daFare,
       get mappaViva() { return usataMappa; },
       scegli(id, centra = false) {
         cambia({ regione: id === st.regione ? null : id });
@@ -153,7 +161,6 @@ export function creaCruscotto(ctx) {
         return cid ? leggi(`voti:${cid}`, async () => (await import('../political/votesApi.js')).leggiVotazioni(cid)) : null;
       },
       vaiScheda: ctx.vaiScheda, vaiPros: cambiaPros,
-      vaiNazione: (v, nemico = null) => { ctx.vaiScheda('nazione'); q.vai(v, nemico); },
       politica: (voti = false) => apri(async () => (await import('../app/politicalOverlay.js')).openPoliticalView(this_cid(), state.nationMap?.get(this_cid())?.name || '', voti ? { openVotes: true } : {})),
       nazione: (id) => apri(async () => (await import('../app/nationsOverlay.js')).openNationsView(id)),
       unita: (id) => apri(async () => (await import('../app/muOverlay.js')).openMuView(id)),
@@ -171,10 +178,27 @@ export function creaCruscotto(ctx) {
     } catch (err) { console.error('[plancia] apertura fallita:', err); }
   }
 
+  function barraSezioni(voci, pros) {
+    const nav = el('nav', 'wp-cr-nav');
+    nav.setAttribute('role', 'tablist');
+    for (const v of voci) {
+      const b = legame('', () => cambiaPros(v), `wp-cr-nav-b wp-cr-c-${v}${v === pros ? ' attiva' : ''}`);
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(v === pros));
+      con(b, el('span', null, nomeSezione(v)));
+      const n = v === 'difesa' ? ctx.quadro().nuovi() : 0;
+      if (n) b.appendChild(el('span', 'wp-pv-scheda-n wp-pv-scheda-n-allarme', String(n)));
+      nav.appendChild(b);
+    }
+    // Su un telefono scorrono: quella aperta deve vedersi.
+    requestAnimationFrame(() => { const a = nav.querySelector('.attiva'); if (a && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2; });
+    return nav;
+  }
+
   function disegna() {
     clearTimeout(inCoda);
     const q = ctx.quadro();
-    const p = prospettive(ctx.ruoli(), q.accesso() === true);
+    const p = prospettive(ctx.ruoli(), q.accesso() === true, q.impostazioni());
     // Il permesso sulla nazione non è ancora arrivato: né la plancia del
     // ministro né quella del cittadino, che lampeggerebbe e sparirebbe.
     if (q.accesso() === null && !q.errore() && ctx.nazioneAmmessa()) {
@@ -189,16 +213,22 @@ export function creaCruscotto(ctx) {
       nodo.replaceChildren(el('p', 'wp-pv-error', pvT('errErrore_server')), el('p', 'wp-pv-note', String(err?.message || err)));
       return;
     }
-    const barra = p.voci.length > 1
-      ? con(el('div', 'wp-cr-sguardo'), el('span', 'wp-cr-nota', crT('viewpoint')), scelta(p.voci.map((v) => [v, crT(`p_${v}`)]), pros, cambiaPros, crT('viewpoint')))
-      : null;
     const eroe = con(el('div', `wp-cr-eroe${usataMappa ? ' mappa' : ` ${s.tipo || ''}`}`), usataMappa ? s.figura : null,
-      con(el('div', 'wp-cr-testa'), ...s.testa), usataMappa ? null : con(el('div', 'wp-cr-figura'), s.figura));
+      con(el('div', 'wp-cr-testa'), ...s.testa), usataMappa || !s.figura ? null : con(el('div', 'wp-cr-figura'), s.figura));
     const corpo = con(el('div', 'wp-cr-corpo'), ...s.sezioni);
+    // Alcune schede tengono un campo di ricerca che sopravvive al ridisegno:
+    // rimetterlo nella pagina gli toglierebbe il fuoco a metà parola.
+    const fuoco = nodo.contains(document.activeElement) ? document.activeElement : null;
+    const cursore = fuoco?.selectionStart;
     nodo.replaceChildren(...[
       q.errore() && q.accesso() === null ? con(el('p', 'wp-pv-error', q.errore()), document.createTextNode(' '), legame(pvT('retry'), () => q.ricarica())) : null,
-      barra, eroe, s.sotto || null, corpo,
+      con(el('div', 'wp-cr-capo'), q.testata(), p.voci.length > 1 ? barraSezioni(p.voci, pros) : null),
+      eroe, s.sotto || null, corpo, q.negato(),
     ].filter(Boolean));
+    if (fuoco && nodo.contains(fuoco)) {
+      fuoco.focus({ preventScroll: true });
+      if (cursore != null) try { fuoco.setSelectionRange(cursore, cursore); } catch { /* non è un campo di testo */ }
+    }
     if (!usataMappa && mappa) { mappa.distruggi(); mappa = null; }
     // Aperta da un link, la plancia può arrivare prima della geografia: senza
     // un secondo disegno la mappa resterebbe vuota finché non cambia un dato.
@@ -207,11 +237,11 @@ export function creaCruscotto(ctx) {
   }
 
   return {
-    prospettiva: attiva,
+    prospettiva: attiva, vai: cambiaPros,
     /** Il nodo, ridisegnato solo se è cambiato qualcosa che mostra. */
     render() {
       const q = ctx.quadro(); const t = ctx.tavolo();
-      const f = [q.dati(), q.nemici(), q.accesso(), q.errore(), ctx.ruoli(), t.richieste(), t.battaglie(), ctx.attesa(), document.documentElement.lang];
+      const f = [q.versione(), ctx.ruoli(), t.richieste(), t.battaglie(), ctx.attesa(), document.documentElement.lang];
       if (f.some((x, i) => x !== firma[i]) || !nodo.firstChild) { firma = f; disegna(); }
       return nodo;
     },

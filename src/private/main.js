@@ -47,6 +47,7 @@ import { nzT } from './i18nNazione.js';
 import { opT } from './i18nOperazioni.js';
 import { creaPanoramica } from './panoramica.js';
 import { creaCruscotto } from './cruscotto.js';
+import { scenario } from './scenario.js';
 import { crT } from './i18nCruscotto.js';
 import { getMeId, setMe } from '../shared/me.js';
 
@@ -87,8 +88,10 @@ let attesaChiesta = false;
 // Quale pagina dell'area è aperta. Una preferenza di chi guarda, in
 // localStorage come ogni altra comodità per-browser del tool. Chi non ha mai
 // scelto parte dalla plancia della sua carica.
+// Vale finché la scheda del browser resta aperta: ogni visita parte dalla
+// nazione, sulla sezione della propria carica.
 const SCHEDA_KEY = 'wp_pv_scheda';
-let schedaAttiva = (() => { try { return localStorage.getItem(SCHEDA_KEY) || 'start'; } catch { return 'start'; } })();
+let schedaAttiva = (() => { try { return sessionStorage.getItem(SCHEDA_KEY) || 'start'; } catch { return 'start'; } })();
 
 export async function initPrivateView(container, { authError = null, comeAccount = null } = {}) {
   rootEl = container;
@@ -255,6 +258,7 @@ function disegna() {
 
   if (!IS_LIVE) wrap.appendChild(el('p', 'wp-pv-devnote', pvT('devWarning')));
   rootEl.appendChild(wrap);
+  vestiFondo(wrap.dataset.pros && schedaAttiva === 'start' ? wrap.dataset.pros : null);
 }
 
 /** Una colonna centrata, per i passi del collegamento: si legge e si preme un
@@ -268,7 +272,7 @@ function colonna(...figli) {
 const nazioneAmmessa = () => ruoli?.nazione?.abilitata !== false;
 
 /**
- * Le pagine di chi guarda. La plancia c'è per tutti, anche per chi sta in una
+ * Le pagine di chi guarda. La nazione (`start`, cruscotto.js) c'è per tutti, anche per chi sta in una
  * nazione non abilitata: le restano i dati pubblici. Il permesso vero è il
  * filtro sul server (server/plusApi/nazioni.js), questo è solo l'annuncio.
  *
@@ -279,7 +283,7 @@ const nazioneAmmessa = () => ruoli?.nazione?.abilitata !== false;
  */
 function chiaviSchede() {
   const cap = ruoli?.capacita;
-  const chiavi = nazioneAmmessa() ? ['start', 'nazione', 'operazioni'] : ['start'];
+  const chiavi = nazioneAmmessa() ? ['start', 'operazioni'] : ['start'];
   if (comeAltri || (cap && (cap.chiedePer?.length || cap.approvaPer?.length || cap.gestisceNazione?.length || cap.admin))) chiavi.push('contratti');
   if (account.admin && !comeAltri) chiavi.push('admin');
   return chiavi;
@@ -656,7 +660,10 @@ function creaOTavolo() {
 /** Stessa regola del tavolo: costruito una volta, tiene il suo stato
  *  (dati letti, nemici aperti) fra un ridisegno e l'altro. */
 function creaOQuadro() {
-  if (!quadro) quadro = creaQuadroNazione({ ridisegna: render, lente: () => comeAltri });
+  if (!quadro) quadro = creaQuadroNazione({
+    ridisegna: render, lente: () => comeAltri,
+    vaiSezione: (v) => { if (schedaAttiva !== 'start') vaiScheda('start'); creaOCruscotto().vai(v); },
+  });
   return quadro;
 }
 
@@ -670,13 +677,20 @@ function creaOOperazioni() {
   return operazioni;
 }
 
-/** La plancia: costruita una volta, tiene la mappa e le scelte. */
+/** Il colore di fondo e la scena ai lati della sezione aperta; null altrove. */
+function vestiFondo(pros) {
+  if (pros) rootEl.dataset.fondo = pros; else delete rootEl.dataset.fondo;
+  rootEl.querySelector('.wp-cr-scena')?.remove();
+  if (pros) rootEl.prepend(scenario(pros));
+}
+
+/** La mia nazione, a sezioni: costruita una volta, tiene la mappa e le scelte. */
 function creaOCruscotto() {
   if (!cruscotto) {
     cruscotto = creaCruscotto({
       ruoli: () => ruoli, account: () => account, quadro: creaOQuadro, tavolo: creaOTavolo,
       lente: () => comeAltri, attesa: contrattiInAttesa, nazioneAmmessa,
-      vaiScheda, cambiata: () => { const w = rootEl?.querySelector('.wp-pv'); if (w) w.dataset.pros = cruscotto.prospettiva(); },
+      vaiScheda, cambiata: () => { const w = rootEl?.querySelector('.wp-pv'); if (w) w.dataset.pros = cruscotto.prospettiva(); vestiFondo(cruscotto.prospettiva()); },
     });
   }
   return cruscotto;
@@ -684,7 +698,7 @@ function creaOCruscotto() {
 
 function vaiScheda(k) {
   schedaAttiva = k;
-  try { localStorage.setItem(SCHEDA_KEY, k); } catch { /* resta per questa apertura */ }
+  try { sessionStorage.setItem(SCHEDA_KEY, k); } catch { /* resta per questa apertura */ }
   render();
   rootEl?.scrollTo?.({ top: 0 });
 }
@@ -725,7 +739,7 @@ function azzeraAttesa() { attesaContratti = null; attesaChiesta = false; }
 function areaSchede(chiavi) {
   const frag = document.createDocumentFragment();
   const q = creaOQuadro();
-  if (chiavi.includes('nazione')) q.precarica();
+  if (nazioneAmmessa()) q.precarica();
   if (schedaAttiva === 'start') {
     frag.appendChild(creaOCruscotto().render());
     // Fuori dal perimetro si dice, e si dice perché: senza, chi non trova la
@@ -735,7 +749,6 @@ function areaSchede(chiavi) {
   } else if (schedaAttiva === 'operazioni') frag.appendChild(creaOOperazioni().render());
   else if (schedaAttiva === 'contratti') frag.appendChild(creaOTavolo().render());
   else if (schedaAttiva === 'admin') frag.appendChild(creaOAdmin().render());
-  else frag.appendChild(q.render());
   return frag;
 }
 
@@ -792,8 +805,7 @@ function barraSchede(chiavi) {
   const nav = el('nav', 'wp-pv-schede');
   nav.setAttribute('role', 'tablist');
   const voci = {
-    start: [crT('tab'), crT('tabHint')],
-    nazione: [nzT('natTitle'), null],
+    start: [nzT('natTitle'), crT('tabHint')],
     operazioni: [opT('tab'), opT('tabHint')],
     contratti: [nzT('secContracts'), nzT('secContractsHint')],
     admin: [nzT('secAdmin'), nzT('secAdminHint')],
@@ -815,7 +827,7 @@ function barraSchede(chiavi) {
         b.appendChild(c);
       }
     }
-    if (k === 'nazione') {
+    if (k === 'start') {
       const n = quadro?.nuovi() || 0;
       if (n) b.appendChild(el('span', 'wp-pv-scheda-n wp-pv-scheda-n-allarme', String(n)));
     }

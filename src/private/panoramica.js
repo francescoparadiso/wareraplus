@@ -56,7 +56,7 @@ export function stato({ account, ruoli, accessoNazione }) {
 
   const voci = [];
 
-  voci.push({ id: 'nazione', gruppo: 'area', scheda: 'nazione', motivo: motivoArea });
+  voci.push({ id: 'nazione', gruppo: 'area', scheda: 'start', motivo: motivoArea });
   voci.push({
     id: 'operazioni', gruppo: 'area', scheda: 'operazioni',
     motivo: motivoArea || (accessoNazione === false ? 'needChosen' : null),

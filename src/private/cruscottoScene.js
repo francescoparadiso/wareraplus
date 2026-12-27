@@ -5,14 +5,19 @@
    persona apre la pagina, e per questo ognuna ha una FIGURA diversa in
    cima e non la stessa griglia di numeri con altre etichette:
 
+     stato           la cosa più grave di adesso e sei porte, una per ministero
      difesa          la mappa dei confini: cosa si accende, dove, fra quanto
      economia        il flusso dei soldi: cosa entra nel tesoro e cosa esce
      esteri          il mondo per relazione, con i soldi che si muovono
      interni         i cittadini, uno per uno
      comunicazione   gli articoli, per giorno e per lettori
-     stato           la mappa più sei porte, una per ministero
+     impostazioni    accessi e canali Discord
      comando         le battaglie dove portare l'unità
      cittadino       la propria nazione, coi soli dati pubblici
+
+   ⚠️ UN DATO STA IN UNA SEZIONE SOLA (2026-12-27: plancia e «La mia nazione»
+   erano due pagine con battaglie, nemici, tesoro e voti ripetuti). Le schede
+   del quadro si chiedono per nome con dalQuadro().
 
    Ogni scena riceve `k` (vedi cruscotto.js) e restituisce
    { figura, testa, sezioni }. Non tiene stato: quello che si sceglie
@@ -26,8 +31,7 @@ import { countryAnchor } from '../diplomacy/flowGeometry.js';
 import { crT } from './i18nCruscotto.js';
 import { nzT } from './i18nNazione.js';
 import { pvT } from './i18n.js';
-import { ordinaNemici } from './fronti.js';
-import { leggiAttivazioni, leggiAziendeEstero } from './api.js';
+import { leggiAttivazioni } from './api.js';
 import { nomeNazione, nomeRegione } from './battles.js';
 import { sezPetrolio } from './petrolio.js';
 import {
@@ -128,23 +132,15 @@ function sezBattaglie(k) {
   return sezione('battaglie', crT('sBattles'), box);
 }
 
-function sezNemici(k) {
-  const lista = k.n?.nemici && ordinaNemici(k.n.nemici, k.d);
-  if (!lista) return sezione('nemici', crT('sEnemies'), attesa(k.nemiciErrore ? null : undefined));
-  if (!lista.length) return sezione('nemici', crT('sEnemies'), vuoto(nzT('enemiesNone')));
-  const ore = lista.find((n) => n.potenziale?.finestraOre)?.potenziale.finestraOre || 8;
-  const riga = (n, nome) => [
-    { v: nomeNazione(n.id || k.cid) || '', n: nome },
-    { v: n.pillole?.buff ?? -1, n: num(n.pillole?.buff) },
-    { v: n.pillole?.pulito ?? -1, n: num(n.pillole?.pulito) },
-    { v: n.potenziale?.scenari?.adesso?.finestra ?? -1, n: compatto(n.potenziale?.scenari?.adesso?.finestra) },
-    { v: n.osservato?.piccoOra?.d ?? -1, n: compatto(n.osservato?.piccoOra?.d) },
-  ];
-  const righe = lista.map((n) => riga(n, paese(n.id)));
-  if (k.n.noi) righe.push(riga(k.n.noi, con(el('span', 'wp-cr-paese noi'), bandiera(k.cid), el('strong', null, crT('us')))));
-  return sezione('nemici', crT('sEnemies'), tabella(
-    [[crT('cNation')], [crT('cPilled'), 1], [crT('cClean'), 1], [crT('cPot', { h: ore }), 1], [crT('cPeak'), 1]], righe,
-    { onRiga: (i) => k.vaiNazione('fronte', lista[i]?.id || null) }));
+/** Una scheda del quadro (nazione.js) vestita da sezione della pagina: stesso
+ *  titolo delle altre, quindi si chiude e si sposta come loro. Il titolo tolto
+ *  resta scritto sul nodo, perché alcune schede sopravvivono ai ridisegni. */
+function dalQuadro(k, nome, larga = false) {
+  const n = k.scheda(nome);
+  if (!n) return null;
+  const h = n.querySelector('.wp-pv-h2');
+  if (h) { n.dataset.titolo = h.textContent; h.remove(); }
+  return sezione(`q-${nome}`, n.dataset.titolo || nome, n, { larga });
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -428,29 +424,11 @@ const legendaMappa = () => legenda([
 
 export function difesa(k) {
   const t = teatro(k);
-  const righe = t.accensioni.map((x) => [
-    con(el('span', 'wp-cr-paese'), segnoDifesa(x.tipo), el('span', null, nomeDifesa(x.tipo, x.livello))),
-    x.regione.nome, { v: nomeNazione(x.regione.ownerId) || '', n: paese(x.regione.ownerId) }, segnoRelazione(x.regione.rel),
-    { v: x.attivoDal, n: con(el('span'), el('strong', null, restano(x.attivoDal)), el('span', 'wp-cr-nota', ` ${quando(x.attivoDal)}`)) },
-  ]);
-  const accese = sezione('accensioni', crT('sPending'), righe.length
-    ? tabella([[crT('cWork')], [crT('sRegions')], [crT('cNation')], [crT('sRelations')], [crT('sPending'), 1]], righe, { onRiga: (i) => k.scegli(t.accensioni[i].regione.id, true) })
-    : vuoto(t.attesa ? crT('loading') : t.assente ? crT('noData') : crT('pendingNone')), { larga: true });
-
-  const proprie = k.d.confini?.proprie || [];
-  const accesi = proprie.filter((r) => ['active', 'pending'].includes(r.difese?.bunker?.stato));
-  const celle = el('div', 'wp-cr-difese');
-  for (const r of [...proprie].sort((a, b) => Number(accesi.includes(b)) - Number(accesi.includes(a)) || a.nome.localeCompare(b.nome))) {
-    const s = (tipo) => { const x = r.difese?.[tipo]; return con(el('span', `wp-cr-difesa nostra ${x?.livello ? x.stato : 'assente'}`), segnoDifesa(tipo), el('b', null, x?.livello ? String(x.livello) : '')); };
-    con(celle, con(legame('', () => k.scegli(r.id, true), 'wp-cr-difese-r'), el('span', null, r.nome), s('bunker'), s('base')));
-  }
-  const spese = k.d.guerra?.spese?.giorni || [];
   return {
     figura: mappaTeatro(k, t), testa: [...testaDifesa(k, t), comandiMappa(k), legendaMappa()], sotto: striscia(k, t),
     sezioni: [
-      accese, sezBattaglie(k), sezPetrolio(k), sezNemici(k),
-      sezione('difese', crT('sDefences'), celle, { nota: crT('defSummary', { on: accesi.length, n: proprie.length }) }),
-      sezione('spese', crT('sWarSpend'), spese.length ? [colonne(spese.map((g) => ({ t: Date.parse(`${g.giorno}T12:00:00Z`), parti: [g.taglie, g.contratti] })), { nomi: [crT('bounties'), crT('contracts')] }), legenda([['serie-0', crT('bounties')], ['serie-1', crT('contracts')]])] : attesa(null)),
+      dalQuadro(k, 'allarmi', true), dalQuadro(k, 'nemici', true), sezBattaglie(k), dalQuadro(k, 'guerra'),
+      dalQuadro(k, 'militari', true), dalQuadro(k, 'forza', true), dalQuadro(k, 'regioni', true), dalQuadro(k, 'unita'),
     ],
   };
 }
@@ -542,10 +520,9 @@ export function economia(k) {
   const don = k.leggi(`don:${k.cid}`, async () => (await import('../nations/api.js')).fetchDonations(k.cid, 30));
   const chi = k.leggi(`top:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=30&limit=20`));
   const conf = k.leggi('donPaesi', async () => (await import('../nations/api.js')).fetchDonationsByCountry(30));
-  const est = k.leggi(`estero:${k.cid}`, () => leggiAziendeEstero(k.lente()));
   const totE = f ? f.entra.reduce((s, [, v]) => s + (v || 0), 0) : 0;
 
-  const sez = [sezPetrolio(k), sezTesoro(k)];
+  const sez = [dalQuadro(k, 'economia', true), sezTesoro(k), sezPetrolio(k)];
   if (don) {
     const giorni = don.daily.map((r) => ({ t: Date.parse(`${r[0]}T12:00:00Z`), parti: [r[1] || 0, r[2] || 0] }));
     sez.push(sezione('donazioni', crT('sDonations'), [colonne(giorni, { nomi: [crT('toTreasury'), crT('toUnits')], H: 220 }), legenda([['serie-0', crT('toTreasury')], ['serie-1', crT('toUnits')]])]));
@@ -570,9 +547,7 @@ export function economia(k) {
         { nota: io >= 0 ? crT('rankOf', { r: io + 1, n: righe.length }) : null }));
     }
   }
-  sez.push(sezPartner(k));
-  const lv = est?.lavoro;
-  if (lv) sez.push(sezione('estero', crT('sAbroad'), [el('p', 'wp-cr-testo', crT('abroadBody', { n: num(est.giocatori?.length), w: compatto(lv.salariGiorno), t: compatto(lv.tasseGiorno) })), legame(crT('seeAll'), () => k.vaiNazione('persone'))]));
+  sez.push(sezPartner(k), dalQuadro(k, 'bonifici'), dalQuadro(k, 'estero', true));
 
   const p = f?.entra[1][1] != null && totE ? percento(f.entra[1][1] / totE) : null;
   return {
@@ -640,7 +615,6 @@ export function esteri(k) {
     sezioni: [
       sezione('relazioni', crT('sRelations'), rel),
       sezione('accordi', crT('sPacts'), archivio ? (patti.length ? tabella([[crT('sPacts')], [crT('cNation')], ['', 1]], patti.map(({ a, altri }) => [a.titolo || '—', con(el('span', 'wp-cr-gettoni'), ...altri.slice(0, 4).map(paese), altri.length > 4 ? el('span', 'wp-cr-nota', `+${altri.length - 4}`) : null), { v: a.fine || 9e15, n: a.fine ? relativo(a.fine) : crT('noEnd') }]), { onRiga: () => k.accordi() }) : vuoto(crT('brNoPacts'))) : attesa(archivio), { azione: legame(crT('seeAll'), () => k.accordi()) }),
-      sezPartner(k),
       membri.length ? sezione('alleanza', state.allianceMap?.get(noi.allianceId)?.name || crT('sAlliance'), tabella([[crT('cNation')], [crT('cActive'), 1], [crT('cWeekDmg'), 1], [crT('flTreasury'), 1]],
         membri.sort((a, b) => val(b, 'weeklyCountryDamages') - val(a, 'weeklyCountryDamages')).map((n) => [{ v: n.name, n: paese(n._id) }, ...['countryActivePopulation', 'weeklyCountryDamages', 'countryWealth'].map((c) => ({ v: val(n, c), n: compatto(val(n, c)) }))]), { onRiga: (i) => k.nazione(membri[i]._id) })) : null,
     ],
@@ -751,9 +725,11 @@ export function interni(k) {
       el('p', 'wp-cr-nota', crT(don === null ? 'apNoteNo' : 'apNote')),
     ],
     sezioni: [
+      dalQuadro(k, 'popolo', true),
       sezione('movimenti', crT('sMoves'), mov ? con(el('div', 'wp-cr-due'), movim(crT('arrivals'), mov.arrivals, 'from'), movim(crT('departures'), mov.departures, 'to')) : attesa(mov), { larga: true }),
-      sezione('regioni', crT('sRegions'), tabella([[crT('sRegions')], [crT('cDev'), 1], [crT('cResist'), 1]], reg.map((r) => [r.nome, { v: r.sviluppo, n: num(r.sviluppo) }, { v: r.resistenzaMax ? r.resistenza / r.resistenzaMax : 0, n: r.resistenzaMax ? percento(r.resistenza / r.resistenzaMax) : '—' }]))),
-      sezVoti(k),
+      dalQuadro(k, 'livelli', true), dalQuadro(k, 'top'),
+      sezione('regioni', crT('sRegions'), tabella([[crT('sRegions')], [crT('cDev'), 1], [nzT('deposit')]], reg.map((r) => [r.nome, { v: r.sviluppo, n: num(r.sviluppo) }, r.giacimento ? `${r.giacimento.tipo}${r.giacimento.bonus ? ` +${r.giacimento.bonus}%` : ''}` : '—']))),
+      dalQuadro(k, 'governo'), dalQuadro(k, 'elezioni'), sezVoti(k),
     ],
   };
 }
@@ -826,45 +802,90 @@ export function comunicazione(k) {
     sezioni: [
       sezLetti(k, art),
       sezione('autori', crT('sAuthors'), autori.size ? barre([...autori.values()].sort((a, b) => b.v - a.v).slice(0, 10).map((x) => ({ chi: persona(art.users?.[x.a.author]?.[1], k.autore(x.a)), v: x.v, tip: `${k.autore(x.a)}\n${crT('articlesN')}\t${num(x.n)}\n${crT('views')}\t${num(x.v)}` })), { formato: num }) : attesa(art)),
-      sezVoti(k),
     ],
   };
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  Tutto — presidente, vice, consiglieri
+//  Situazione — presidente, vice, consiglieri
 // ═══════════════════════════════════════════════════════════════════
+
+/** La forma di una serie, senza assi: la porta di un ministero. */
+function forma(valori, aBarre = false) {
+  const v = (valori || []).filter((x) => Number.isFinite(x));
+  if (v.length < 2) return null;
+  const s = svg('svg', { viewBox: '0 0 100 40', preserveAspectRatio: 'none', class: 'wp-cr-forma', 'aria-hidden': 'true' });
+  const hi = Math.max(...v); const lo = aBarre ? 0 : Math.min(...v); const y = (x) => 38 - ((x - lo) / ((hi - lo) || 1)) * 34;
+  if (aBarre) v.forEach((x, i) => svg('rect', { x: (i / v.length) * 100 + 0.8, width: 100 / v.length - 1.6, y: x ? y(x) : 37, height: x ? 40 - y(x) : 3 }, s));
+  else {
+    const pti = v.map((x, i) => `${((i / (v.length - 1)) * 100).toFixed(2)},${y(x).toFixed(2)}`).join(' ');
+    svg('polygon', { points: `0,40 ${pti} 100,40` }, s); svg('polyline', { points: pti }, s);
+  }
+  return s;
+}
+/** Quanti al giorno, ultimi 14 giorni. */
+const alGiorno = (quandi) => {
+  const g = Array(14).fill(0); const oggi = Math.floor(Date.now() / G);
+  for (const at of quandi) { const i = 13 - (oggi - Math.floor(at / G)); if (i >= 0 && i < 14) g[i]++; }
+  return g;
+};
 
 function porte(k, t) {
   const d = k.d; const art = leggiArt(k);
   const attesaFirma = k.contrattiInAttesa();
   const minacce = t.accensioni.filter((x) => !AMICO.has(x.regione.rel)).length;
+  const guerre = (state.nationMap?.get(k.cid)?.warsWith || []).filter((id) => nomeNazione(id));
   const min = (carica) => (d.governo?.cariche || []).find((c) => c.carica === carica)?.persona?.nome || null;
-  const porta = (nome, valore, testo, clic, chi, cls = '') => con(legame('', clic, `wp-cr-porta ${cls}`), el('span', 'wp-cr-porta-n', nome), el('strong', null, valore), el('span', 'wp-cr-porta-t', testo), chi ? el('span', 'wp-cr-nota', chi) : null);
+  const porta = (cls, nome, valore, testo, clic, figura, chi) => con(legame('', clic, `wp-cr-porta wp-cr-c-${cls}`),
+    con(el('span', 'wp-cr-porta-testa'), el('span', 'wp-cr-porta-n', nome), chi ? el('span', 'wp-cr-nota', chi) : null),
+    el('strong', null, valore), el('span', 'wp-cr-porta-t', testo), figura);
+  const b = (d.battaglie || [])[0];
+  const delta = d.storico?.tesoro7g != null ? d.paese.tesoro - d.storico.tesoro7g : d.variazioni?.tesoro?.delta;
+  const bandiere = con(el('span', 'wp-cr-porta-bandiere'), ...guerre.slice(0, 6).map((id) => bandiera(id)));
   return con(el('div', 'wp-cr-porte'),
-    porta(crT('p_difesa'), num(minacce), crT('sPending').toLocaleLowerCase(), () => k.vaiPros('difesa'), min('minOfDefense'), 'difesa'),
-    porta(crT('p_economia'), compatto(d.paese.tesoro), `${conSegno(d.storico?.tesoro7g != null ? d.paese.tesoro - d.storico.tesoro7g : d.variazioni?.tesoro?.delta)}`, () => k.vaiPros('economia'), min('minOfEconomy'), 'economia'),
-    porta(crT('p_esteri'), num((state.nationMap?.get(k.cid)?.warsWith || []).length), nzT('rel_guerra'), () => k.vaiPros('esteri'), min('minOfForeignAffairs'), 'esteri'),
-    porta(crT('p_interni'), num(d.paese.popolazioneAttiva?.valore), crT('cActive').toLocaleLowerCase(), () => k.vaiPros('interni'), min('minOfInterior'), 'interni'),
-    porta(crT('p_comunicazione'), art ? num(art.items.length) : '…', crT('articlesN').toLocaleLowerCase(), () => k.vaiPros('comunicazione'), min('minOfCommunication'), 'comunicazione'),
-    porta(crT('contracts'), num(attesaFirma || 0), nzT('secWaiting'), () => k.vaiScheda('contratti'), null, attesaFirma ? 'viva' : ''));
+    porta('difesa', crT('p_difesa'), num(minacce), b ? crT('brBattle', { r: b.regione, a: num(b.punti?.noi), b: num(b.punti?.loro) }) : crT('sPending'), () => k.vaiPros('difesa'),
+      forma(alGiorno(t.eventi.filter((e) => e.evento === 'attivazione').map((e) => e.at)), true), min('minOfDefense')),
+    porta('economia', crT('p_economia'), compatto(d.paese.tesoro), delta != null ? `${crT('flTreasury')}, ${conSegno(delta)} ${nzT('in7d')}` : crT('flTreasury'), () => k.vaiPros('economia'),
+      forma((d.storico?.tesoro || []).map((x) => x.v)), min('minOfEconomy')),
+    porta('esteri', crT('p_esteri'), num(guerre.length), guerre.length ? crT('brWars', { n: guerre.slice(0, 3).map(nomeNazione).join(', ') + (guerre.length > 3 ? '…' : '') }) : crT('brPeace'), () => k.vaiPros('esteri'), bandiere, min('minOfForeignAffairs')),
+    porta('interni', crT('p_interni'), num(d.paese.popolazioneAttiva?.valore), crT('cActive'), () => k.vaiPros('interni'),
+      forma((d.storico?.popolazione || []).map((x) => x.v)), min('minOfInterior')),
+    porta('comunicazione', crT('p_comunicazione'), art ? num(art.items.length) : art === null ? '—' : '…', crT('articlesN'), () => k.vaiPros('comunicazione'),
+      forma(alGiorno((art?.items || []).map((a) => a.pub)), true), min('minOfCommunication')),
+    porta(`contratti${attesaFirma ? ' viva' : ''}`, crT('contracts'), num(attesaFirma || 0), nzT('secWaiting'), () => k.vaiScheda('contratti'), null, null));
 }
 
 function sezDecisioni(k) {
   const voci = [];
   const v = (testo, n, clic) => { if (!n) return; const b = con(el('button', 'wp-cr-voce viva'), el('span', null, testo), el('strong', null, num(n))); b.type = 'button'; b.addEventListener('click', clic); voci.push(b); };
   v(crT('decContracts'), k.contrattiInAttesa(), () => k.vaiScheda('contratti'));
-  v(crT('decAlerts'), k.allarmi(), () => k.vaiPros('difesa'));
   v(crT('decVotes'), (k.votazioni()?.votazioni || []).filter((x) => x.stato === 'aperta').length, () => k.politica(true));
+  for (const x of k.d.elezioni?.inCorso || []) voci.push(con(el('div', 'wp-cr-voce viva'), el('span', null, crT(x.tipo === 'president' ? 'vPres' : 'vCong')), legame(crT('voteOpen', { when: quando(x.fine) }), () => k.politica())));
+  for (const x of k.daFare()) voci.push(con(el('div', `wp-cr-voce wp-pv-nz-liv-${x.livello}`), con(el('span', 'wp-cr-da-fare'), el('i', 'wp-pv-nz-pallino'), el('span', null, x.testo)), x.azione ? legame(...x.azione) : null));
   return sezione('decisioni', crT('sDecide'), voci.length ? con(el('div', 'wp-cr-voci'), ...voci) : vuoto(crT('decNone')));
 }
 
+/** In cima la cosa più grave di adesso (sintesi() in nazione.js), poi le sei
+ *  porte. Niente mappa e niente tabelle: quelle stanno ognuna nella sua. */
 export function stato(k) {
-  const t = teatro(k);
+  const [prima, ...altre] = k.sintesi();
   return {
-    figura: mappaTeatro(k, t), testa: [...testaDifesa(k, t), comandiMappa(k), legendaMappa()], sotto: porte(k, t),
-    sezioni: [sezDecisioni(k), sezVoti(k), sezTesoro(k), sezBattaglie(k), sezNemici(k)],
+    tipo: 'situazione', figura: porte(k, teatro(k)),
+    testa: [
+      ...frase(prima ? prima.titolo : nzT('nowAllClear'), prima?.testo),
+      prima?.vai ? legame(nzT('frontDetails'), prima.vai) : null,
+      altre.length ? con(el('div', 'wp-cr-anche'), ...altre.slice(0, 3).map((v) => {
+        const b = con(el('button', `wp-cr-anche-riga wp-pv-nz-liv-${v.livello}`), el('i', 'wp-pv-nz-pallino'), el('span', null, v.titolo));
+        b.type = 'button'; b.addEventListener('click', v.vai); return b;
+      })) : null,
+    ],
+    sezioni: [sezDecisioni(k), dalQuadro(k, 'classifiche')],
   };
+}
+
+/** Accessi e canali Discord: servono una volta, e non hanno una figura. */
+export function impostazioni(k) {
+  return { tipo: 'piana', testa: frase(nzT('viewSettings')), figura: null, sezioni: [con(el('div', 'wp-cr-sez larga'), k.scheda('impostazioni'))] };
 }
 
 // ═══════════════════════════════════════════════════════════════════

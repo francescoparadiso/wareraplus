@@ -788,7 +788,7 @@ amministrazione restano identici. Tre cose da sapere prima di crederla rotta:
   (stesso blocco), MAI dal campo `allies`, fossile del 10 giugno: l'Italia
   vi ha ancora la Francia, con cui è in guerra.
 
-Le **Aziende all'estero** (scheda Persone di "La mia nazione", dal
+Le **Aziende all'estero** (sezione Economia di "La mia nazione", dal
 2026-10-26: cittadini con aziende in regioni di altre nazioni) dipendono da
 DUE redeploy: cache-server (`/company-abroad`, scritto dal giro notturno di
 `companyCensus.js`) e warera-plus-api (`/nazione/aziende-estero`). Dopo i
@@ -825,16 +825,21 @@ redeploy di **warera-plus-api** con `BOT_TOKEN` in `/etc/warera/warera-plus-api.
   ⚠️ Se un altro bot dello stesso processo fa `commands.set([...])` cancella
   `/contract-desk`. Vedi `server/discordBot/README.md`.
 
-La **plancia** dell'area riservata (`src/private/cruscotto*.js`, `petrolio.js`, dal
-2026-12-27) è la prima pagina, diversa per carica: il presidente vede tutto, la difesa la
-mappa di bunker e basi in accensione, l'economia tesoro e donazioni, e così gli altri.
-Dipende da DUE redeploy: **warera-plus-api** (`/nazione/attivazioni` per la mappa, `/tag`)
-e **cache-server** (`/top-donors`: i primi donatori, e con `names=0` le donazioni sotto i gruppi di cittadini
-della scena Interni); senza, la sezione dice che il dato non
-c'è e il resto funziona. Tre cose da sapere:
+**La mia nazione è una pagina sola a sezioni** (`src/private/cruscotto*.js`, `nazione.js`,
+`scenario.js`, `petrolio.js`): il 2026-12-27 la plancia e la vecchia scheda sono state fuse, perché
+si confondevano e ripetevano gli stessi numeri. Si apre sulla sezione della propria carica (difesa,
+economia, esteri, interni, comunicazione; il presidente su Situazione) e tiene l'ultima scelta in
+`sessionStorage`, quindi una visita nuova riparte dalla carica. Dipende da DUE redeploy:
+**warera-plus-api** (`/nazione/attivazioni` per la mappa, `/tag`) e **cache-server** (`/top-donors`:
+i primi donatori, e con `names=0` le donazioni sotto i gruppi di cittadini); senza, la sezione dice
+che il dato non c'è e il resto funziona. Cosa sapere:
 
-- le scene non danno permessi: mostrano ciò che la persona può già aprire, e «Guarda da»
-  cambia solo l'ordine e la scelta delle sezioni;
+- **ogni dato sta in UNA sezione sola**: aggiungendone uno si sceglie dove, non si ripete. In
+  Situazione vanno solo la cosa più seria di adesso, le porte verso le sezioni e ciò che aspetta te;
+- ogni sezione ha il suo **sfondo e i suoi disegni ai lati** (giallo Economia, rosso Difesa…):
+  colori in `#wp-private-root[data-fondo=…]`, disegni in `scenario.js`. In Difesa l'accento resta
+  ambra, perché il rosso dei territori vuol dire «ostile»;
+- le sezioni non danno permessi: mostrano ciò che la persona può già aprire;
 - i **nemici** si ordinano per guerra combattuta (battaglie e danno di 7 giorni,
   `src/private/fronti.js`), non per pillati: la Germania con 118 pillati e nessuna battaglia
   da settimane stava davanti all'Egitto. ⚠️ Un tetto basso sugli eventi dei confini

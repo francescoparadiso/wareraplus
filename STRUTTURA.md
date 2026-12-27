@@ -1110,18 +1110,21 @@ wareraPlus/
     ├── private/                  ← NUOVO — Area riservata (login Discord + personaggio
     │   │                            verificato). Parla SOLO con warera-plus-api
     │   │                            (server/plusApi/, processo separato, vedi il suo README).
-    │   ├── main.js              ← la vista (dal 2026-12-27): schede in alto (Plancia, La mia
-    │   │                          nazione, Operazioni, Contratti, Amministrazione) e il
-    │   │                          profilo in un menu a destra. Una scheda chiusa non carica
-    │   │                          niente; Contratti mostra quante richieste aspettano la firma.
-    │   ├── cruscotto.js         ← NUOVO (2026-12-27) — la PLANCIA: la prima pagina, diversa per
-    │   │                          carica. Qui i dati (letti una volta, tenuti per scena) e la
-    │   │                          scelta della scena; «Guarda da» cambia punto di vista e
-    │   │                          mostra solo scene che chi guarda può già aprire.
-    │   ├── cruscottoScene.js    ← le scene: tutto (presidente), difesa (mappa, linea del tempo
-    │   │                          di bunker e basi, forze, battaglie), economia (tesoro, flussi,
-    │   │                          donatori, petrolio), esteri, interni, comunicazione, comando
-    │   │                          unità, cittadino/congresso.
+    │   ├── main.js             ← la vista (dal 2026-12-27): schede in alto (La mia nazione,
+    │   │                          Operazioni, Contratti, Amministrazione) e il profilo in un menu a
+    │   │                          destra. Una scheda chiusa non carica niente. `vestiFondo` mette il
+    │   │                          colore e la scena della sezione aperta (`data-fondo` sul root).
+    │   ├── cruscotto.js        ← NUOVO (2026-12-27) — «La mia nazione»: la cornice della pagina
+    │   │                          unica (la plancia e la vecchia scheda fuse). Barra delle sezioni,
+    │   │                          sezione d'apertura secondo la carica, scelta tenuta in
+    │   │                          sessionStorage, letture tenute per sezione.
+    │   ├── cruscottoScene.js   ← le sezioni: Situazione (la cosa più seria di adesso e sei
+    │   │                          porte verso le altre), Difesa, Economia, Esteri, Interni,
+    │   │                          Comunicazione, Comando unità, Impostazioni, e quella di chi non
+    │   │                          ha accesso. ⚠️ Ogni dato sta in UNA sezione sola.
+    │   ├── scenario.js         ← NUOVO (2026-12-27) — i disegni ai lati, uno per sezione (SVG
+    │   │                          nel codice, una tinta sola). I colori stanno in
+    │   │                          privateCruscotto.css, `#wp-private-root[data-fondo=…]`.
     │   ├── cruscottoMappa.js    ← la mappa della plancia: SVG sulla geometria già in memoria
     │   │                          (`state.baseGeoJSON`), non una seconda MapLibre. Basi e
     │   │                          bunker accesi, in accensione (anello = quanto manca), spenti;
@@ -1134,23 +1137,15 @@ wareraPlus/
     │   │                          pubblico, quindi niente «finisce fra X».
     │   ├── i18nCruscotto.js     ← dizionario (10 lingue) di plancia e petrolio
     │   ├── i18nTavolo.js        ← dizionario (10 lingue) della pagina contratti nuova
-    │   ├── nazione.js           ← NUOVO — "La mia nazione". Dal 2026-10-15 a SEI SCHEDE
-    │   │                          interne sotto una testata fissa (nazione, ora della lettura,
-    │   │                          guerre / battaglie / allarmi nuovi): ADESSO (una frase sola
-    │   │                          scelta da sintesi() — regola e soglie scritte lì —, quattro
-    │   │                          numeri, chi ci minaccia, confini 24 h, cose da fare), FRONTE
-    │   │                          (una riga per nemico che si apre su pillole, potenziale,
-    │   │                          battaglie contro di lui, sue regioni al confine e suoi cambi;
-    │   │                          poi forza, battaglie + 48 ore, allarmi, regioni, guerra 30 gg),
-    │   │                          NAZIONE (numeri in tre gruppi con mini-curva, 14 giorni,
-    │   │                          classifiche, bonifici), PERSONE, POLITICA, IMPOSTAZIONI
-    │   │                          (canali Discord, accessi). Colori di stato a tre livelli
-    │   │                          (alto/medio/ok, `--liv` in private.css). Grafici in SVG a
-    │   │                          mano. Dati da /nazione e /nazione/nemici: nessuna chiamata nuova.
-    │   │                          In PERSONE, dal 2026-10-26, "Aziende all'estero" (cittadini con
-    │   │                          aziende in regioni di altre nazioni) da /nazione/aziende-estero.
+    │   ├── nazione.js          ← i dati di «La mia nazione» (/nazione, /nazione/nemici,
+    │   │                          /nazione/aziende-estero) e le schede che ci si costruiscono
+    │   │                          sopra, date per nome (`scheda('nemici')`, `scheda('regioni')`…).
+    │   │                          Non è più una pagina: dove va ogni scheda lo decide
+    │   │                          cruscottoScene.js. `sintesi()` sceglie la frase di apertura,
+    │   │                          con le soglie scritte lì; `daFare()` le cose in attesa.
+    │   │                          Grafici in SVG a mano.
     │   ├── fronti.js            ← quale guerra conta adesso: battaglie e danno degli ultimi 7
-    │   │                          giorni, non i pillati. Ordina i nemici in «Adesso», Fronte e plancia.
+    │   │                          giorni, non i pillati. Ordina i nemici ovunque compaiano.
     │   ├── panoramica.js        ← NUOVO (2026-10-30) — "Cosa puoi fare": prima pagina dopo il
     │   │                          login. Una card per funzione (nazione, operazioni, contratti,
     │   │                          amministrazione + Bilancio unità, Accordi, Votazioni) con

@@ -12,22 +12,84 @@
 body.light-theme .wp-pv { --cr-amica: #3b5bdb; --cr-terra: #dde3eb; --cr-bordo: #f8fafc; --cr-griglia: rgba(20, 30, 45, .05); --cr-nome: #2b3442; }
 
 .wp-pv[data-pros] { --wp-ov-accent: var(--pv-accent); --pv-accent-soft: color-mix(in srgb, var(--pv-accent) 14%, transparent); }
-.wp-pv[data-pros="stato"] { --pv-accent: #e2c97e; }
+.wp-pv[data-pros="stato"] { --pv-accent: #a9c1e6; }
 .wp-pv[data-pros="difesa"] { --pv-accent: #ffb02e; }
-.wp-pv[data-pros="economia"] { --pv-accent: #46d68a; }
+.wp-pv[data-pros="economia"] { --pv-accent: #ffd34d; }
+.wp-pv[data-pros="impostazioni"] { --pv-accent: #b4bfcc; }
 .wp-pv[data-pros="esteri"] { --pv-accent: #35d6e6; }
 .wp-pv[data-pros="interni"] { --pv-accent: #b08cff; }
 .wp-pv[data-pros="comunicazione"] { --pv-accent: #ff7ab8; }
 .wp-pv[data-pros="comando"] { --pv-accent: #b5d15c; }
 .wp-pv[data-pros="cittadino"] { --pv-accent: #3fd0b8; }
-body.light-theme .wp-pv[data-pros="stato"] { --pv-accent: #7a6320; }
+body.light-theme .wp-pv[data-pros="stato"] { --pv-accent: #35557f; }
 body.light-theme .wp-pv[data-pros="difesa"] { --pv-accent: #945400; }
-body.light-theme .wp-pv[data-pros="economia"] { --pv-accent: #147a45; }
+body.light-theme .wp-pv[data-pros="economia"] { --pv-accent: #765800; }
+body.light-theme .wp-pv[data-pros="impostazioni"] { --pv-accent: #4a5563; }
 body.light-theme .wp-pv[data-pros="esteri"] { --pv-accent: #0b7285; }
 body.light-theme .wp-pv[data-pros="interni"] { --pv-accent: #6941c6; }
 body.light-theme .wp-pv[data-pros="comunicazione"] { --pv-accent: #b3246b; }
 body.light-theme .wp-pv[data-pros="comando"] { --pv-accent: #55701a; }
 body.light-theme .wp-pv[data-pros="cittadino"] { --pv-accent: #0f766e; }
+
+/* ── Il fondo e la scena della sezione (scenario.js) ──────────────
+   ⚠️ Si tinge `--ins-bg`, non un velo sopra: le sfumature della mappa e gli
+   anelli dei segni lo usano come fondo pieno, e con un velo si vedrebbero i
+   rettangoli. In Difesa il fondo è rosso ma scuro e smorto: il rosso acceso
+   resta di chi ci è ostile, e noi siamo in ambra. */
+#wp-private-root { position: relative; }
+#wp-private-root[data-fondo] {
+  --fondo: #5d86c4; --quanto: 15%; --lati: 30%;
+  --base: #0d1117;
+  --ins-bg: color-mix(in srgb, var(--fondo) var(--quanto), var(--base));
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--fondo) var(--lati), transparent), transparent 24% 76%, color-mix(in srgb, var(--fondo) var(--lati), transparent)) fixed,
+    var(--ins-bg);
+}
+#wp-private-root[data-fondo="difesa"] { --fondo: #d3262f; --quanto: 17%; --lati: 34%; }
+#wp-private-root[data-fondo="economia"] { --fondo: #f2b705; --quanto: 17%; --lati: 32%; }
+#wp-private-root[data-fondo="esteri"] { --fondo: #12a5c4; }
+#wp-private-root[data-fondo="interni"] { --fondo: #7f56ee; --quanto: 17%; }
+#wp-private-root[data-fondo="comunicazione"] { --fondo: #e03c8e; }
+#wp-private-root[data-fondo="comando"] { --fondo: #86a02f; }
+#wp-private-root[data-fondo="cittadino"] { --fondo: #15a08b; }
+#wp-private-root[data-fondo="impostazioni"] { --fondo: #7b8794; --lati: 18%; }
+body.light-theme #wp-private-root[data-fondo] { --base: #f7f8fa; --quanto: 13%; --lati: 26%; }
+body.light-theme #wp-private-root[data-fondo="economia"] { --quanto: 19%; --lati: 40%; }
+
+.wp-cr-scena { position: sticky; top: 0; height: 0; z-index: 0; pointer-events: none; }
+.wp-cr-scena > div { position: absolute; inset: 0 0 auto; height: calc(100dvh - 48px); overflow: hidden; color: color-mix(in srgb, var(--fondo) 72%, #fff); }
+body.light-theme .wp-cr-scena > div { color: color-mix(in srgb, var(--fondo) 74%, #000); }
+.wp-cr-scena svg { position: absolute; bottom: 0; height: 100%; width: clamp(230px, 24vw, 460px); opacity: .62; }
+.wp-cr-scena .sx { left: 0; -webkit-mask-image: linear-gradient(90deg, #000 36%, transparent 84%); mask-image: linear-gradient(90deg, #000 36%, transparent 84%); }
+.wp-cr-scena .dx { right: 0; -webkit-mask-image: linear-gradient(270deg, #000 36%, transparent 84%); mask-image: linear-gradient(270deg, #000 36%, transparent 84%); }
+#wp-private-root[data-fondo] > .wp-pv { position: relative; z-index: 1; --cr-terra: color-mix(in srgb, var(--fondo) 22%, #242d3a); --cr-bordo: color-mix(in srgb, var(--fondo) 12%, #0a0d13); --pv-ink-soft: color-mix(in srgb, #e6edf3 70%, var(--ins-bg)); }
+body.light-theme #wp-private-root[data-fondo] > .wp-pv { --cr-terra: color-mix(in srgb, var(--fondo) 14%, #dde3eb); --cr-bordo: #f8fafc; --pv-ink-soft: color-mix(in srgb, #1c2430 78%, var(--ins-bg)); }
+/* Sugli schermi larghi la pagina si stringe e lascia ai lati la sua scena. */
+@media (min-width: 1200px) { #wp-private-root[data-fondo] > .wp-pv { max-width: min(1360px, 100% - 17vw); }
+  /* Il testo non si legge sopra un disegno: dietro la pagina il fondo torna pieno. */
+  #wp-private-root[data-fondo] > .wp-pv::before { content: ''; position: absolute; inset: 0 -30px; z-index: -1; background: linear-gradient(90deg, transparent, var(--ins-bg) 70px calc(100% - 70px), transparent); }
+}
+/* Dove la pagina arriva ai bordi il disegno le sta sotto: resta un'ombra. */
+@media (max-width: 1199px) { .wp-cr-scena svg { opacity: .2; } }
+@media (max-width: 700px) { .wp-cr-scena .sx { display: none; } .wp-cr-scena svg { width: 78vw; opacity: .16; } }
+
+/* I colori delle sezioni, per la barra e per le porte. */
+.wp-cr-c-stato { --c: #a9c1e6; } .wp-cr-c-difesa { --c: #ff7068; } .wp-cr-c-economia { --c: #ffd34d; } .wp-cr-c-esteri { --c: #35d6e6; }
+.wp-cr-c-interni { --c: #b9a0ff; } .wp-cr-c-comunicazione { --c: #ff8ac1; } .wp-cr-c-comando { --c: #b5d15c; } .wp-cr-c-impostazioni { --c: #b4bfcc; } .wp-cr-c-contratti { --c: #c9b6ff; }
+body.light-theme .wp-cr-c-stato { --c: #35557f; } body.light-theme .wp-cr-c-difesa { --c: #b3161f; } body.light-theme .wp-cr-c-economia { --c: #765800; } body.light-theme .wp-cr-c-esteri { --c: #0b6677; }
+body.light-theme .wp-cr-c-interni { --c: #5f38bd; } body.light-theme .wp-cr-c-comunicazione { --c: #a81f63; } body.light-theme .wp-cr-c-comando { --c: #4d6617; } body.light-theme .wp-cr-c-impostazioni { --c: #4a5563; } body.light-theme .wp-cr-c-contratti { --c: #6e42c1; }
+
+/* ── Testa della pagina: la nazione e le sezioni ──────────────── */
+.wp-cr-capo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 28px; padding: 16px 0 4px; }
+.wp-cr-capo .wp-pv-nz-testata { margin: 0; gap: 6px 14px; }
+.wp-cr-capo .wp-pv-nz-flag-grande { width: 38px; }
+.wp-cr-capo .wp-pv-nz-meta { margin: 0; }
+.wp-cr-nav { display: flex; gap: 2px; margin-left: auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: var(--ins-r); background: var(--ins-fill); padding: 3px; }
+.wp-cr-nav::-webkit-scrollbar { display: none; }
+.wp-cr-nav-b { appearance: none; border: 0; background: none; color: var(--pv-ink-soft); font: inherit; font-size: var(--ins-fs-body); white-space: nowrap; padding: 8px 14px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.wp-cr-nav-b:hover { color: var(--c); }
+.wp-cr-nav-b.attiva { background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); font-weight: 650; }
+.wp-cr-nav-b:focus-visible { outline: 2px solid var(--c); outline-offset: -2px; }
 
 /* ── Barra dell'area ──────────────────────────────────────────── */
 .wp-pv-barra { display: flex; align-items: flex-end; gap: 12px 32px; flex-wrap: wrap; border-bottom: 1px solid var(--ins-line); }
@@ -81,7 +143,6 @@ body.light-theme .wp-pv[data-pros="cittadino"] { --pv-accent: #0f766e; }
 .wp-cr-scelta button { appearance: none; border: 0; background: none; padding: 5px 12px; border-radius: 6px; font: inherit; font-size: var(--ins-fs-small); color: var(--pv-ink-soft); cursor: pointer; }
 .wp-cr-scelta button:hover { color: var(--pv-ink); }
 .wp-cr-scelta .attiva { background: var(--ins-fill-on); color: var(--pv-ink); font-weight: 600; }
-.wp-cr-sguardo { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; padding: 14px 0 0; }
 .wp-cr-spunta { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ins-fs-small); color: var(--pv-ink-soft); cursor: pointer; }
 .wp-cr-spunta input { accent-color: var(--pv-accent); }
 
@@ -93,12 +154,12 @@ body.light-theme .wp-pv[data-pros="cittadino"] { --pv-accent: #0f766e; }
 .wp-cr-comandi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 6px; }
 
 .wp-cr-eroe.mappa { height: clamp(440px, 66vh, 700px); padding: 0; margin: 10px calc(-1 * var(--pv-bordo)) 0; }
-.wp-cr-mappa { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
+.wp-cr-mappa { position: absolute; inset: 0; overflow: hidden; --sfuma: linear-gradient(90deg, transparent 20%, #000 44%, #000 90%, transparent), linear-gradient(transparent, #000 9%, #000 86%, transparent); }
+.wp-cr-mappa-tela, .wp-cr-segni { -webkit-mask-image: var(--sfuma); mask-image: var(--sfuma); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .wp-cr-mappa-tela { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
 .wp-cr-mappa.in-mano .wp-cr-mappa-tela { cursor: grabbing; }
 .wp-cr-eroe.mappa .wp-cr-testa {
   position: absolute; inset: 0 auto 0 0; width: min(500px, 42%); padding: 28px 70px 40px var(--pv-bordo); align-content: center; pointer-events: none;
-  background: linear-gradient(90deg, var(--ins-bg) 30%, color-mix(in srgb, var(--ins-bg) 72%, transparent) 68%, transparent);
 }
 .wp-cr-eroe.mappa .wp-cr-testa > * { pointer-events: auto; }
 .wp-cr-segni { position: absolute; inset: 0; pointer-events: none; }
@@ -173,17 +234,20 @@ body:not(.wp-no-motion) .wp-cr-segno-btl::after { content: ''; position: absolut
 .wp-cr-ev.scelto path, .wp-cr-ev:focus-visible path { stroke: var(--pv-ink); stroke-width: 1.6; }
 
 /* ── Le porte del presidente ──────────────────────────────────── */
-.wp-cr-porte { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-block: 1px solid var(--ins-line); }
-.wp-cr-porta { --c: var(--pv-accent); appearance: none; border: 0; border-left: 1px solid var(--ins-line-soft); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 16px 16px 18px; display: grid; gap: 2px; align-content: start; position: relative; }
-.wp-cr-porta:first-child { border-left: 0; }
-.wp-cr-porta.difesa { --c: #ffb02e; } .wp-cr-porta.economia { --c: #46d68a; } .wp-cr-porta.esteri { --c: #35d6e6; }
-.wp-cr-porta.interni { --c: #b08cff; } .wp-cr-porta.comunicazione { --c: #ff7ab8; }
-body.light-theme .wp-cr-porta.difesa { --c: #945400; } body.light-theme .wp-cr-porta.economia { --c: #147a45; } body.light-theme .wp-cr-porta.esteri { --c: #0b7285; }
-body.light-theme .wp-cr-porta.interni { --c: #6941c6; } body.light-theme .wp-cr-porta.comunicazione { --c: #b3246b; }
-.wp-cr-porta::before { content: ''; position: absolute; inset: -1px 0 auto; height: 2px; background: var(--c); scale: 0 1; transform-origin: 0 0; transition: scale .22s ease-out; }
-.wp-cr-porta:hover::before, .wp-cr-porta:focus-visible::before, .wp-cr-porta.viva::before { scale: 1 1; }
-.wp-cr-porta-n { font-weight: 600; color: var(--c); }
+.wp-cr-porte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.wp-cr-porta { appearance: none; border: 0; border-radius: 12px; color: inherit; font: inherit; text-align: left; cursor: pointer; padding: 16px 18px 0; min-height: 184px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; background: color-mix(in srgb, var(--c) 13%, var(--ins-bg)); transition: background-color .16s ease-out; }
+.wp-cr-porta:hover { background: color-mix(in srgb, var(--c) 21%, var(--ins-bg)); }
+.wp-cr-porta:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.wp-cr-porta.viva { box-shadow: inset 0 0 0 2px var(--c); }
+.wp-cr-porta-testa { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.wp-cr-porta-testa .wp-cr-nota { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-cr-porta-n { font-weight: 650; color: var(--c); }
 .wp-cr-porta strong { font-size: var(--ins-fs-hero); line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.wp-cr-forma { display: block; width: calc(100% + 36px); height: 54px; margin: auto -18px 0; fill: var(--c); fill-opacity: .3; }
+.wp-cr-forma polyline { fill: none; stroke: var(--c); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.wp-cr-forma rect { fill-opacity: .6; }
+.wp-cr-porta-bandiere { display: flex; gap: 8px; margin: auto 0 18px; }
+.wp-cr-porta-bandiere .wp-cr-bandiera { width: 38px; border-radius: 3px; }
 .wp-cr-porta-t { font-size: var(--ins-fs-small); }
 
 /* ── Corpo ────────────────────────────────────────────────────── */
@@ -231,15 +295,6 @@ button.wp-cr-btl-nome { cursor: pointer; } button.wp-cr-btl-nome:hover { color: 
 .wp-cr-lato strong { font-size: 18px; text-align: right; } .wp-cr-lato-d { text-align: right; color: var(--pv-ink-soft); font-size: var(--ins-fs-small); }
 .wp-cr-lato.loro .wp-cr-barra-pista i { background: var(--ins-war); }
 
-.wp-cr-difese { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 24px; }
-.wp-cr-difese-r { appearance: none; border: 0; border-bottom: 1px solid var(--ins-line-soft); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 7px 0; min-width: 0; }
-.wp-cr-difese-r > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wp-cr-difese-r:hover { background: var(--ins-hover); }
-.wp-cr-difese-r .wp-cr-difesa { display: inline-flex; gap: 3px; padding: 0 7px; height: 22px; min-width: 38px; border-radius: 11px; box-shadow: none; justify-content: center; }
-.wp-cr-difese-r .wp-cr-difesa b { position: static; translate: none; background: none; padding: 0; color: inherit; font-size: 12px; line-height: 1; }
-.wp-cr-difese-r .wp-cr-difesa.pending { width: auto; background: color-mix(in srgb, var(--t) 24%, var(--ins-bg)); }
-.wp-cr-difese-r .wp-cr-difesa:is(.disabled, .assente) { background: none; box-shadow: none; }
-.wp-cr-difese-r .wp-cr-difesa.assente { opacity: .25; }
 
 .wp-cr-relazioni { display: grid; gap: 16px; }
 .wp-cr-relazione { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
@@ -270,18 +325,18 @@ button.wp-cr-btl-nome { cursor: pointer; } button.wp-cr-btl-nome:hover { color: 
 .wp-cr-stella:hover, .wp-cr-stella:focus-visible { fill-opacity: 1; }
 .wp-cr-gambo { stroke: var(--pv-accent); stroke-opacity: .22; }
 
-@media (max-width: 1100px) { .wp-cr-porte { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wp-cr-porta:nth-child(4) { border-left: 0; } .wp-cr-porta:nth-child(n+4) { border-top: 1px solid var(--ins-line-soft); } }
+@media (max-width: 1000px) { .wp-cr-porte { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .wp-cr-corpo, .wp-cr-due { grid-template-columns: minmax(0, 1fr); }
   .wp-cr-eroe.mappa { height: auto; }
-  .wp-cr-mappa { position: relative; inset: auto; height: 340px; }
+  .wp-cr-mappa { position: relative; inset: auto; height: 340px; --sfuma: linear-gradient(#000, #000), linear-gradient(#000 88%, transparent); }
   .wp-cr-mappa-comandi { bottom: 40px; }
   .wp-cr-eroe.mappa .wp-cr-testa { position: static; width: auto; padding: 4px var(--pv-bordo) 12px; background: none; }
-  .wp-cr-sguardo { justify-content: flex-start; }
+  .wp-cr-nav { margin-left: 0; }
 }
 @media (max-width: 688px) {
   .wp-cr-flusso > .wp-cr-graf { display: none; } .wp-cr-flusso-stretto { display: grid; }
-  .wp-cr-porte { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wp-cr-porta:nth-child(odd) { border-left: 0; } .wp-cr-porta:nth-child(even) { border-left: 1px solid var(--ins-line-soft); } .wp-cr-porta:nth-child(n+3) { border-top: 1px solid var(--ins-line-soft); }
+  .wp-cr-porte { gap: 8px; } .wp-cr-porta { padding: 12px 12px 0; min-height: 158px; } .wp-cr-porta-testa .wp-cr-nota { display: none; } .wp-cr-forma { width: calc(100% + 24px); margin-inline: -12px; height: 42px; }
   .wp-cr-relazione { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .wp-cr-lato { grid-template-columns: minmax(90px, 34%) 1fr 30px 46px; gap: 8px; }
 }
@@ -294,3 +349,36 @@ button.wp-cr-btl-nome { cursor: pointer; } button.wp-cr-btl-nome:hover { color: 
 .wp-cr-petrolio-numeri dt { font-size: var(--ins-fs-small); color: var(--pv-ink-soft); }
 .wp-cr-petrolio-numeri dd { margin: 0; }
 .wp-cr-petrolio-numeri dt + dd { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.25; }
+
+/* ── Schede del quadro dentro la pagina (nazione.js) ── */
+.wp-cr-sez > .wp-pv-card { padding: 0; border: 0; background: none; }
+.wp-cr-anche { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+.wp-cr-anche-riga { appearance: none; border: 0; background: none; padding: 4px 0; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 9px; text-align: left; cursor: pointer; }
+.wp-cr-anche-riga:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.wp-cr-eroe.piana { padding-bottom: 0; }
+.wp-cr-da-fare { display: flex; align-items: center; gap: 10px; }
+.wp-pv-nz-dettaglio-nemico { padding: 14px 0 26px; border-bottom: 1px solid var(--ins-line); }
+.wp-pv-nz-impostazioni { display: grid; gap: var(--ins-gap); max-width: 860px; }
+
+.wp-cr-sez .wp-pv-nz-barra-taglie { fill: var(--pv-accent); opacity: 1; }
+.wp-cr-sez .wp-pv-nz-barra-contratti { fill: var(--pv-accent); opacity: .42; }
+.wp-cr-sez i.wp-pv-nz-barra-taglie { background: var(--pv-accent); }
+.wp-cr-sez i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
+/* Due colonne affiancate: il dettaglio della regione va sotto il nome, o
+   finirebbe sotto le pillole di basi e bunker. */
+.wp-pv-nz-regioni, .wp-pv-nz-confine { container-type: inline-size; }
+@container (max-width: 760px) {
+  .wp-pv-nz-regione { grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .8rem; }
+  .wp-pv-nz-regione > .wp-pv-nz-regione-dett { grid-column: 1; grid-row: 2; }
+  .wp-pv-nz-regione > .wp-pv-nz-difese { grid-column: 2; grid-row: 1 / span 2; }
+}
+@container (max-width: 460px) {
+  .wp-pv-nz-regione { grid-template-columns: minmax(0, 1fr); }
+  .wp-pv-nz-regione > .wp-pv-nz-difese { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+}
+@media (max-width: 720px) {
+  .wp-pv-nz-minaccia > [data-col]::before { content: attr(data-col); display: block; flex-basis: 100%; font-size: var(--ins-fs-label); font-weight: 400; color: var(--pv-ink-soft); }
+  .wp-pv-nz-minaccia > .wp-pv-nz-minaccia-pill { flex-wrap: wrap; row-gap: 2px; }
+}
+/* In arabo una frase che comincia con un numero va letta da destra. */
+.wp-cr-frase, .wp-cr-sotto, .wp-cr-nota, .wp-cr-porta-t { unicode-bidi: plaintext; text-align: left; }

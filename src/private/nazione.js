@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════
-   AREA RISERVATA — la mia nazione
+   AREA RISERVATA — il quadro della nazione e le sue schede
    ------------------------------------------------------------------
    Quello che un CITTADINO può vedere della sua nazione, senza bisogno
    di cariche: prima l'area riservata mostrava solo a chi aveva un
@@ -7,17 +7,9 @@
    profilo e basta. Il server (server/plusApi/nazione.js) decide quale
    nazione; qui si disegna e basta.
 
-   Cinque schede, in quest'ordine, che è l'ordine delle domande:
-
-     1. LA NAZIONE   tesoro, classifiche, relazioni, governo
-     2. ALLARMI      cosa si è acceso ai nostri confini — sale in
-                     CIMA a tutto quando c'è qualcosa di nuovo
-     3. NEMICI       pillole, danno fatto, danno che potrebbero fare
-     4. ATTIVITÀ     le nostre battaglie, le ultime 48 ore, i bonifici
-     5. REGIONI      le nostre, e quelle straniere che le toccano, con
-                     basi e bunker
-     6. ACCESSI      solo al governo: chi altro vede questa pagina, e
-                     la ricerca per aggiungere un cittadino
+   Dal 2026-12-27 non è più una pagina a sé: legge il quadro e disegna le
+   sue schede (SCHEDE), e la pagina a sezioni che le mette in ordine è
+   cruscotto.js. Quale scheda sta in quale sezione lo dice cruscottoScene.js.
 
    ── CHI LA VEDE ────────────────────────────────────────────────────
    Il governo per carica, i cittadini che il governo sceglie, gli
@@ -32,7 +24,6 @@
    sbagliare.
    ══════════════════════════════════════════════════════════════ */
 
-import { levelingLabel, levelingNote } from '../mu/playstyle.js';
 import { nzT } from './i18nNazione.js';
 import { crT } from './i18nCruscotto.js';
 import { fronti, ordinaNemici } from './fronti.js';
@@ -43,16 +34,14 @@ import {
 } from './api.js';
 import { nomeNazione, urlBandiera, coloreNazione, nomeRegione } from './battles.js';
 import { state } from '../diplomacy/state.js';
-import { getLang, t as tShared } from '../shared/i18n.js';
+import { getLang } from '../shared/i18n.js';
 import { trackEvent } from '../shared/analytics.js';
 
 const CHIAVE_VISTI = 'wp_pv_confini_visti';
-// La scheda interna aperta (Adesso, Fronte, …): comodità di chi guarda.
-const CHIAVE_VISTA = 'wp_pv_nz_vista';
 const EVENTI_ACCENSIONE = new Set(['attivazione', 'attivo', 'costruzione', 'livello_su']);
 const OSTILI = new Set(['guerra', 'nemico_giurato']);
 const ORDINE_RELAZIONI = ['nemico_giurato', 'guerra', 'neutrale', 'nap', 'patto', 'alleato'];
-const MAX_EVENTI = 20;
+const MAX_EVENTI = 6;
 
 /** L'etichetta di una carica di governo. WarEra+ 2026-11-08: il presidente
  *  può dare a un ministro un titolo suo ("Vice Ministro degli Esteri"), che
@@ -153,6 +142,13 @@ function badgeRelazione(rel) {
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
+/**
+ * La larghezza del disegno per i grafici che occupano tutta la pagina: il
+ * testo sta nel viewBox, quindi un disegno da 600 stirato su 1300 lo
+ * raddoppia. Sul telefono resta quella di sempre.
+ */
+const largaPagina = () => (window.innerWidth > 1000 ? 1200 : 600);
+
 function svgVuoto(W, H, etichetta) {
   const s = document.createElementNS(NS_SVG, 'svg');
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -170,12 +166,6 @@ function nodoSvg(s, tag, attrs, testo) {
   if (testo != null) n.textContent = testo;
   s.appendChild(n);
   return n;
-}
-
-function titoloSvg(n, testo) {
-  const t = document.createElementNS(NS_SVG, 'title');
-  t.textContent = testo;
-  n.appendChild(t);
 }
 
 // ── Il riquadro che segue il mouse ──────────────────────────────────
@@ -247,7 +237,7 @@ const GUIDA_COLORE = 'var(--pv-accent)';
 function graficoLinea(serie, { etichetta, nome, formato = compatto, gradino = false } = {}) {
   const wrap = el('div', 'wp-pv-nz-grafico-wrap');
   if (!serie?.length) { wrap.appendChild(el('p', 'wp-pv-note', nzT('histEmpty'))); return wrap; }
-  const W = 600; const H = 150; const SU = 14; const GIU = 18; const DX = 4;
+  const W = largaPagina(); const H = W > 600 ? 210 : 150; const SU = 14; const GIU = 18; const DX = 4;
   const t0 = serie[0].t; const t1 = Math.max(serie[serie.length - 1].t, t0 + 1);
   const vs = serie.map((p) => p.v);
   let lo = Math.min(...vs); let hi = Math.max(...vs);
@@ -352,30 +342,6 @@ function graficoBarre(punti, { etichetta, formato = compatto, classi = ['wp-pv-n
   return wrap;
 }
 
-/** Barra divisa in fette colorate con la sua legenda sotto. */
-function barraFette(fette) {
-  const box = el('div', 'wp-pv-nz-fette');
-  const tot = fette.reduce((t, f) => t + (f.n || 0), 0);
-  const barra = el('div', 'wp-pv-nz-pillbar');
-  for (const f of fette) {
-    if (!f.n) continue;
-    const s = el('span', f.cls);
-    s.style.width = `${(f.n / (tot || 1)) * 100}%`;
-    legaTip(s, () => ({ titolo: f.etichetta, righe: [[nzT('tipPlayers'), `${num(f.n)} · ${Math.round((f.n / (tot || 1)) * 100)}%`]] }));
-    barra.appendChild(s);
-  }
-  box.appendChild(barra);
-  const legenda = el('div', 'wp-pv-nz-legenda');
-  for (const f of fette) {
-    const v = el('span', 'wp-pv-nz-legenda-voce');
-    v.appendChild(el('i', f.cls));
-    v.appendChild(el('span', null, `${f.etichetta} ${num(f.n)}${tot ? ` · ${Math.round((f.n / tot) * 100)}%` : ''}`));
-    legenda.appendChild(v);
-  }
-  box.appendChild(legenda);
-  return box;
-}
-
 /** Le pillole di una nazione: titolo, barra e conti con le scadenze.
  *  La stessa per i nemici e per noi, così si confrontano a colpo d'occhio. */
 function bloccoPillole(n) {
@@ -443,6 +409,8 @@ function segnaVisti(countryId, idMax) {
  * @param {Function} ctx.lente      () => id account guardato, o null
  */
 export function creaQuadroNazione(ctx) {
+  let versione = 0;
+  const ridisegna = () => { versione++; ctx.ridisegna(); };
   let dati = null;
   let nemici = null;
   let caricamento = false;
@@ -473,11 +441,8 @@ export function creaQuadroNazione(ctx) {
   let radice = null;
   let riprovaNemici = null;
   let tentativiNemici = 0;
-  // La scheda interna (vedi VISTE), i nemici aperti nel Fronte, e dove
-  // portare lo sguardo dopo il prossimo disegno.
-  let vista = (() => { try { return localStorage.getItem(CHIAVE_VISTA) || 'adesso'; } catch { return 'adesso'; } })();
+  // I nemici aperti nella sezione Difesa.
   const apertiFronte = new Set();
-  let scorriA = null;
 
   async function carica() {
     caricamento = true; errore = null;
@@ -485,7 +450,7 @@ export function creaQuadroNazione(ctx) {
     // di un'ora fa accanto a un riepilogo di adesso direbbe due cose diverse.
     tabelle.clear();
     nodoEstero = null;
-    ctx.ridisegna();
+    ridisegna();
     try {
       dati = await leggiNazione({ asAccount: ctx.lente(), paese: paeseScelto });
       lettoIl = Date.now();
@@ -505,7 +470,7 @@ export function creaQuadroNazione(ctx) {
           : err.codice === 'rotta_sconosciuta' ? nzT('natServerOld')
             : pvErr(err.codice);
     } finally {
-      caricamento = false; ctx.ridisegna();
+      caricamento = false; ridisegna();
     }
     // I nemici dopo, e senza aspettarli: sono la parte lenta (giocatori
     // letti dal vivo) e il resto del quadro non deve restare in bianco.
@@ -518,7 +483,7 @@ export function creaQuadroNazione(ctx) {
       accessi = (await leggiAccessi({ asAccount: ctx.lente(), paese: paeseScelto })).accessi || [];
       erroreAccessi = null;
     } catch (err) { erroreAccessi = messaggioErrore(err); }
-    ctx.ridisegna();
+    ridisegna();
   }
 
   /** Aggiunge o toglie, e rilegge l'elenco dalla risposta. Vero se è
@@ -526,10 +491,10 @@ export function creaQuadroNazione(ctx) {
    *  perdere quello che si stava cercando. */
   async function azioneAccessi(fn) {
     if (occupato) return false;
-    occupato = true; erroreAccessi = null; ctx.ridisegna();
+    occupato = true; erroreAccessi = null; ridisegna();
     try { accessi = (await fn()).accessi || []; return true; }
     catch (err) { erroreAccessi = messaggioErrore(err); return false; }
-    finally { occupato = false; ctx.ridisegna(); }
+    finally { occupato = false; ridisegna(); }
   }
 
   function messaggioErrore(err) {
@@ -542,7 +507,7 @@ export function creaQuadroNazione(ctx) {
   async function caricaNemici({ ripresa = false } = {}) {
     clearTimeout(riprovaNemici);
     if (!ripresa) tentativiNemici = 0;
-    caricamentoNemici = true; erroreNemici = null; ctx.ridisegna();
+    caricamentoNemici = true; erroreNemici = null; ridisegna();
     try {
       nemici = await leggiNemici({ asAccount: ctx.lente(), paese: paeseScelto });
       // Il server risponde SUBITO con l'ultima lettura che ha — anche di un
@@ -558,7 +523,7 @@ export function creaQuadroNazione(ctx) {
     } catch {
       // Un nuovo tentativo fallito non cancella la lettura che c'è.
       if (!ripresa) { erroreNemici = nzT('enemiesError'); nemici = null; }
-    } finally { caricamentoNemici = false; ctx.ridisegna(); }
+    } finally { caricamentoNemici = false; ridisegna(); }
   }
 
   /** La vista è davvero davanti a qualcuno: area aperta, su questa pagina,
@@ -585,124 +550,57 @@ export function creaQuadroNazione(ctx) {
     return ev.filter((e) => e.id > visto && EVENTI_ACCENSIONE.has(e.evento));
   }
 
-  function render() {
-    try { return disegna(); }
-    catch (err) {
-      console.error('[mia nazione] disegno fallito:', err);
-      const f = document.createDocumentFragment();
-      f.appendChild(el('p', 'wp-pv-error', pvT('errErrore_server')));
-      f.appendChild(el('p', 'wp-pv-note', String(err?.message || err)));
-      return f;
-    }
-  }
-
   // ═══════════════════════════════════════════════════════════════════
-  //  STRUTTURA (2026-10-15) — sei schede invece di sedici riquadri
+  //  LE SCHEDE (2026-12-27) — questa non è più una pagina
   // ───────────────────────────────────────────────────────────────────
-  //  Richiesta dell'utente: «l'area nazionale è strana, non dà le info
-  //  utili o comunque non di primo impatto». Prima tutto stava in una
-  //  griglia sola, ogni riquadro con lo stesso peso: la parte che serve a
-  //  chi governa (nemici, pillole, potenziale) era la nona, dopo dodici
-  //  numeri e lo storico. Ora la pagina è ordinata per DOMANDE, nell'ordine
-  //  in cui uno se le fa:
-  //
-  //    ADESSO     cosa succede e cosa devo fare: una frase sola in cima
-  //               (vedi sintesi()), quattro numeri, chi ci minaccia, i
-  //               confini delle ultime 24 ore, le cose da fare;
-  //    FRONTE     per ogni nemico una riga, che si apre su tutto quello
-  //               che lo riguarda (pillole, potenziale, battaglie contro
-  //               di lui, le sue regioni al nostro confine, i suoi
-  //               cambi) — prima erano quattro schede diverse;
-  //    NAZIONE    i numeri, per gruppo, ognuno con la sua curva;
-  //    PERSONE    chi abbiamo; POLITICA governo, elezioni, relazioni;
-  //    IMPOSTAZIONI  accessi e canali Discord, che servono una volta.
-  //
-  //  I componenti sono gli stessi di prima (pillole, potenziale, tabella
-  //  dei giocatori, battaglie, confini): è cambiato dove stanno e che
-  //  cosa li introduce, non come si calcolano.
+  //  Plancia e «La mia nazione» si confondevano e ripetevano gli stessi
+  //  dati (battaglie, nemici, tesoro, confini, voti): richiesta dell'utente
+  //  di fonderle. La pagina è la plancia (cruscotto.js); qui restano la
+  //  lettura del quadro e le schede che solo questo modulo sa disegnare,
+  //  chieste per nome da cruscottoScene.js. ⚠️ Una scheda sta in UNA sezione:
+  //  prima di aggiungerla a una seconda, vedere se il dato c'è già lì.
   // ═══════════════════════════════════════════════════════════════════
 
-  const VISTE = ['adesso', 'fronte', 'nazione', 'persone', 'politica', 'impostazioni'];
+  const SEZIONE = { fronte: 'difesa', nazione: 'economia', persone: 'interni', impostazioni: 'impostazioni' };
 
-  function visteDisponibili() {
-    const conImpostazioni = ((dati.canaleConfini || dati.canaleAlleanza) && !ctx.lente()) || dati.governa || dati.amministra;
-    return VISTE.filter((v) => v !== 'impostazioni' || conImpostazioni);
+  /** Porta alla sezione dove sta una cosa; con `nemico` apre la sua riga. */
+  function cambiaVista(v, { nemico = null } = {}) {
+    if (nemico) apertiFronte.add(nemico);
+    versione++;
+    ctx.vaiSezione(SEZIONE[v]);
+    if (nemico) requestAnimationFrame(() => document.querySelector(`[data-nz-ancora="nemico-${nemico}"]`)?.scrollIntoView({ block: 'start', behavior: document.body.classList.contains('wp-no-motion') ? 'auto' : 'smooth' }));
   }
 
-  /** Cambia scheda. `nemico`: apre la sua riga nel Fronte e ci porta lo
-   *  sguardo (il clic su una minaccia in Adesso). */
-  /** `via` serve solo a Umami: la barra delle schede o una scorciatoia
-   *  (pillole in testa, voci di Adesso, riga di una minaccia). */
-  function cambiaVista(v, { nemico = null, via = 'shortcut' } = {}) {
-    trackEvent('private-nation-view', { view: v, via });
-    vista = v;
-    try { localStorage.setItem(CHIAVE_VISTA, v); } catch { /* resta per questa apertura */ }
-    if (nemico) { apertiFronte.add(nemico); scorriA = `nemico-${nemico}`; } else scorriA = 'barra';
-    ctx.ridisegna();
-  }
+  const haCanali = () => Boolean((dati.canaleConfini || dati.canaleAlleanza) && !ctx.lente());
 
-  function disegna() {
-    // Il riquadro del mouse sta sul body: se la vista si ridisegna mentre
-    // è aperto, l'elemento sotto il puntatore sparisce senza pointerleave
-    // e il riquadro resterebbe appeso a metà schermo.
+  const SCHEDE = {
+    allarmi: () => (nuovi().length ? cardAllarmi(true) : null),
+    nemici: cardNemici, forza: cardForza, militari: cardMilitari, regioni: cardRegioni, guerra: cardGuerra, unita: cardUnita,
+    economia: cardEconomia, bonifici: () => (dati.bonifici ? con(scheda(`${nzT('transfersTitle')}, ${dati.bonifici.finestraOre} ${nzT('hours')}`), bloccoBonifici(dati.bonifici)) : null), estero: cardAziendeEstero,
+    popolo: cardPopolo, livelli: cardDannoLivelli, top: cardTop, elezioni: cardElezioni,
+    governo: () => (dati.governo ? con(scheda(nzT('govTitle')), bloccoGoverno(dati.governo)) : null),
+    classifiche: cardClassifiche, impostazioni: vistaImpostazioni,
+  };
+  const con = (padre, figlio) => { padre.appendChild(figlio); return padre; };
+
+  /** Una scheda, o null. Un errore dentro una non deve svuotare la pagina. */
+  function schedaDi(nome) {
+    // Il riquadro del mouse sta sul body: se la scheda si ridisegna mentre è
+    // aperto, resterebbe appeso a metà schermo.
     nascondiTip();
-    const frag = document.createDocumentFragment();
-    if (!dati && !caricamento && !errore && !negato) carica();
-
-    if (negato) { frag.appendChild(cardNegato()); return frag; }
-
-    if (!dati) {
-      const card = el('div', 'wp-pv-card');
-      card.appendChild(el('h2', 'wp-pv-h2', nzT('natTitle')));
-      if (errore) {
-        card.appendChild(el('p', 'wp-pv-note', errore));
-        card.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('retry'), () => carica()));
-      } else card.appendChild(el('p', 'wp-pv-note', nzT('natLoading')));
-      frag.appendChild(card);
-      return frag;
+    try { return dati ? SCHEDE[nome]() : null; } catch (err) {
+      console.error(`[mia nazione] scheda ${nome} fallita:`, err);
+      return con(scheda(nome), el('p', 'wp-pv-error', pvT('errErrore_server')));
     }
-
-    const disponibili = visteDisponibili();
-    if (!disponibili.includes(vista)) vista = 'adesso';
-
-    frag.appendChild(testata());
-    frag.appendChild(barraViste(disponibili));
-    const corpo = {
-      adesso: vistaAdesso, fronte: vistaFronte, nazione: vistaNazione,
-      persone: vistaPersone, politica: vistaPolitica, impostazioni: vistaImpostazioni,
-    }[vista]();
-    frag.appendChild(corpo);
-
-    // Dopo un cambio di scheda: lo sguardo va sulla barra (o sul nemico
-    // cliccato), non resta a metà di una pagina che non c'è più.
-    if (scorriA) {
-      const dove = scorriA;
-      scorriA = null;
-      requestAnimationFrame(() => {
-        const n = dove === 'barra' ? document.querySelector('.wp-pv-nz-viste') : document.querySelector(`[data-nz-ancora="${dove}"]`);
-        n?.scrollIntoView({ block: dove === 'barra' ? 'nearest' : 'start', behavior: 'smooth' });
-      });
-    }
-    return frag;
   }
 
-  /** Una griglia a 12 colonne: `metti(card, span)` (vedi .wp-pv-nz-span-*). */
-  function griglia() {
-    const g = el('div', 'wp-pv-nz-griglia');
-    g.metti = (card, span) => { if (card) { card.classList.add(`wp-pv-nz-span-${span}`); g.appendChild(card); } };
-    return g;
-  }
-
-  // ── Testata: chi, quando, e lo stato in tre parole ─────────────────
-  // Resta in cima mentre si scorre (CSS sticky): la nazione, l'ora della
-  // lettura e i tre numeri che cambiano il tono di tutta la pagina.
+  // ── Testata: chi e quando ──────────────────────────────────────────
   function testata() {
     const p = dati.paese;
     const box = el('div', 'wp-pv-nz-testata');
     radice = box;
     const f = bandiera(p.id, 'wp-pv-nz-flag-grande'); if (f) box.appendChild(f);
     const nomi = el('div', 'wp-pv-nz-testa-nomi');
-    nomi.appendChild(el('span', 'wp-pv-label', nzT('natTitle')));
     nomi.appendChild(el('strong', 'wp-pv-nz-nome', p.nome || nomeNazione(p.id) || '?'));
     // Da dove viene il dato e quanti anni ha: "in diretta" e "dalla cache"
     // non sono la stessa promessa, e un tesoro di dieci minuti fa è già
@@ -710,16 +608,6 @@ export function creaQuadroNazione(ctx) {
     nomi.appendChild(el('span', 'wp-pv-suggerimento',
       `${nzT('natAsOf')} ${oraLettura(p.letto || dati.generatoIl)} · ${p.fonte === 'live' ? nzT('natLive') : nzT('natCache')}`));
     box.appendChild(nomi);
-
-    const stato = el('div', 'wp-pv-nz-stato');
-    const guerre = (p.guerre || []).length;
-    if (guerre) stato.appendChild(pillola('alto', t('hdWars', { n: guerre }), () => cambiaVista('fronte')));
-    const nb = (dati.battaglie || []).length;
-    if (nb) stato.appendChild(pillola('medio', t('hdBattles', { n: nb }), () => cambiaVista('fronte')));
-    const nn = nuovi().length;
-    if (nn) stato.appendChild(pillola('alto', t('hdAlerts', { n: nn }), () => cambiaVista('fronte')));
-    if (!guerre && !nb && !nn) stato.appendChild(pillola('ok', nzT('nowAllClear')));
-    box.appendChild(stato);
 
     const azioni = el('div', 'wp-pv-nz-meta');
     if (dati.amministra && dati.ammesse?.length) azioni.appendChild(sceltaPaese());
@@ -731,14 +619,6 @@ export function creaQuadroNazione(ctx) {
     // saperlo, e sapere da chi viene.
     if (dati.via === 'delega') box.appendChild(el('p', 'wp-pv-note wp-pv-nz-testata-nota', nzT('accYouDelegate')));
     return box;
-  }
-
-  /** Un'etichetta di stato: alto = ostile o urgente, medio = da tenere
-   *  d'occhio, ok = tutto a posto. Gli stessi tre colori in tutta la pagina. */
-  function pillola(livello, testo, onClick) {
-    const s = el(onClick ? 'button' : 'span', `wp-pv-nz-stato-pill wp-pv-nz-liv-${livello}`, testo);
-    if (onClick) { s.type = 'button'; s.addEventListener('click', onClick); }
-    return s;
   }
 
   function sceltaPaese() {
@@ -756,38 +636,6 @@ export function creaQuadroNazione(ctx) {
       carica();
     });
     return s;
-  }
-
-  function barraViste(disponibili) {
-    const nav = el('nav', 'wp-pv-nz-viste');
-    nav.setAttribute('role', 'tablist');
-    const etichette = {
-      adesso: nzT('viewNow'), fronte: nzT('viewFront'), nazione: nzT('viewNation'),
-      persone: nzT('viewPeople'), politica: nzT('viewPolitics'), impostazioni: nzT('viewSettings'),
-    };
-    for (const v of disponibili) {
-      const b = el('button', `wp-pv-nz-vista-btn${vista === v ? ' attiva' : ''}`);
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(vista === v));
-      b.appendChild(el('span', null, etichette[v]));
-      // Gli allarmi nuovi si vedono anche da un'altra scheda: stanno nel Fronte.
-      if (v === 'fronte' && nuovi().length) b.appendChild(el('span', 'wp-pv-scheda-n wp-pv-scheda-n-allarme', String(nuovi().length)));
-      b.addEventListener('click', () => cambiaVista(v, { via: 'tab' }));
-      nav.appendChild(b);
-    }
-    return nav;
-  }
-
-  // ═══ ADESSO ════════════════════════════════════════════════════════
-  function vistaAdesso() {
-    const g = griglia();
-    g.metti(cardSintesi(), 12);
-    g.metti(cardMinacce(), 12);
-    if ((dati.battaglie || []).length) g.metti(cardBattaglieOra(false), 12);
-    g.metti(cardConfini24(), 6);
-    g.metti(cardDaFare(), 6);
-    return g;
   }
 
   /**
@@ -873,7 +721,8 @@ export function creaQuadroNazione(ctx) {
     }
 
     const altri = nuoviEv.filter((e) => !OSTILI.has(e.relazione) && EVENTI_ACCENSIONE.has(e.evento));
-    if (altri.length) {
+    // Con quelle ostili già in cima sarebbe la stessa frase con un altro numero.
+    if (altri.length && !ostili.length) {
       const e = altri[0];
       out.push({
         livello: 'medio', peso: 40,
@@ -885,7 +734,7 @@ export function creaQuadroNazione(ctx) {
 
     const dis = p.disordini?.max ? Math.round((p.disordini.barra / p.disordini.max) * 100) : null;
     if (dis != null && dis >= 60) {
-      out.push({ livello: 'medio', peso: 30, titolo: t('nowUnrestTitle', { p: dis }), testo: '', vai: () => cambiaVista('nazione') });
+      out.push({ livello: 'medio', peso: 30, titolo: t('nowUnrestTitle', { p: dis }), testo: '', vai: () => cambiaVista('persone') });
     }
 
     out.sort((a, b) => b.peso - a.peso);
@@ -897,69 +746,6 @@ export function creaQuadroNazione(ctx) {
   function descriviEvento(e) {
     const lv = e.livelloA ? ` ${nzT('lv')}${e.livelloA}` : '';
     return `${nzT(`tipo_${e.tipo}`)}${lv} ${nzT(`ev_${e.evento}`)}`;
-  }
-
-  function cardSintesi() {
-    const card = el('div', 'wp-pv-card wp-pv-nz-card wp-pv-nz-sintesi');
-    const voci = sintesi();
-    const prima = voci[0];
-    const eroe = el(prima?.vai ? 'button' : 'div', `wp-pv-nz-eroe wp-pv-nz-liv-${prima ? prima.livello : 'ok'}`);
-    if (prima?.vai) { eroe.type = 'button'; eroe.addEventListener('click', prima.vai); }
-    if (prima) {
-      eroe.appendChild(el('strong', 'wp-pv-nz-eroe-titolo', prima.titolo));
-      if (prima.testo) eroe.appendChild(el('span', 'wp-pv-nz-eroe-testo', prima.testo));
-    } else {
-      eroe.appendChild(el('strong', 'wp-pv-nz-eroe-titolo', nzT('nowAllClear')));
-      const sommaNemici = (nemici?.nemici || []).reduce((s, n) => s + (n.pillole?.buff || 0), 0);
-      eroe.appendChild(el('span', 'wp-pv-nz-eroe-testo', t('nowAllClearBody', {
-        b: (dati.battaglie || []).length,
-        a: nemici?.noi?.pillole?.buff != null ? num(nemici.noi.pillole.buff) : '…',
-        e: nemici ? num(sommaNemici) : '…',
-      })));
-    }
-    card.appendChild(eroe);
-    if (voci.length > 1) {
-      const altre = el('div', 'wp-pv-nz-anche');
-      for (const v of voci.slice(1, 4)) {
-        const r = el('button', `wp-pv-nz-anche-riga wp-pv-nz-liv-${v.livello}`);
-        r.type = 'button';
-        r.appendChild(el('i', 'wp-pv-nz-pallino'));
-        r.appendChild(el('span', null, v.titolo));
-        if (v.vai) r.addEventListener('click', v.vai);
-        altre.appendChild(r);
-      }
-      card.appendChild(altre);
-    }
-    card.appendChild(numeriAdesso());
-    return card;
-  }
-
-  /** I quattro numeri di Adesso: ognuno con il suo confronto, e un clic
-   *  che porta dove c'è il resto. */
-  function numeriAdesso() {
-    const box = el('div', 'wp-pv-totali wp-pv-nz-tessere wp-pv-nz-tessere-4');
-    const vv = dati.variazioni || {};
-    const bt = dati.battaglie || [];
-    const avanti = bt.filter((b) => { const r = b.dannoRound || b.danno; return r && r.noi > r.loro; }).length;
-    tesseraVar(box, nzT('tileBattles'), num(bt.length), bt.length ? t('tileLead', { n: avanti }) : nzT('tileNoBattles'),
-      { vai: () => cambiaVista('fronte'), tono: bt.length && avanti < bt.length ? 'medio' : null });
-
-    const noi = nemici?.noi?.pillole?.buff;
-    const loro = ordinaNemici(nemici?.nemici, dati).map((n) => ({ id: n.id, n: n.pillole?.buff || 0 }));
-    const somma = loro.reduce((s, x) => s + x.n, 0);
-    // Contro chi si combatte davvero; senza un fronte acceso, contro tutti.
-    const caldo = fronti(dati).per.has(loro[0]?.id) ? loro[0] : null;
-    const contro = caldo ? caldo.n : somma;
-    tesseraVar(box, nzT('tilePills'), nemici ? `${num(noi)} / ${num(contro)}` : '…',
-      caldo ? crT('frTile', { p: nomeNazione(caldo.id) || '?', n: num(somma) })
-        : loro[0]?.n ? t('tilePillsTop', { paese: nomeNazione(loro[0].id) || '?', n: loro[0].n }) : null,
-      { vai: () => cambiaVista('fronte'), tono: nemici && contro > (noi || 0) * 1.5 && contro >= 10 ? 'alto' : null });
-
-    tesseraVar(box, nzT('kDamageToday'), compatto(dati.oggi?.danno), null,
-      { v: vv.dannoOggi, formato: compatto, esatto: num(dati.oggi?.danno), vai: () => cambiaVista('nazione') });
-    tesseraVar(box, nzT('kTreasury'), compatto(dati.paese.tesoro), null,
-      { v: vv.tesoro, formato: compatto, esatto: num(dati.paese.tesoro), vai: () => cambiaVista('nazione') });
-    return box;
   }
 
   /**
@@ -1023,38 +809,20 @@ export function creaQuadroNazione(ctx) {
     return s;
   }
 
-  /**
-   * Chi ci minaccia adesso: una riga per nemico, dal fronte più acceso
-   * (battaglie e danno di 7 giorni, vedi fronti.js). Pillati
-   * loro contro i nostri (due barre sulla stessa scala), quanto potrebbero
-   * fare nella finestra di una pillola contro quanto noi, la loro ora più
-   * forte di recente, le battaglie aperte contro di loro. Il clic apre il
-   * loro dettaglio nel Fronte.
-   */
-  function cardMinacce() {
-    const card = scheda(nzT('threatsTitle'));
-    if (erroreNemici) { card.appendChild(el('p', 'wp-pv-note', erroreNemici)); return card; }
-    if (!nemici) { card.appendChild(el('p', 'wp-pv-note', caricamentoNemici ? nzT('enemiesLoading') : '…')); return card; }
-    const lista = ordinaNemici(nemici.nemici, dati);
-    if (!lista.length) { card.appendChild(el('p', 'wp-pv-note', nzT('threatsNone'))); return card; }
-    card.appendChild(tabellaMinacce(lista, (n) => cambiaVista('fronte', { nemico: n.id })));
-    return card;
-  }
-
   /** La tabella delle minacce, usata in Adesso e in testa al Fronte.
    *  `onRiga(n)` = cosa fa il clic su un nemico. */
-  function tabellaMinacce(lista, onRiga, { piega = null } = {}) {
+  function tabellaMinacce(lista, onRiga, dettaglio) {
     const noi = nemici.noi || {};
     const front = fronti(dati);
     const noiBuff = noi.pillole?.buff || 0;
     const max = Math.max(1, noiBuff, ...lista.map((n) => n.pillole?.buff || 0));
     const finestra = lista.find((n) => n.potenziale?.finestraOre)?.potenziale.finestraOre || noi.potenziale?.finestraOre || 8;
-    const tab = el('div', `wp-pv-nz-minacce${piega != null ? ' wp-pv-nz-minacce-piega' : ''}`);
+    const tab = el('div', 'wp-pv-nz-minacce wp-pv-nz-minacce-piega');
     const testa = el('div', 'wp-pv-nz-minaccia wp-pv-nz-tab-testa');
     for (const [txt, cls] of [[''], [nzT('thColPills')], [t('thColPot', { h: finestra }), 1], [nzT('thColPeak'), 1], [nzT('thColBattles'), 1]]) {
       testa.appendChild(el('span', cls ? 'wp-pv-nz-tab-num' : null, txt));
     }
-    if (piega != null) testa.appendChild(el('span'));
+    testa.appendChild(el('span'));
     tab.appendChild(testa);
     for (const n of lista) {
       const r = el('button', 'wp-pv-nz-minaccia');
@@ -1091,7 +859,12 @@ export function creaQuadroNazione(ctx) {
       r.appendChild(el('span', `wp-pv-nz-tab-num${contro.length && persi > vinti ? ' wp-pv-nz-rosso' : ''}`,
         [contro.length ? t('battlesOpenN', { n: contro.length, noi: vinti, loro: persi }) : null,
           suo?.battaglie ? contaFronte({ battaglie: suo.battaglie }, front.completo) : null].filter(Boolean).join(', ') || nzT('battlesNone')));
-      if (piega != null) r.appendChild(el('span', 'wp-pv-nz-piega', piega ? nzT('frontHide') : nzT('frontDetails')));
+      const aperto = apertiFronte.has(n.id);
+      r.dataset.nzAncora = `nemico-${n.id}`;
+      // Sul telefono la testata sparisce: il nome della colonna lo dice la cella.
+      [...r.children].slice(1).forEach((c, i) => { c.dataset.col = testa.children[i + 1].textContent; });
+      r.setAttribute('aria-expanded', String(aperto));
+      r.appendChild(el('span', 'wp-pv-nz-piega', nzT(aperto ? 'frontHide' : 'frontDetails')));
 
       legaTip(r, () => ({
         titolo: nomeNazione(n.id) || '?',
@@ -1104,328 +877,159 @@ export function creaQuadroNazione(ctx) {
         nota: nzT('potNote'),
       }));
       tab.appendChild(r);
+      if (aperto) tab.appendChild(dettaglio(n));
     }
     return tab;
   }
 
-  /** Le battaglie in corso. `conOrario`: anche il grafico delle 48 ore
-   *  (solo nel Fronte; in Adesso basta sapere come stanno andando). */
-  function cardBattaglieOra(conOrario) {
-    const card = scheda(nzT('liveTitle'));
-    const bt = dati.battaglie;
-    if (bt == null) card.appendChild(el('p', 'wp-pv-note', pvT('errErrore_server')));
-    else if (!bt.length) card.appendChild(el('p', 'wp-pv-note', nzT('noOurBattles')));
-    else {
-      const lista = el('div', 'wp-pv-nz-battaglie');
-      for (const b of bt) lista.appendChild(rigaBattaglia(b));
-      card.appendChild(lista);
-    }
-    if (conOrario) {
-      const ore = el('div', 'wp-pv-nz-sezione');
-      ore.appendChild(el('h3', 'wp-pv-h3', nzT('hourlyTitle')));
-      ore.appendChild(graficoOrario(dati.orario));
-      ore.appendChild(el('p', 'wp-pv-suggerimento', nzT('hourlyHint')));
-      card.appendChild(ore);
-    }
-    return card;
-  }
-
-  /** Cosa è cambiato ai confini nelle ultime 24 ore, in breve. */
-  function cardConfini24() {
-    const card = scheda(nzT('borders24Title'));
-    const conf = dati.confini;
-    if (!conf) return nonDisponibile(card);
-    if (!conf.sorvegliata) { card.appendChild(el('p', 'wp-pv-note', nzT('alertsNotWatched'))); return card; }
-    const da = Date.now() - 24 * 3600_000;
-    const visto = leggiVisti()[dati.paese.id] || 0;
-    const ev = (conf.eventi || []).filter((e) => e.at >= da);
-    if (!ev.length) card.appendChild(el('p', 'wp-pv-note', nzT('borders24None')));
-    else {
-      const lista = el('div', 'wp-pv-nz-brevi');
-      for (const e of ev.slice(0, 6)) {
-        const accende = EVENTI_ACCENSIONE.has(e.evento);
-        const peso = accende && OSTILI.has(e.relazione) ? 'alto' : accende ? 'medio' : 'ok';
-        const r = el('div', `wp-pv-nz-breve wp-pv-nz-liv-${peso}`);
-        r.appendChild(el('i', 'wp-pv-nz-pallino'));
-        const testo = el('span', 'wp-pv-nz-breve-testo');
-        if (e.id > visto && accende) testo.appendChild(el('span', 'wp-pv-nz-nuovo', nzT('alertsNew')));
-        testo.appendChild(el('strong', null, e.regionNome || e.regionId));
-        testo.appendChild(el('span', null, ` · ${nomeNazione(e.ownerId) || '?'} · ${descriviEvento(e)}`));
-        r.appendChild(testo);
-        r.appendChild(el('span', 'wp-pv-suggerimento', ora(e.at)));
-        lista.appendChild(r);
-      }
-      card.appendChild(lista);
-    }
-    card.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', nzT('seeAll'), () => cambiaVista('fronte')));
-    return card;
-  }
-
-  /** Le cose che aspettano qualcuno, calcolate dai dati: niente da
-   *  configurare, sparisce da sola quando è fatta. */
-  function cardDaFare() {
-    const card = scheda(nzT('todoTitle'));
-    const voci = [];
-    const n = nuovi().length;
-    if (n) {
-      voci.push({ livello: 'alto', testo: t('todoAlerts', { n }), azione: [nzT('alertsSeen'), () => {
-        const ev = dati.confini?.eventi || [];
-        if (ev.length) segnaVisti(dati.paese.id, Math.max(...ev.map((e) => e.id)));
-        ctx.ridisegna();
-      }] });
-    }
-    const e = dati.elezioni;
-    const tipo = (x) => (x === 'president' ? nzT('elPresident') : nzT('elCongress'));
-    for (const x of e?.inCorso || []) voci.push({ livello: 'medio', testo: t('todoVoteNow', { tipo: tipo(x.tipo), quando: quando(x.fine) }) });
-    const tre = Date.now() + 3 * 24 * 3600_000;
-    for (const [k, quandoMs] of [['president', e?.prossime?.presidente], ['congress', e?.prossime?.congresso]]) {
-      if (quandoMs && quandoMs < tre && !(e.inCorso || []).some((x) => x.tipo === k)) {
-        voci.push({ livello: 'ok', testo: t('todoVoteSoon', { tipo: tipo(k), quando: quando(quandoMs) }) });
-      }
-    }
-    if (dati.canaleConfini && !dati.canaleConfini.configurato && !ctx.lente()) {
-      voci.push({ livello: 'medio', testo: nzT('todoChannel'), azione: [nzT('todoChannelGo'), () => cambiaVista('impostazioni')] });
-    }
-    const scollegate = (dati.confini?.proprie || []).filter((r) => r.collegataCapitale === false);
-    if (scollegate.length) {
-      voci.push({ livello: 'medio', testo: t('todoNotLinked', { n: scollegate.length, nomi: scollegate.slice(0, 3).map((r) => r.nome).join(', ') }) });
-    }
-    const p = dati.paese;
-    const dis = p.disordini?.max ? Math.round((p.disordini.barra / p.disordini.max) * 100) : null;
-    if (dis != null && dis >= 50) voci.push({ livello: dis >= 75 ? 'alto' : 'medio', testo: t('todoUnrest', { p: dis }) });
-
-    if (!voci.length) { card.appendChild(el('p', 'wp-pv-note', nzT('todoNone'))); return card; }
-    const lista = el('div', 'wp-pv-nz-brevi');
-    for (const v of voci) {
-      const r = el('div', `wp-pv-nz-breve wp-pv-nz-liv-${v.livello}`);
-      r.appendChild(el('i', 'wp-pv-nz-pallino'));
-      r.appendChild(el('span', 'wp-pv-nz-breve-testo', v.testo));
-      if (v.azione) r.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', v.azione[0], v.azione[1]));
-      lista.appendChild(r);
-    }
-    card.appendChild(lista);
-    return card;
-  }
-
-  // ═══ FRONTE ════════════════════════════════════════════════════════
-  function vistaFronte() {
-    const g = griglia();
-    const daVedere = nuovi();
-    // Un allarme nuovo passa davanti a tutto: è l'unica cosa di questa
-    // pagina che può non aspettare.
-    if (daVedere.length) g.metti(cardAllarmi(true), 12);
-    if (nemici?.nemici?.length) {
-      for (const n of ordinaNemici(nemici.nemici, dati)) {
-        g.metti(pannelloNemico(n), 12);
-      }
-    } else g.metti(cardMinacce(), 12);
-    g.metti(cardForza(), 12);
-    g.metti(cardBattaglieOra(true), 12);
-    if (!daVedere.length) g.metti(cardAllarmi(false), 12);
-    g.metti(cardRegioni(), 12);
-    g.metti(cardGuerra(), 12);
-    return g;
-  }
-
+  // ═══ DIFESA ════════════════════════════════════════════════════════
   /**
-   * Un nemico, tutto in un posto. Chiuso: la stessa riga di Adesso.
-   * Aperto: pillole, danno, potenziale, giocatori (schedaNemico, com'era),
-   * più le battaglie aperte contro di lui, le sue regioni al nostro
-   * confine con basi e bunker, e i suoi ultimi cambi — prima stavano in
-   * quattro schede diverse, e per sapere "cosa sta facendo la Francia"
-   * bisognava cercarla in ognuna.
+   * Chi ci minaccia, dal fronte più acceso (battaglie e danno di 7 giorni, vedi
+   * fronti.js). Il clic apre sotto la riga tutto quello che riguarda quel
+   * nemico: pillole, danno, potenziale, giocatori, le sue regioni al nostro
+   * confine e i suoi ultimi cambi.
    */
-  function pannelloNemico(n) {
-    const aperto = apertiFronte.has(n.id);
-    const card = el('div', `wp-pv-card wp-pv-nz-card wp-pv-nz-pannello-nemico${aperto ? ' aperto' : ''}`);
-    card.dataset.nzAncora = `nemico-${n.id}`;
-    const colore = coloreNazione(n.id);
-    if (colore) card.style.borderLeftColor = colore;
-    card.appendChild(tabellaMinacce([n], () => {
+  function cardNemici() {
+    const card = scheda(nzT('threatsTitle'));
+    if (erroreNemici) return con(card, el('p', 'wp-pv-note', erroreNemici));
+    if (!nemici) return con(card, el('p', 'wp-pv-note', caricamentoNemici ? nzT('enemiesLoading') : '…'));
+    const lista = ordinaNemici(nemici.nemici, dati);
+    if (!lista.length) return con(card, el('p', 'wp-pv-note', nzT('threatsNone')));
+    return con(card, tabellaMinacce(lista, (n) => {
       if (apertiFronte.has(n.id)) apertiFronte.delete(n.id); else apertiFronte.add(n.id);
-      ctx.ridisegna();
-    }, { piega: aperto }));
-    if (!aperto) return card;
+      ridisegna();
+    }, dettaglioNemico));
+  }
 
-    card.appendChild(schedaNemico(n));
-
-    const contro = (dati.battaglie || []).filter((b) => b.avversario === n.id);
-    const sb = el('div', 'wp-pv-nz-sezione');
-    sb.appendChild(el('h3', 'wp-pv-h3', nzT('frontVs')));
-    if (!contro.length) sb.appendChild(el('p', 'wp-pv-note', nzT('frontNoneVs')));
-    else {
-      const lista = el('div', 'wp-pv-nz-battaglie');
-      for (const b of contro) lista.appendChild(rigaBattaglia(b));
-      sb.appendChild(lista);
-    }
-    card.appendChild(sb);
-
+  function dettaglioNemico(n) {
+    const box = el('div', 'wp-pv-nz-dettaglio-nemico');
+    box.appendChild(schedaNemico(n));
     const conf = dati.confini;
+    const sezione = (titolo, corpo) => { const s = el('div', 'wp-pv-nz-sezione'); s.appendChild(el('h3', 'wp-pv-h3', titolo)); s.appendChild(corpo); box.appendChild(s); };
     const sue = (conf?.confinanti || []).filter((c) => c.ownerId === n.id);
     if (sue.length) {
-      const sr = el('div', 'wp-pv-nz-sezione');
-      sr.appendChild(el('h3', 'wp-pv-h3', nzT('frontTheirBorder')));
-      for (const r of sue) sr.appendChild(rigaRegione(r, conf.pendingOre, true));
-      card.appendChild(sr);
+      const l = el('div');
+      for (const r of sue) l.appendChild(rigaRegione(r, conf.pendingOre, true));
+      sezione(nzT('frontTheirBorder'), l);
     }
     const ev = (conf?.eventi || []).filter((e) => e.ownerId === n.id);
     if (ev.length) {
-      const se = el('div', 'wp-pv-nz-sezione');
-      se.appendChild(el('h3', 'wp-pv-h3', nzT('frontTheirEvents')));
       const visto = leggiVisti()[dati.paese.id] || 0;
-      const lista = el('div', 'wp-pv-nz-eventi');
-      for (const e of ev.slice(0, 8)) lista.appendChild(rigaEvento(e, e.id > visto));
-      se.appendChild(lista);
-      card.appendChild(se);
+      const l = el('div', 'wp-pv-nz-eventi');
+      for (const e of ev.slice(0, 8)) l.appendChild(rigaEvento(e, e.id > visto));
+      sezione(nzT('frontTheirEvents'), l);
     }
-    return card;
+    return box;
   }
 
-  // ═══ NAZIONE ═══════════════════════════════════════════════════════
-  function vistaNazione() {
-    const g = griglia();
-    g.metti(cardNumeri(), 12);
-    g.metti(cardStorico(), 12);
-    g.metti(cardClassifiche(), 6);
-    if (dati.bonifici) {
-      const c = scheda(nzT('transfersTitle'));
-      c.appendChild(bloccoBonifici(dati.bonifici));
-      g.metti(c, 6);
-    }
-    return g;
+  // ── I numeri, ognuno nella sezione che lo riguarda ─────────────────
+  const posizione = (r, v) => {
+    if (!r?.rank) return null;
+    const prima = v?.rank?.prima;
+    return `#${r.rank}${prima != null && prima !== r.rank ? (prima > r.rank ? ` ▲${prima - r.rank}` : ` ▼${r.rank - prima}`) : ''}`;
+  };
+  const cassetta = () => el('div', 'wp-pv-totali wp-pv-nz-tessere');
+  const figura = (titolo, grafico, nota) => {
+    const b = el('div', 'wp-pv-nz-sezione');
+    b.appendChild(el('h3', 'wp-pv-h3', titolo));
+    b.appendChild(grafico);
+    if (nota) b.appendChild(el('p', 'wp-pv-suggerimento', nota));
+    return b;
+  };
+
+  /** Il danno: oggi, settimana, ora per ora e giorno per giorno. */
+  function cardMilitari() {
+    const p = dati.paese; const vv = dati.variazioni || {};
+    const card = scheda(nzT('grpMilitary'));
+    const b = cassetta();
+    tesseraVar(b, nzT('kDamageToday'), compatto(dati.oggi?.danno), nzT('kDamageTodayHint'), { v: vv.dannoOggi, formato: compatto, esatto: num(dati.oggi?.danno) });
+    tesseraVar(b, nzT('kDamageWeek'), compatto(p.dannoSettimana?.valore), posizione(p.dannoSettimana, vv.dannoSett), { v: vv.dannoSett, formato: compatto, esatto: num(p.dannoSettimana?.valore) });
+    tesseraVar(b, nzT('kPerCitizen'), compatto(p.dannoPerCittadino?.valore), posizione(p.dannoPerCittadino, vv.perCitt), { v: vv.perCitt, formato: compatto });
+    card.appendChild(b);
+    const giorni = (dati.orario?.giorni || []).slice(-14);
+    const due = el('div', 'wp-pv-nz-due');
+    due.appendChild(figura(nzT('hourlyTitle'), graficoOrario(dati.orario), nzT('hourlyHint')));
+    due.appendChild(figura(nzT('histDailyDamage'), graficoBarre(giorni.map((g) => ({
+      etichetta: giornoBreve(g.giorno), valori: [g.d || 0], parziale: g.parziale,
+      suggerimento: {
+        titolo: `${nzT('histDailyDamage')}, ${giornoBreve(g.giorno)}`,
+        righe: [[nzT('tipDamage'), g.d == null ? nzT('tipNotMeasured') : num(g.d), 'var(--pv-accent)'], [nzT('tipMeasured'), `${g.ore}/24 ${nzT('hours')}`]],
+        nota: g.parziale ? nzT('tipPartialDay') : null,
+      },
+    })), { etichetta: nzT('histDailyDamage') })));
+    return con(card, due);
   }
 
-  /**
-   * I numeri della nazione in tre gruppi, ognuno una domanda: quanti
-   * soldi, quanta gente, quanta forza. Le tessere sono quelle di prima
-   * (freccia rispetto a ieri, posizione in classifica), con dentro la loro
-   * curva dove l'archivio la ha: tesoro e attivi ora per ora, danno giorno
-   * per giorno.
-   */
-  function cardNumeri() {
-    const p = dati.paese;
-    const vv = dati.variazioni || {};
+  /** Tasse, produzione, rendita, governo. Il tesoro no: apre già la sezione. */
+  function cardEconomia() {
+    const p = dati.paese; const vv = dati.variazioni || {};
     const card = scheda(nzT('numbersTitle'));
-    const posizione = (r, v) => {
-      if (!r?.rank) return null;
-      let txt = `#${r.rank}`;
-      const prima = v?.rank?.prima;
-      if (prima != null && prima !== r.rank) txt += prima > r.rank ? ` ▲${prima - r.rank}` : ` ▼${r.rank - prima}`;
-      return txt;
-    };
-    const serie = (arr) => (arr || []).map((x) => x.v);
-    const giorni = (dati.orario?.giorni || []).slice(-14).filter((g) => !g.parziale && g.d != null).map((g) => g.d);
+    const b = cassetta();
+    if (p.bonusProduzione?.valore != null) tesseraVar(b, nzT('kProduction'), `${p.bonusProduzione.valore}%`, posizione(p.bonusProduzione, vv.bonusProd), { v: vv.bonusProd, formato: (x) => `${x} pp` });
+    // v0.27: la tassa sul lavoro in proprio non esiste più, arriva quella
+    // sui manager. Lo dice il dato (`taxes.manager`), non la data.
+    if (p.tasse) {
+      const v27 = p.tasse.manager != null;
+      tesseraVar(b, nzT('kTaxes'), `${p.tasse.income ?? '—'}% · ${p.tasse.market ?? '—'}% · ${(v27 ? p.tasse.manager : p.tasse.selfWork) ?? '—'}%`, nzT(v27 ? 'kTaxesHintV27' : 'kTaxesHint'),
+        { v: vv.tassaReddito, formato: (x) => `${x} pp`, neutro: true });
+    }
+    // Rendita giornaliera del tesoro (il gioco la dà ORARIA, vedi
+    // src/diplomacy/productionHeatmap.js).
+    if (p.rendita) {
+      const g = (x) => Math.round((Number(x) || 0) * 24);
+      tesseraVar(b, nzT('kRevenue'), num(g(p.rendita.total)), t('kRevenueHint', {
+        d: num(g(p.rendita.development)), s: num(g(p.rendita.strategicResourcesBonus)), t: num(g(p.rendita.employeeIncomeTax) + g(p.rendita.managerIncomeTax)),
+      }));
+    }
+    tesseraVar(b, nzT('kDevelopment'), p.sviluppo?.valore != null ? Number(p.sviluppo.valore).toFixed(1) : '—', posizione(p.sviluppo, vv.sviluppo), { v: vv.sviluppo, formato: (x) => Number(x).toFixed(1) });
+    return con(card, b);
+  }
 
-    const gruppi = el('div', 'wp-pv-nz-gruppi');
-    const gruppo = (titolo, riempi) => {
-      const box = el('div', 'wp-pv-nz-gruppo');
-      box.appendChild(el('h3', 'wp-pv-h3', titolo));
-      const tess = el('div', 'wp-pv-totali wp-pv-nz-tessere wp-pv-nz-tessere-col');
-      riempi(tess);
-      box.appendChild(tess);
-      gruppi.appendChild(box);
-    };
-
-    gruppo(nzT('grpEconomy'), (b) => {
-      tesseraVar(b, nzT('kTreasury'), num(p.tesoro), [posizione(p.tesoroRank, vv.tesoro), nzT('kTreasuryHint')].filter(Boolean).join(' · '),
-        { v: vv.tesoro, serie: serie(dati.storico?.tesoro) });
-      if (p.bonusProduzione?.valore != null) {
-        tesseraVar(b, nzT('kProduction'), `${p.bonusProduzione.valore}%`, posizione(p.bonusProduzione, vv.bonusProd),
-          { v: vv.bonusProd, formato: (x) => `${x} pp` });
-      }
-      // v0.27: la tassa sul lavoro in proprio non esiste più, arriva quella
-      // sui manager. Lo dice il dato (`taxes.manager`), non la data.
-      if (p.tasse) {
-        const v27 = p.tasse.manager != null;
-        tesseraVar(b, nzT('kTaxes'), `${p.tasse.income ?? '—'}% · ${p.tasse.market ?? '—'}% · ${(v27 ? p.tasse.manager : p.tasse.selfWork) ?? '—'}%`, nzT(v27 ? 'kTaxesHintV27' : 'kTaxesHint'),
-          { v: vv.tassaReddito, formato: (x) => `${x} pp`, neutro: true });
-      }
-      // v0.27: rendita giornaliera del tesoro (il gioco la dà ORARIA, vedi
-      // src/diplomacy/productionHeatmap.js) e tipo di governo. Non ci sono
-      // finché warera-plus-api non è rideployato: le tessere non compaiono.
-      if (p.rendita) {
-        const g = (x) => Math.round((Number(x) || 0) * 24);
-        tesseraVar(b, nzT('kRevenue'), num(g(p.rendita.total)), t('kRevenueHint', {
-          d: num(g(p.rendita.development)),
-          s: num(g(p.rendita.strategicResourcesBonus)),
-          t: num(g(p.rendita.employeeIncomeTax) + g(p.rendita.managerIncomeTax)),
-        }));
-      }
-      if (p.governo) {
-        // I nomi dei tipi di governo stanno nel dizionario condiviso (li usa
-        // anche il pannello nazione).
-        tesseraVar(b, nzT('kGovType'), tShared('gov_' + p.governo),
-          p.governoDal && p.governo !== 'provisional' ? quando(Date.parse(p.governoDal)) : '');
-      }
-    });
-    gruppo(nzT('grpPeople'), (b) => {
-      tesseraVar(b, nzT('kActivePop'), num(p.popolazioneAttiva?.valore),
-        [posizione(p.popolazioneAttiva, vv.attivi), p.popolazione != null ? `${num(p.popolazione)} ${nzT('kPopulation')}` : null].filter(Boolean).join(' · '),
-        { v: vv.attivi, serie: serie(dati.storico?.popolazione) });
-      const c = dati.cittadini;
-      if (c) {
-        tesseraVar(b, nzT('citTotal'), num(c.censiti),
-          c.nuovi7g != null ? `+${num(c.nuovi24h)} ${nzT('in24h')} · +${num(c.nuovi7g)} ${nzT('in7d')}` : null);
-      }
-      if (p.disordini?.max) {
-        tesseraVar(b, nzT('kUnrest'), `${Math.round((p.disordini.barra / p.disordini.max) * 100)}%`, null,
-          { v: vv.disordini, formato: (x) => `${Number(x).toFixed(1)} pp`, meglioSeSale: false });
-      }
-    });
-    gruppo(nzT('grpMilitary'), (b) => {
-      tesseraVar(b, nzT('kDamageToday'), compatto(dati.oggi?.danno), nzT('kDamageTodayHint'),
-        { v: vv.dannoOggi, formato: compatto, esatto: num(dati.oggi?.danno), serie: giorni });
-      tesseraVar(b, nzT('kDamageWeek'), compatto(p.dannoSettimana?.valore), posizione(p.dannoSettimana, vv.dannoSett),
-        { v: vv.dannoSett, formato: compatto, esatto: num(p.dannoSettimana?.valore) });
-      tesseraVar(b, nzT('kPerCitizen'), compatto(p.dannoPerCittadino?.valore), posizione(p.dannoPerCittadino, vv.perCitt),
-        { v: vv.perCitt, formato: compatto });
-      tesseraVar(b, nzT('kDevelopment'), p.sviluppo?.valore != null ? Number(p.sviluppo.valore).toFixed(1) : '—',
-        posizione(p.sviluppo, vv.sviluppo), { v: vv.sviluppo, formato: (x) => Number(x).toFixed(1) });
-    });
-    card.appendChild(gruppi);
+  /** Quanti siamo: attivi, iscritti, ricchezza, disordini, e la curva. */
+  function cardPopolo() {
+    const p = dati.paese; const vv = dati.variazioni || {}; const c = dati.cittadini; const st = dati.storico;
+    const card = scheda(nzT('grpPeople'));
+    const b = cassetta();
+    tesseraVar(b, nzT('kActivePop'), num(p.popolazioneAttiva?.valore), posizione(p.popolazioneAttiva, vv.attivi), { v: vv.attivi });
+    if (c) {
+      tesseraVar(b, nzT('citTotal'), num(c.censiti), c.nuovi7g != null ? `+${num(c.nuovi24h)} ${nzT('in24h')}, +${num(c.nuovi7g)} ${nzT('in7d')}` : null);
+      tesseraVar(b, nzT('citWealth'), compatto(c.ricchezzaTotale), `${nzT('citWealthAvg')} ${compatto(c.ricchezzaMedia)}`, { esatto: num(c.ricchezzaTotale) });
+    }
+    if (p.disordini?.max) tesseraVar(b, nzT('kUnrest'), `${Math.round((p.disordini.barra / p.disordini.max) * 100)}%`, null, { v: vv.disordini, formato: (x) => `${Number(x).toFixed(1)} pp`, meglioSeSale: false });
+    card.appendChild(b);
+    if (st?.popolazione?.length > 1) card.appendChild(figura(nzT('kActivePop'), graficoLinea(st.popolazione, { etichetta: nzT('kActivePop'), formato: num, gradino: true })));
     return card;
   }
 
-  // ═══ PERSONE ═══════════════════════════════════════════════════════
-  function vistaPersone() {
-    const g = griglia();
-    g.metti(cardCittadini(), 6);
-    g.metti(cardTop(), 6);
-    g.metti(cardDannoLivelli(), 12);
-    g.metti(cardUnita(), 6);
-    g.metti(cardAziendeEstero(), 12);
-    return g;
-  }
-
-  // ═══ POLITICA ══════════════════════════════════════════════════════
-  function vistaPolitica() {
-    const g = griglia();
-    if (dati.governo) {
-      const c = scheda(nzT('govTitle'));
-      const b = bloccoGoverno(dati.governo);
-      b.querySelector('h3')?.remove();
-      c.appendChild(b);
-      g.metti(c, 6);
-    }
-    g.metti(cardElezioni(), 6);
-    const rel = scheda(nzT('relTitle'));
-    rel.appendChild(bloccoRelazioni(dati.paese));
-    g.metti(rel, 12);
-    return g;
+  /** Le cose che aspettano qualcuno, calcolate dai dati: spariscono da sole
+   *  quando sono fatte. Contratti e votazioni li aggiunge la pagina. */
+  function daFare() {
+    const voci = [];
+    if (!dati) return voci;
+    const ev = dati.confini?.eventi || [];
+    const n = nuovi().length;
+    if (n) voci.push({ livello: 'alto', testo: t('todoAlerts', { n }), azione: [nzT('alertsSeen'), () => { segnaVisti(dati.paese.id, Math.max(...ev.map((e) => e.id))); ridisegna(); }] });
+    if (dati.canaleConfini && !dati.canaleConfini.configurato && !ctx.lente()) voci.push({ livello: 'medio', testo: nzT('todoChannel'), azione: [nzT('todoChannelGo'), () => cambiaVista('impostazioni')] });
+    const scollegate = (dati.confini?.proprie || []).filter((r) => r.collegataCapitale === false);
+    if (scollegate.length) voci.push({ livello: 'medio', testo: t('todoNotLinked', { n: scollegate.length, nomi: scollegate.slice(0, 3).map((r) => r.nome).join(', ') }) });
+    const p = dati.paese;
+    const dis = p.disordini?.max ? Math.round((p.disordini.barra / p.disordini.max) * 100) : null;
+    if (dis != null && dis >= 50) voci.push({ livello: dis >= 75 ? 'alto' : 'medio', testo: t('todoUnrest', { p: dis }) });
+    return voci;
   }
 
   // ═══ IMPOSTAZIONI ══════════════════════════════════════════════════
   function vistaImpostazioni() {
-    const g = griglia();
-    if ((dati.canaleConfini || dati.canaleAlleanza) && !ctx.lente()) {
+    const g = el('div', 'wp-pv-nz-impostazioni');
+    if (haCanali()) {
       const c = scheda(nzT('channelsTitle'), nzT('alertsBody'));
       if (dati.canaleConfini) c.appendChild(bloccoCanale('canaleConfini'));
       // Il canale di alleanza: solo a chi la guida in gioco (il server manda
       // `canaleAlleanza` null a tutti gli altri).
       if (dati.canaleAlleanza) c.appendChild(bloccoCanale('canaleAlleanza'));
-      g.metti(c, 12);
+      g.appendChild(c);
     }
-    if (dati.governa || dati.amministra) g.metti(cardAccessi(), 12);
+    if (dati.governa || dati.amministra) g.appendChild(cardAccessi());
     return g;
   }
 
@@ -1558,31 +1162,8 @@ export function creaQuadroNazione(ctx) {
     return wrap;
   }
 
-  function bloccoRelazioni(p) {
-    const box = el('div', 'wp-pv-nz-relazioni');
-    const riga = (etichetta, ids, extra) => {
-      const r = el('div', 'wp-pv-nz-rel-riga');
-      r.appendChild(el('span', 'wp-pv-label', etichetta));
-      const lista = el('div', 'wp-pv-nz-chips');
-      if (!ids.length) lista.appendChild(el('span', 'wp-pv-note', nzT('relNone')));
-      for (const id of ids) lista.appendChild(gettonePaese(id, extra?.(id)));
-      r.appendChild(lista);
-      box.appendChild(r);
-    };
-    riga(nzT('relWars'), p.guerre || []);
-    riga(nzT('relSworn'), p.nemicoGiurato ? [p.nemicoGiurato] : []);
-    riga(nzT('relAllies'), p.alleati || []);
-    if (p.patti?.length) riga(nzT('relPacts'), p.patti);
-    if (p.nap?.length) {
-      const fino = new Map(p.nap.map((n) => [n.id, n.fino]));
-      riga(nzT('relNaps'), p.nap.map((n) => n.id), (id) => `${nzT('until')} ${quando(fino.get(id))}`);
-    }
-    return box;
-  }
-
   function bloccoGoverno(g) {
     const box = el('div', 'wp-pv-nz-governo');
-    box.appendChild(el('h3', 'wp-pv-h3', nzT('govTitle')));
     const lista = el('div', 'wp-pv-nz-gov-lista');
     for (const c of g.cariche) {
       const { persona } = c;
@@ -1632,14 +1213,15 @@ export function creaQuadroNazione(ctx) {
     if (conf.sorvegliata && !eventi.length) card.appendChild(el('p', 'wp-pv-note', nzT('alertsNone')));
     if (eventi.length) {
       const lista = el('div', 'wp-pv-nz-eventi');
-      for (const e of eventi.slice(0, MAX_EVENTI)) lista.appendChild(rigaEvento(e, e.id > visto));
+      // Solo quelle nuove: le altre sono già nel calendario qui sopra.
+      for (const e of daVedere.slice(0, MAX_EVENTI)) lista.appendChild(rigaEvento(e, e.id > visto));
       card.appendChild(lista);
     }
 
     if (daVedere.length) {
       card.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', nzT('alertsSeen'), () => {
         segnaVisti(dati.paese.id, Math.max(...eventi.map((e) => e.id)));
-        ctx.ridisegna();
+        ridisegna();
       }));
     }
 
@@ -1695,14 +1277,14 @@ export function creaQuadroNazione(ctx) {
     salva.type = 'submit'; salva.disabled = occupato;
     const invia = async (valore) => {
       if (occupato) return;
-      occupato = true; esitoCanale = null; ctx.ridisegna();
+      occupato = true; esitoCanale = null; ridisegna();
       try {
         const imposta = diAlleanza ? impostaCanaleAlleanza : impostaCanaleConfini;
         const r = await imposta(valore, { paese: paeseScelto });
         dati[chiave] = { ...dati[chiave], configurato: Boolean(r.configurato) };
       } catch (err) {
         esitoCanale = { chiave, msg: err instanceof ApiError ? pvErr(err.codice) : pvT('errErrore_server') };
-      } finally { occupato = false; ctx.ridisegna(); }
+      } finally { occupato = false; ridisegna(); }
     };
     form.addEventListener('submit', (ev) => { ev.preventDefault(); invia(url.value.trim()); });
     form.appendChild(url); form.appendChild(salva);
@@ -1714,23 +1296,6 @@ export function creaQuadroNazione(ctx) {
     box.appendChild(form);
     if (esitoCanale?.chiave === chiave) box.appendChild(el('p', 'wp-pv-error', esitoCanale.msg));
     return box;
-  }
-
-  // ── 3. Nemici ─────────────────────────────────────────────────────
-  function cardNemici() {
-    const card = el('div', 'wp-pv-card wp-pv-nz-card');
-    card.appendChild(el('h2', 'wp-pv-h2', nzT('enemiesTitle')));
-    card.appendChild(el('p', 'wp-pv-body', nzT('enemiesBody')));
-
-    if (erroreNemici) { card.appendChild(el('p', 'wp-pv-note', erroreNemici)); return card; }
-    if (!nemici) { card.appendChild(el('p', 'wp-pv-note', caricamentoNemici ? nzT('enemiesLoading') : '…')); return card; }
-    if (!nemici.nemici?.length) { card.appendChild(el('p', 'wp-pv-note', nzT('enemiesNone'))); return card; }
-
-    const lista = el('div', 'wp-pv-nz-nemici');
-    for (const n of ordinaNemici(nemici.nemici, dati)) lista.appendChild(schedaNemico(n));
-    card.appendChild(lista);
-    card.appendChild(el('p', 'wp-pv-note', nzT('potNote')));
-    return card;
   }
 
   function schedaNemico(n) {
@@ -1783,7 +1348,7 @@ export function creaQuadroNazione(ctx) {
     piede.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small',
       aperto ? nzT('hidePlayers') : `${nzT('allPlayers')} (${num(n.censiti)})`, () => {
         if (aperto) tabelleAperte.delete(n.id); else { tabelleAperte.add(n.id); trackEvent('private-nation-enemy-players'); }
-        ctx.ridisegna();
+        ridisegna();
       }));
     box.appendChild(piede);
     if (aperto) box.appendChild(tabellaGiocatori(n.id));
@@ -1864,7 +1429,7 @@ export function creaQuadroNazione(ctx) {
     const punti = m.punti || [];
     const wrap = el('div', 'wp-pv-nz-grafico-wrap');
     if (!punti.length) return wrap;
-    const W = 600; const H = 170; const SX = 4; const SU = 14; const GIU = 18;
+    const W = largaPagina(); const H = W > 600 ? 260 : 170; const SX = 4; const SU = 14; const GIU = 18;
     const adesso = pot.scenari?.adesso?.pillati ?? null;
     // Lo scenario "tutti" resta fuori dall'asse: centinaia di pillati mai
     // visti schiaccerebbero tutti i punti veri in un angolo.
@@ -2056,108 +1621,6 @@ export function creaQuadroNazione(ctx) {
     return box;
   }
 
-  /** Tesoro, giocatori attivi e danno al giorno, due settimane. */
-  function cardStorico() {
-    const card = scheda(nzT('histTitle'));
-    const st = dati.storico;
-    const p = dati.paese;
-    const tre = el('div', 'wp-pv-nz-tre');
-
-    const pannello = (titolo, valore, variazioni, grafico) => {
-      const b = el('div', 'wp-pv-nz-pannello');
-      const t = el('div', 'wp-pv-nz-pannello-testa');
-      t.appendChild(el('span', 'wp-pv-label', titolo));
-      t.appendChild(el('strong', 'wp-pv-nz-pannello-val', valore));
-      for (const [etich, v] of variazioni || []) {
-        if (v == null) continue;
-        t.appendChild(el('span', `wp-pv-nz-var${v > 0 ? ' wp-pv-nz-var-su' : v < 0 ? ' wp-pv-nz-var-giu' : ''}`,
-          `${v > 0 ? '+' : ''}${num(v)} ${etich}`));
-      }
-      b.appendChild(t);
-      b.appendChild(grafico);
-      return b;
-    };
-
-    tre.appendChild(pannello(nzT('kTreasury'), num(p.tesoro),
-      [[nzT('in24h'), st?.tesoro24h], [nzT('in7d'), st?.tesoro7g]],
-      graficoLinea(st?.tesoro, { etichetta: nzT('kTreasury'), formato: num })));
-    tre.appendChild(pannello(nzT('kActivePop'), num(p.popolazioneAttiva?.valore),
-      [[nzT('in7d'), st?.popolazione7g]],
-      graficoLinea(st?.popolazione, { etichetta: nzT('kActivePop'), formato: num, gradino: true })));
-
-    const giorni = (dati.orario?.giorni || []).slice(-14);
-    const pieni = giorni.filter((g) => !g.parziale && g.d != null);
-    const media = pieni.length ? pieni.reduce((t, g) => t + g.d, 0) / pieni.length : null;
-    tre.appendChild(pannello(nzT('histDailyDamage'), media != null ? `${compatto(media)} ${nzT('perDay')}` : '—', null,
-      graficoBarre(giorni.map((g) => ({
-        etichetta: giornoBreve(g.giorno),
-        valori: [g.d || 0],
-        parziale: g.parziale,
-        suggerimento: {
-          titolo: `${nzT('histDailyDamage')} · ${giornoBreve(g.giorno)}`,
-          righe: [
-            [nzT('tipDamage'), g.d == null ? nzT('tipNotMeasured') : num(g.d), 'var(--pv-accent)'],
-            [nzT('tipMeasured'), `${g.ore}/24 ${nzT('hours')}`],
-          ],
-          nota: g.parziale ? nzT('tipPartialDay') : null,
-        },
-      })), { etichetta: nzT('histDailyDamage') })));
-
-    card.appendChild(tre);
-    card.appendChild(el('p', 'wp-pv-suggerimento', nzT('histHint')));
-    return card;
-  }
-
-  /** Chi c'è, chi gioca, come: dal censimento. */
-  function cardCittadini() {
-    const c = dati.cittadini;
-    const card = scheda(nzT('citTitle'));
-    if (!c) return nonDisponibile(card);
-    card.appendChild(tessere([
-      [nzT('citTotal'), num(c.censiti), c.nuovi7g != null ? `+${num(c.nuovi24h)} ${nzT('in24h')} · +${num(c.nuovi7g)} ${nzT('in7d')}` : null],
-      [nzT('citActive'), num(c.attivi24h), `${nzT('in24h')} · ${num(c.attivi72h)} ${nzT('in72h')} · ${num(c.attivi7g)} ${nzT('in7d')}`],
-      [nzT('citWealth'), compatto(c.ricchezzaTotale), `${nzT('citWealthAvg')} ${compatto(c.ricchezzaMedia)}`, num(c.ricchezzaTotale)],
-    ], 'wp-pv-nz-tessere-strette'));
-
-    const stile = el('div', 'wp-pv-nz-sezione');
-    stile.appendChild(el('h3', 'wp-pv-h3', nzT('citStyle')));
-    // `stile20` (dal livello 20 in su) da plusApi del 2026-12-24; senza, com'era.
-    const s20 = c.stile20, st = s20 || c.stile;
-    stile.appendChild(barraFette([
-      { n: st.war, etichetta: nzT('ps_war'), cls: 'wp-pv-nz-f-guerra' },
-      { n: st.mixed, etichetta: nzT('ps_mixed'), cls: 'wp-pv-nz-f-misto' },
-      { n: st.eco, etichetta: nzT('ps_eco'), cls: 'wp-pv-nz-f-eco' },
-      ...(s20 ? [] : [{ n: st.undecided, etichetta: nzT('ps_undecided'), cls: 'wp-pv-nz-f-nessuno' }]),
-    ]));
-    if (s20) stile.appendChild(el('p', 'wp-pv-note', `${levelingLabel()}: ${num(s20.leveling)}. ${levelingNote()}`));
-    card.appendChild(stile);
-
-    const liv = el('div', 'wp-pv-nz-sezione');
-    liv.appendChild(el('h3', 'wp-pv-h3', nzT('citLevels')));
-    const max = Math.max(1, ...c.livelli.map((l) => l.n));
-    const isto = el('div', 'wp-pv-nz-isto');
-    for (const l of c.livelli) {
-      const col = el('div', 'wp-pv-nz-isto-col');
-      legaTip(col, () => ({
-        titolo: `${nzT('citLevels')} ${l.da}${l.a ? `–${l.a}` : '+'}`,
-        // Sui LETTI, non sui censiti: le fasce contano solo chi il
-        // cache-server ha già risolto, e con i censiti al denominatore le
-        // percentuali non arrivavano a 100.
-        righe: [[nzT('tipPlayers'), `${num(l.n)} · ${Math.round((l.n / (c.letti || c.censiti || 1)) * 100)}%`]],
-      }));
-      col.appendChild(el('span', 'wp-pv-nz-isto-n', num(l.n)));
-      const b = el('span', 'wp-pv-nz-isto-barra');
-      b.style.height = `${Math.round((l.n / max) * 100)}%`;
-      col.appendChild(b);
-      col.appendChild(el('span', 'wp-pv-nz-isto-et', l.a ? `${l.da}–${l.a}` : `${l.da}+`));
-      isto.appendChild(col);
-    }
-    liv.appendChild(isto);
-    card.appendChild(liv);
-    if (c.aggiornatoIl) card.appendChild(el('p', 'wp-pv-suggerimento', `${nzT('citCensus')} ${quando(c.aggiornatoIl)}`));
-    return card;
-  }
-
   /**
    * Il danno della settimana diviso per fascia di livello (richiesta
    * dell'8/10). Dallo stesso censimento di cardCittadini, calcolato dal
@@ -2306,7 +1769,7 @@ export function creaQuadroNazione(ctx) {
     piede.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small',
       aperto ? nzT('hidePlayers') : `${nzT('ourPlayers')} (${num(noi.censiti)})`, () => {
         if (aperto) tabelleAperte.delete(noi.id); else tabelleAperte.add(noi.id);
-        ctx.ridisegna();
+        ridisegna();
       }));
     card.appendChild(piede);
     if (aperto) card.appendChild(tabellaGiocatori(noi.id));
@@ -2625,15 +2088,11 @@ export function creaQuadroNazione(ctx) {
     return card;
   }
 
-  /** Le ultime elezioni, quelle in corso e le prossime (stimate). */
+  /** Le ultime elezioni. Quelle in corso e le prossime stanno in «Voto». */
   function cardElezioni() {
     const e = dati.elezioni;
     const card = scheda(nzT('elTitle'));
     if (!e) return nonDisponibile(card);
-    for (const x of e.inCorso || []) {
-      card.appendChild(el('p', 'wp-pv-nz-in-corso',
-        `${nzT('elNow')}: ${x.tipo === 'president' ? nzT('elPresident') : nzT('elCongress')} · ${quando(x.inizio)} → ${quando(x.fine)}`));
-    }
     const blocco = (titolo, x, righe) => {
       const b = el('div', 'wp-pv-nz-elezione');
       const t = el('div', 'wp-pv-nz-elezione-testa');
@@ -2655,48 +2114,7 @@ export function creaQuadroNazione(ctx) {
         el('span', null, `${num(e.congresso.eletti)} ${nzT('elElected')} · ${num(e.congresso.voti)} ${nzT('elVotes')} · ${num(e.congresso.candidati)} ${nzT('elCandidates')}`),
       ]));
     }
-    const prossime = [];
-    if (e.prossime?.presidente) prossime.push(`${nzT('elPresident')} ${quando(e.prossime.presidente)}`);
-    if (e.prossime?.congresso) prossime.push(`${nzT('elCongress')} ${quando(e.prossime.congresso)}`);
-    if (prossime.length) card.appendChild(el('p', 'wp-pv-note', `${nzT('elNext')}: ${prossime.join(' · ')}`));
     return card;
-  }
-
-  function rigaBattaglia(b) {
-    const box = el('div', 'wp-pv-nz-battaglia');
-    const testa = el('div', 'wp-pv-nz-battaglia-testa');
-    testa.appendChild(el('strong', null, b.regione || '?'));
-    testa.appendChild(el('span', `wp-pv-nz-lato wp-pv-nz-lato-${b.lato}`, b.lato === 'attacker' ? nzT('weAttack') : nzT('weDefend')));
-    testa.appendChild(gettonePaese(b.avversario));
-    testa.appendChild(el('span', 'wp-pv-nz-round',
-      `${b.round.noi}–${b.round.loro}${b.round.perVincere ? ` / ${b.round.perVincere}` : ''} ${nzT('rounds')}`));
-    box.appendChild(testa);
-
-    const massimo = Math.max(1, b.danno.noi, b.danno.loro);
-    for (const [countryId, danno, noi] of [[dati.paese.id, b.danno.noi, true], [b.avversario, b.danno.loro, false]]) {
-      const riga = el('div', 'wp-pv-btl-parte');
-      const capo = el('div', 'wp-pv-btl-capo');
-      const f = bandiera(countryId, 'wp-pv-btl-bandiera'); if (f) capo.appendChild(f);
-      capo.appendChild(el('strong', 'wp-pv-btl-nazione', nomeNazione(countryId) || '?'));
-      riga.appendChild(capo);
-      const barra = el('div', 'wp-pv-btl-barra');
-      const dentro = el('div', 'wp-pv-btl-barra-piena');
-      dentro.style.width = `${Math.round((danno / massimo) * 100)}%`;
-      const col = noi ? null : coloreNazione(countryId);
-      if (col) dentro.style.background = col;
-      barra.appendChild(dentro);
-      riga.appendChild(barra);
-      riga.appendChild(el('span', 'wp-pv-btl-danno', num(danno)));
-      box.appendChild(riga);
-    }
-    // Il danno sopra è di tutta la battaglia; quello del round in corso,
-    // che decide il prossimo punto, a parte. Un server di prima non lo
-    // manda, e lì `danno` era già quello del round.
-    if (b.dannoRound) {
-      box.appendChild(el('span', 'wp-pv-suggerimento',
-        `${nzT('roundNow')}: ${num(b.dannoRound.noi)} / ${num(b.dannoRound.loro)}`));
-    }
-    return box;
   }
 
   /**
@@ -2783,11 +2201,9 @@ export function creaQuadroNazione(ctx) {
 
   function bloccoBonifici(b) {
     const box = el('div', 'wp-pv-nz-sezione');
-    box.appendChild(el('h3', 'wp-pv-h3', `${nzT('transfersTitle')} · ${b.finestraOre} ${nzT('hours')}`));
     if (!b.entrati.length && !b.usciti.length) {
       box.appendChild(el('p', 'wp-pv-note', nzT('transfersNone')));
-      box.appendChild(bloccoQuattordici(b));
-      return box;
+        return box;
     }
     const due = el('div', 'wp-pv-nz-bonifici');
     for (const [titolo, righe, totale] of [
@@ -2809,25 +2225,7 @@ export function creaQuadroNazione(ctx) {
       due.appendChild(col);
     }
     box.appendChild(due);
-    box.appendChild(bloccoQuattordici(b));
     return box;
-  }
-
-  /** Due settimane di bonifici per nazione: con chi scambiamo soldi, non
-   *  solo le ultime righe. */
-  function bloccoQuattordici(b) {
-    const q = el('div', 'wp-pv-nz-bonifici-14');
-    const t = b.quattordici;
-    if (!t) return q;
-    q.appendChild(el('span', 'wp-pv-label',
-      `${nzT('trf14')} · ${nzT('transfersIn')} ${num(t.entrati)} · ${nzT('transfersOut')} ${num(t.usciti)}`));
-    const chips = el('div', 'wp-pv-nz-chips');
-    for (const p of t.partner || []) {
-      chips.appendChild(gettonePaese(p.paese,
-        [p.usciti ? `→ ${num(p.usciti)}` : null, p.entrati ? `← ${num(p.entrati)}` : null].filter(Boolean).join(' ')));
-    }
-    q.appendChild(chips);
-    return q;
   }
 
   // ── 5. Regioni e confini ──────────────────────────────────────────
@@ -2885,9 +2283,7 @@ export function creaQuadroNazione(ctx) {
     const dett = [];
     if (straniera && r.confinaCon?.length) dett.push(`${nzT('bordersWith')} ${r.confinaCon.join(', ')}`);
     if (!straniera) {
-      if (r.sviluppo != null) dett.push(`${nzT('kDevelopment')} ${Number(r.sviluppo).toFixed(1)}`);
       if (r.resistenzaMax) dett.push(`${nzT('resistance')} ${Math.round((r.resistenza / r.resistenzaMax) * 100)}%`);
-      if (r.giacimento) dett.push(`${nzT('deposit')} ${r.giacimento.tipo}${r.giacimento.bonus ? ` +${r.giacimento.bonus}%` : ''}`);
     }
     riga.appendChild(el('span', 'wp-pv-suggerimento wp-pv-nz-regione-dett', dett.join(' · ')));
 
@@ -2927,15 +2323,17 @@ export function creaQuadroNazione(ctx) {
   }
 
   return {
-    render, ricarica: carica, precarica, nuovi: () => (dati ? nuovi().length : 0),
-    // Per la pagina Operazioni (main.js): la vede chi vede questa, sulla
-    // stessa nazione. null = non si sa ancora (quadro non arrivato).
+    ricarica: carica, precarica, nuovi: () => (dati ? nuovi().length : 0),
+    // Cresce a ogni cambiamento: la pagina ridisegna solo se è diversa.
+    versione: () => versione,
+    // null = non si sa ancora (quadro non arrivato).
     accesso: () => (dati ? true : negato ? false : null),
     paese: () => dati?.paese?.id || paeseScelto || null,
-    // Per la plancia (cruscotto.js): gli stessi dati, senza una seconda
-    // lettura, e la strada per aprire una scheda precisa di questa pagina.
-    dati: () => dati, nemici: () => nemici, errore: () => errore,
     paeseScelto: () => paeseScelto,
-    vai: (v, nemico = null) => cambiaVista(v, { nemico, via: 'dashboard' }),
+    dati: () => dati, nemici: () => nemici, errore: () => errore,
+    testata: () => (dati ? testata() : null), scheda: schedaDi, negato: () => (negato ? cardNegato() : null),
+    sintesi: () => (dati ? sintesi() : []), daFare,
+    impostazioni: () => Boolean(dati && (haCanali() || dati.governa || dati.amministra)),
+    vaiNemico: (id) => cambiaVista('fronte', { nemico: id }),
   };
 }
