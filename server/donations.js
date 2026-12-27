@@ -54,6 +54,10 @@ const SAMPLE_MAX = 5;
 // Chi riceve: la nazione, altrimenti l'unità. Nell'indice e nelle ricerche deve
 // essere scritta identica, o SQLite rilegge tutto.
 const DEST = "COALESCE(json_extract(ids, '$.sellerCountryId'), json_extract(ids, '$.sellerMuId'))";
+// Le donazioni a un destinatario. ⚠️ Senza GROUP BY né altre colonne: così SQLite
+// legge solo l'indice `don_verso`; con un raggruppamento torna alle righe intere.
+const VERSO = `SELECT ts, money, json_extract(ids, '$.buyerId') AS da, json_extract(ids, '$.sellerCountryId') AS paese
+  FROM don WHERE ${DEST} = ? AND ts >= ? AND money > 0`;
 const ID_RE = /^[0-9a-f]{24}$/i;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -69,7 +73,8 @@ function initDonations(tools) {
         item TEXT, qty REAL, ids TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS don_ts ON don (ts);
-      CREATE INDEX IF NOT EXISTS don_dest ON don (${DEST}, ts);
+      DROP INDEX IF EXISTS don_dest;
+      CREATE INDEX IF NOT EXISTS don_verso ON don (${DEST}, ts, money, json_extract(ids, '$.buyerId'), json_extract(ids, '$.sellerCountryId'));
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
     `);
   } catch (err) {
@@ -199,6 +204,21 @@ function _contesto() {
   return { muCountry, muName };
 }
 
+/** Quante righe del periodo si capiscono: giver = con un donatore (buyerId),
+ *  receiver = con un destinatario (nazione, unità o partito). Se uno dei due è
+ *  0 la forma del dato è cambiata. È una spia, uguale per ogni nazione, e va
+ *  letto tutto il periodo: si rifà una volta l'ora. */
+const _spie = new Map();   // days → { at, conti }
+function _conti(days, dal) {
+  const hit = _spie.get(days);
+  if (hit && Date.now() - hit.at < 3600_000) return hit.conti;
+  const r = db.prepare(`SELECT COUNT(*) AS n, SUM(instr(ids, '"buyerId"') > 0) AS da,
+    SUM(instr(ids, '"sellerCountryId"') > 0 OR instr(ids, '"sellerMuId"') > 0 OR instr(ids, '"sellerPartyId"') > 0) AS a FROM don WHERE ts >= ?`).get(dal);
+  const conti = { rows: r.n, giver: r.da || 0, receiver: r.a || 0 };
+  _spie.set(days, { at: Date.now(), conti });
+  return conti;
+}
+
 const _giorno = (ts) => new Date(ts).toISOString().slice(0, 10);
 
 /**
@@ -214,38 +234,29 @@ function readDonations(countryId, days = 30) {
 
   const ctx = _contesto();
   const dal = Date.now() - days * 86400_000;
-  const righe = db.prepare('SELECT ts, money, ids FROM don WHERE ts >= ?').all(dal);
 
   const tesoro = new Map();      // giorno → { money, n }
   const donatoriTesoro = new Set();
   const perMu = new Map();       // muId → { money, n, donors:Set, daily:Map }
-  // giver = righe con un donatore (buyerId), receiver = righe con un
-  // destinatario (nazione, unità o partito): se uno dei due è 0 la forma è cambiata.
-  const conti = { rows: righe.length, giver: 0, receiver: 0 };
-
-  for (const r of righe) {
-    let ids;
-    try { ids = JSON.parse(r.ids); } catch { continue; }
-    const soldi = Number(r.money) || 0;
-    const nazione = ids.sellerCountryId || null;
-    const mu = ids.sellerMuId || null;
-    if (ids.buyerId) conti.giver++;
-    if (nazione || mu || ids.sellerPartyId) conti.receiver++;
-    if (!(soldi > 0)) continue;
+  // Per destinatario, con l'indice `don_verso`: vedi readTopDonors.
+  const verso = db.prepare(VERSO);
+  for (const r of verso.all(countryId, dal)) {
     const g = _giorno(r.ts);
-
-    if (nazione === countryId) {
-      const d = tesoro.get(g) || { money: 0, n: 0 };
-      d.money += soldi; d.n++;
-      tesoro.set(g, d);
-      if (ids.buyerId) donatoriTesoro.add(ids.buyerId);
-    } else if (mu && ctx.muCountry.get(mu) === countryId) {
-      const m = perMu.get(mu) || { money: 0, n: 0, donors: new Set(), daily: new Map() };
-      m.money += soldi; m.n++;
-      if (ids.buyerId) m.donors.add(ids.buyerId);
-      m.daily.set(g, (m.daily.get(g) || 0) + soldi);
-      perMu.set(mu, m);
+    const d = tesoro.get(g) || { money: 0, n: 0 };
+    d.money += r.money; d.n++;
+    tesoro.set(g, d);
+    if (r.da) donatoriTesoro.add(r.da);
+  }
+  for (const [mu, paese] of ctx.muCountry) {
+    if (paese !== countryId) continue;
+    const m = { money: 0, n: 0, donors: new Set(), daily: new Map() };
+    for (const r of verso.all(mu, dal)) {
+      const g = _giorno(r.ts);
+      m.money += r.money; m.n++;
+      if (r.da) m.donors.add(r.da);
+      m.daily.set(g, (m.daily.get(g) || 0) + r.money);
     }
+    if (m.n) perMu.set(mu, m);
   }
 
   const unitaPerGiorno = new Map();
@@ -257,7 +268,7 @@ function readDonations(countryId, days = 30) {
     days,
     coverageFrom: Number(_meta('startedAt')) || null,
     lastPoll: Number(_meta('lastPoll')) || null,
-    classified: conti,
+    classified: _conti(days, dal),
     // [giorno, alTesoro, alleUnita, nAlTesoro]
     daily: giorni.map(g => [g, Math.round(tesoro.get(g)?.money || 0), Math.round(unitaPerGiorno.get(g) || 0), tesoro.get(g)?.n || 0]),
     treasury: {
@@ -280,7 +291,8 @@ function readDonations(countryId, days = 30) {
  * soldi versati al suo tesoro e alle sue unità, per la dashboard del ministro
  * dell'economia (area riservata). [[userId, alTesoro, alleUnita, n, ultima]].
  * Stesso archivio e stesso verso di readDonations: il donatore è `buyerId`.
- * ⚠️ Per destinatario, con l'indice `don_dest`: scorrere tutte le righe del
+ * ⚠️ Per destinatario, con l'indice `don_verso` (che porta già soldi e
+ * donatore: le righe non si leggono): scorrere tutte le righe del
  * periodo (~345.000) teneva fermo il server intero per 8-15 secondi.
  */
 function readTopDonors(countryId, days = 30, limit = 25) {
@@ -293,13 +305,12 @@ function readTopDonors(countryId, days = 30, limit = 25) {
   const ctx = _contesto();
   const per = new Map();
   const dal = Date.now() - days * 86400_000;
-  const verso = db.prepare(`SELECT json_extract(ids, '$.buyerId') AS da, SUM(money) AS soldi, COUNT(*) AS n, MAX(ts) AS ultima
-    FROM don WHERE ${DEST} = ? AND ts >= ? AND money > 0 GROUP BY da`);
+  const verso = db.prepare(VERSO);
   const aggiungi = (dest, i) => {
     for (const r of verso.all(dest, dal)) {
       if (!r.da) continue;
       const e = per.get(r.da) || [r.da, 0, 0, 0, 0];
-      e[i] += r.soldi; e[3] += r.n; e[4] = Math.max(e[4], r.ultima);
+      e[i] += r.money; e[3]++; e[4] = Math.max(e[4], r.ts);
       per.set(r.da, e);
     }
   };
@@ -331,28 +342,28 @@ function readDonationsByCountry(days = 30) {
 
   const ctx = _contesto();
   const dal = Date.now() - days * 86400_000;
-  const righe = db.prepare('SELECT money, ids FROM don WHERE ts >= ?').all(dal);
+  // Un destinatario alla volta, saltando nell'indice al successivo: una passata
+  // sola sull'archivio (o un GROUP BY) teneva fermo il server 5-30 secondi.
+  const prossimo = db.prepare(`SELECT ${DEST} AS d FROM don WHERE ${DEST} > ? ORDER BY ${DEST} LIMIT 1`);
+  const verso = db.prepare(VERSO);
   const per = new Map();   // countryId → { tre, uni, nTre, nUni, donors:Set }
   let letti = 0;
-  for (const r of righe) {
-    let ids;
-    try { ids = JSON.parse(r.ids); } catch { continue; }
-    const soldi = Number(r.money) || 0;
-    if (!(soldi > 0)) continue;
-    const viaMu = ids.sellerMuId ? ctx.muCountry.get(ids.sellerMuId) : null;
-    const cid = ids.sellerCountryId || viaMu;
-    if (!cid) continue;
-    letti++;
-    const e = per.get(cid) || { tre: 0, uni: 0, nTre: 0, nUni: 0, donors: new Set() };
-    if (ids.sellerCountryId) { e.tre += soldi; e.nTre++; } else { e.uni += soldi; e.nUni++; }
-    if (ids.buyerId) e.donors.add(ids.buyerId);
-    per.set(cid, e);
+  for (let d = prossimo.get('')?.d; d; d = prossimo.get(d)?.d) {
+    for (const r of verso.all(d, dal)) {
+      const cid = r.paese || ctx.muCountry.get(d);
+      if (!cid) continue;
+      letti++;
+      const e = per.get(cid) || { tre: 0, uni: 0, nTre: 0, nUni: 0, donors: new Set() };
+      if (r.paese) { e.tre += r.money; e.nTre++; } else { e.uni += r.money; e.nUni++; }
+      if (r.da) e.donors.add(r.da);
+      per.set(cid, e);
+    }
   }
   const json = {
     available: true,
     days,
     coverageFrom: Number(_meta('startedAt')) || null,
-    classified: { rows: righe.length, read: letti },
+    classified: { rows: db.prepare('SELECT COUNT(*) AS n FROM don WHERE ts >= ?').get(dal).n, read: letti },
     countries: [...per.entries()].map(([c, e]) => [c, Math.round(e.tre), Math.round(e.uni), e.nTre, e.nUni, e.donors.size]),
   };
   _cache.set(key, { at: Date.now(), json });
