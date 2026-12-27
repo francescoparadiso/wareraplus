@@ -51,6 +51,9 @@ const PAGE = 100;
 const MAX_PAGES_FIRST = 400;   // ~40.000 righe: fin dove l'API arriva
 const MAX_PAGES = 25;
 const SAMPLE_MAX = 5;
+// Chi riceve: la nazione, altrimenti l'unità. Nell'indice e nelle ricerche deve
+// essere scritta identica, o SQLite rilegge tutto.
+const DEST = "COALESCE(json_extract(ids, '$.sellerCountryId'), json_extract(ids, '$.sellerMuId'))";
 const ID_RE = /^[0-9a-f]{24}$/i;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -66,6 +69,7 @@ function initDonations(tools) {
         item TEXT, qty REAL, ids TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS don_ts ON don (ts);
+      CREATE INDEX IF NOT EXISTS don_dest ON don (${DEST}, ts);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
     `);
   } catch (err) {
@@ -276,6 +280,8 @@ function readDonations(countryId, days = 30) {
  * soldi versati al suo tesoro e alle sue unità, per la dashboard del ministro
  * dell'economia (area riservata). [[userId, alTesoro, alleUnita, n, ultima]].
  * Stesso archivio e stesso verso di readDonations: il donatore è `buyerId`.
+ * ⚠️ Per destinatario, con l'indice `don_dest`: scorrere tutte le righe del
+ * periodo (~345.000) teneva fermo il server intero per 8-15 secondi.
  */
 function readTopDonors(countryId, days = 30, limit = 25) {
   if (!db) return null;
@@ -286,17 +292,19 @@ function readTopDonors(countryId, days = 30, limit = 25) {
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.json;
   const ctx = _contesto();
   const per = new Map();
-  for (const r of db.prepare('SELECT ts, money, ids FROM don WHERE ts >= ?').iterate(Date.now() - days * 86400_000)) {
-    let ids;
-    try { ids = JSON.parse(r.ids); } catch { continue; }
-    const soldi = Number(r.money) || 0;
-    if (!(soldi > 0) || !ids.buyerId) continue;
-    const tesoro = ids.sellerCountryId === countryId;
-    if (!tesoro && !(ids.sellerMuId && ctx.muCountry.get(ids.sellerMuId) === countryId)) continue;
-    const e = per.get(ids.buyerId) || [ids.buyerId, 0, 0, 0, 0];
-    e[tesoro ? 1 : 2] += soldi; e[3]++; e[4] = Math.max(e[4], r.ts);
-    per.set(ids.buyerId, e);
-  }
+  const dal = Date.now() - days * 86400_000;
+  const verso = db.prepare(`SELECT json_extract(ids, '$.buyerId') AS da, SUM(money) AS soldi, COUNT(*) AS n, MAX(ts) AS ultima
+    FROM don WHERE ${DEST} = ? AND ts >= ? AND money > 0 GROUP BY da`);
+  const aggiungi = (dest, i) => {
+    for (const r of verso.all(dest, dal)) {
+      if (!r.da) continue;
+      const e = per.get(r.da) || [r.da, 0, 0, 0, 0];
+      e[i] += r.soldi; e[3] += r.n; e[4] = Math.max(e[4], r.ultima);
+      per.set(r.da, e);
+    }
+  };
+  aggiungi(countryId, 1);
+  for (const [mu, paese] of ctx.muCountry) if (paese === countryId) aggiungi(mu, 2);
   const json = {
     available: true, days, coverageFrom: Number(_meta('startedAt')) || null, donors: per.size,
     top: [...per.values()].sort((a, b) => (b[1] + b[2]) - (a[1] + a[2])).slice(0, limit)
