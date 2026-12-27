@@ -632,16 +632,18 @@ const COLORE_STILE = { war: '--ins-war', eco: '--ins-eco', mixed: '--ins-mixed',
 
 /** I cittadini, un punto per uno. Raggruppati come si chiede; dentro il gruppo
  *  chi ha giocato da poco sta davanti, e si vede quanto un gruppo è vivo. */
-function folla(k, gente, per, tutti, dona) {
+function folla(k, gente, per, tutti, dona, giorni) {
+  const donato = (u) => dona?.get(u.id) || 0; const donatoIn = crT('apDonLong', { d: giorni });
   const gruppi = per === 'livello'
     ? [[0, 19], [20, 29], [30, 39], [40, 49], [50, 999]].map(([a, b]) => [b > 900 ? `${a}+` : `${a || 1}–${b}`, (u) => (u.lv || 0) >= a && (u.lv || 0) <= b])
     : per === 'danno'
       ? [[crT('fNone'), (u) => !(u.wk > 0)], ['< 1M', (u) => u.wk > 0 && u.wk < 1e6], ['1–10M', (u) => u.wk >= 1e6 && u.wk < 1e7], ['> 10M', (u) => u.wk >= 1e7]]
-      : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s]);
+      : per === 'dono'
+        ? [[crT('fNoGift'), (u) => !(donato(u) > 0)], ['< 100', (u) => donato(u) > 0 && donato(u) < 100], ['100–1K', (u) => donato(u) >= 100 && donato(u) < 1000], ['> 1K', (u) => donato(u) >= 1000]]
+        : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s]);
   const liste = gruppi.map(([nome, fn]) => [nome, gente.filter(fn).sort((a, b) => (b.seen || 0) - (a.seen || 0))]);
   // Quanto mette ogni gruppo: su TUTTI i cittadini, anche quelli senza punto.
   const somma = (l, fn) => l.reduce((a, u) => a + (fn(u) || 0), 0);
-  const donato = (u) => dona?.get(u.id) || 0;
   const apporti = gruppi.map(([, fn]) => { const l = tutti.filter(fn); return { n: l.length, dmg: somma(l, (u) => u.wk), don: somma(l, donato) }; });
   const totDmg = somma(apporti, (a) => a.dmg); const totDon = somma(apporti, (a) => a.don);
   // Dove sta ogni gruppo. Su schermo largo una colonna per gruppo, larga in
@@ -678,7 +680,7 @@ function folla(k, gente, per, tutti, dona) {
           cx: (x + P / 2 + (j % c) * P).toFixed(1), cy: (y + 46 + P / 2 + Math.floor(j / c) * P).toFixed(1),
           r: (P * (0.18 + 0.27 * Math.min(1, (u.lv || 1) / 55))).toFixed(1),
           style: `fill:var(${COLORE_STILE[stileDi(u)]});opacity:${eta < 1 ? 1 : eta < 2 ? 0.6 : 0.3}`,
-          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}${dona ? `\n${crT('apDonLong')}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
+          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}${dona ? `\n${donatoIn}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
         }, s);
       });
       const a = apporti[i];
@@ -689,7 +691,7 @@ function folla(k, gente, per, tutti, dona) {
         svg('text', { x: px, y: py + 18, class: 'wp-cr-flusso-t', 'data-tip': tip }, s, `${che} ${percento(totale ? valore / totale : 0)}`);
       };
       riga(x + 2, base + 26, a.dmg, totDmg, crT('apDmg'), crT('cWeekDmg'));
-      if (dona) riga(stretto ? W / 2 : x + 2, stretto ? base + 26 : base + 78, a.don, totDon, crT('apDon'), crT('apDonLong'));
+      if (dona) riga(stretto ? W / 2 : x + 2, stretto ? base + 26 : base + 78, a.don, totDon, crT('apDon'), donatoIn);
     });
   }, crT('p_interni'));
 }
@@ -699,11 +701,14 @@ export function interni(k) {
   const mov = k.leggi(`mov:${k.cid}`, () => k.cache(`/citizen-moves?countryId=${k.cid}&days=30`));
   // Chi ha donato quanto (tesoro + unità di qui): un server non aggiornato
   // risponde 404, e sotto i gruppi resta il solo danno.
-  const don = k.leggi(`apporto:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=30&limit=2000&names=0`));
+  // Raggruppando per donazione della settimana valgono 7 giorni ovunque, anche
+  // sotto i gruppi: due periodi nella stessa figura si leggerebbero come un errore.
+  const per = k.st.per || 'stile';
+  const giorni = per === 'dono' ? 7 : 30;
+  const don = k.leggi(`apporto${giorni}:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=${giorni}&limit=2000&names=0`));
   const dona = don?.top ? new Map(don.top.map(([id, t, m]) => [id, t + m])) : null;
   const tutti = cit?.rows || [];
   const gente = [...tutti].sort((a, b) => (b.seen || 0) - (a.seen || 0)).slice(0, MAX_PUNTI);
-  const per = k.st.per || 'stile';
   const oggi = tutti.filter((u) => Date.now() - (u.seen || 0) < G).length;
   const movim = (titolo, l, campo) => con(el('div', 'wp-cr-mov'), el('div', 'wp-cr-h4', `${titolo} (${l.length})`),
     l.length ? con(el('div', 'wp-cr-voci'), ...l.slice(0, 10).map((m) => con(el('div', 'wp-cr-voce'), con(el('span', 'wp-cr-paese'), persona(m.avatarUrl, m.username), el('span', 'wp-cr-nota', m.level ? `${nzT('lv')}${m.level}` : '')), con(el('span', 'wp-cr-voce-q'), paese(m[campo]), el('span', 'wp-cr-nota', relativo(m.at))))))
@@ -711,12 +716,13 @@ export function interni(k) {
   const reg = k.d.confini?.proprie || [];
   return {
     tipo: 'folla',
-    figura: gente.length ? folla(k, gente, per, tutti, dona) : attesa(cit === undefined ? undefined : null),
+    figura: per === 'dono' && !dona ? attesa(don === undefined ? undefined : null)
+      : gente.length ? folla(k, gente, per, tutti, dona, giorni) : attesa(cit === undefined ? undefined : null),
     testa: [
       ...frase(cit ? crT('brPeople', { n: num(tutti.length), a: num(oggi) }) : crT('p_interni'), mov ? crT('brMoves', { d: 30, a: mov.arrivals.length, b: mov.departures.length }) : null),
-      scelta([['stile', crT('gStyle')], ['livello', crT('gLevel')], ['danno', crT('gFight')]], per, (v) => k.cambia({ per: v })),
+      scelta([['stile', crT('gStyle')], ['livello', crT('gLevel')], ['danno', crT('gFight')], ['dono', crT('gDonate')]], per, (v) => k.cambia({ per: v })),
       el('p', 'wp-cr-nota', `${crT('dotNote')}${tutti.length > gente.length ? ` ${nzT('shownOf').replace('{n}', num(gente.length)).replace('{tot}', num(tutti.length))}` : ''}`),
-      el('p', 'wp-cr-nota', crT(don === null ? 'apNoteNo' : 'apNote')),
+      el('p', 'wp-cr-nota', crT(don === null ? 'apNoteNo' : 'apNote', { d: giorni })),
     ],
     sezioni: [
       dalQuadro(k, 'popolo', true),
