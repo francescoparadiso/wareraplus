@@ -74,6 +74,31 @@ body.light-theme #wp-private-root[data-fondo] > .wp-pv { --cr-terra: color-mix(i
 }
 /* Dove la pagina arriva ai bordi il disegno le sta sotto: resta un'ombra. */
 @media (max-width: 1199px) { .wp-cr-scena svg { opacity: .1; } }
+/* Il movimento delle scene. Solo transform e opacity: stanno accese per ore.
+   In pausa di proposito: le porta avanti scenario.js, a 30 immagini al secondo. */
+.wp-cr-mv { animation: 12s cubic-bezier(.37, 0, .63, 1) infinite paused; }
+.wp-cr-mv-gira { animation-name: wp-cr-gira; animation-timing-function: linear; }
+.wp-cr-mv-rigira { animation-name: wp-cr-gira; animation-timing-function: linear; animation-direction: reverse; }
+.wp-cr-mv-oscilla { animation-name: wp-cr-oscilla; animation-direction: alternate; }
+.wp-cr-mv-galla { animation-name: wp-cr-galla; animation-direction: alternate; }
+.wp-cr-mv-scorre { animation-name: wp-cr-scorre; animation-timing-function: linear; }
+.wp-cr-mv-passa { animation-name: wp-cr-passa; animation-timing-function: linear; }
+.wp-cr-mv-sventola { animation-name: wp-cr-sventola; animation-direction: alternate; }
+.wp-cr-mv-eco { animation-name: wp-cr-eco; animation-timing-function: linear; }
+.wp-cr-mv-onda { animation-name: wp-cr-onda; }
+.wp-cr-mv-grado { animation-name: wp-cr-grado; }
+.wp-cr-mv-luce { animation-name: wp-cr-luce; }
+@keyframes wp-cr-gira { to { transform: rotate(360deg); } }
+@keyframes wp-cr-oscilla { from { transform: rotate(var(--da)); } to { transform: rotate(var(--al)); } }
+@keyframes wp-cr-galla { from { transform: translateY(var(--da)); } to { transform: translateY(var(--al)); } }
+@keyframes wp-cr-scorre { from { transform: translateX(var(--da)); } to { transform: translateX(var(--al)); } }
+@keyframes wp-cr-passa { from { transform: translateX(var(--da)); opacity: 0; } 20%, 70% { opacity: 1; } to { transform: translateX(var(--al)); opacity: 0; } }
+@keyframes wp-cr-sventola { from { transform: skewY(-3.5deg) scaleX(1); } to { transform: skewY(3deg) scaleX(.95); } }
+@keyframes wp-cr-eco { from { opacity: 1; } 45%, 97% { opacity: .25; } to { opacity: 1; } }
+@keyframes wp-cr-onda { 0%, 60%, 100% { opacity: .35; } 20% { opacity: 1; } }
+@keyframes wp-cr-grado { 0%, 55%, 100% { opacity: .65; } 20% { opacity: 1; } }
+@keyframes wp-cr-luce { 0%, 38% { opacity: 0; } 44%, 88% { opacity: 1; } 94%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce), (max-width: 700px) { .wp-cr-mv { animation: none; } }
 @media (max-width: 700px) { .wp-cr-scena .sx { display: none; } .wp-cr-scena svg { width: 78vw; opacity: .07; } }
 
 /* I colori delle sezioni, per la barra e per le porte. */

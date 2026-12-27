@@ -839,7 +839,9 @@ che il dato non c'è e il resto funziona. Cosa sapere:
 - ogni sezione ha il suo **sfondo e i suoi disegni ai lati** (giallo Economia, rosso Difesa…):
   colori in `#wp-private-root[data-fondo=…]`, disegni in `scenario.js`. ⚠️ Appena
   accennati: la prima versione era «troppo accesa» (l'utente guarda a 2560 px, dove i lati sono metà
-  della finestra). Provarli a quella larghezza prima di alzarli. In Difesa l'accento resta
+  della finestra). Provarli a quella larghezza prima di alzarli.
+  I disegni si muovono a 30 immagini al secondo, portati avanti da `muovi()`: lasciate al CSS le
+  animazioni seguono lo schermo, e a 360 Hz costavano un terzo di un core. In Difesa l'accento resta
   ambra, perché il rosso dei territori vuol dire «ostile»;
 - le sezioni non danno permessi: mostrano ciò che la persona può già aprire;
 - i **nemici** si ordinano per guerra combattuta (battaglie e danno di 7 giorni,
