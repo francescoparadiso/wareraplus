@@ -837,7 +837,9 @@ che il dato non c'è e il resto funziona. Cosa sapere:
 - **ogni dato sta in UNA sezione sola**: aggiungendone uno si sceglie dove, non si ripete. In
   Situazione vanno solo la cosa più seria di adesso, le porte verso le sezioni e ciò che aspetta te;
 - ogni sezione ha il suo **sfondo e i suoi disegni ai lati** (giallo Economia, rosso Difesa…):
-  colori in `#wp-private-root[data-fondo=…]`, disegni in `scenario.js`. In Difesa l'accento resta
+  colori in `#wp-private-root[data-fondo=…]`, disegni in `scenario.js`. ⚠️ Appena
+  accennati: la prima versione era «troppo accesa» (l'utente guarda a 2560 px, dove i lati sono metà
+  della finestra). Provarli a quella larghezza prima di alzarli. In Difesa l'accento resta
   ambra, perché il rosso dei territori vuol dire «ostile»;
 - le sezioni non danno permessi: mostrano ciò che la persona può già aprire;
 - i **nemici** si ordinano per guerra combattuta (battaglie e danno di 7 giorni,

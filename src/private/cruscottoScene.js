@@ -637,13 +637,12 @@ function folla(k, gente, per, tutti, dona) {
     ? [[0, 19], [20, 29], [30, 39], [40, 49], [50, 999]].map(([a, b]) => [b > 900 ? `${a}+` : `${a || 1}–${b}`, (u) => (u.lv || 0) >= a && (u.lv || 0) <= b])
     : per === 'danno'
       ? [[crT('fNone'), (u) => !(u.wk > 0)], ['< 1M', (u) => u.wk > 0 && u.wk < 1e6], ['1–10M', (u) => u.wk >= 1e6 && u.wk < 1e7], ['> 10M', (u) => u.wk >= 1e7]]
-      : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s, s === 'eco']);
+      : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s]);
   const liste = gruppi.map(([nome, fn]) => [nome, gente.filter(fn).sort((a, b) => (b.seen || 0) - (a.seen || 0))]);
   // Quanto mette ogni gruppo: su TUTTI i cittadini, anche quelli senza punto.
   const somma = (l, fn) => l.reduce((a, u) => a + (fn(u) || 0), 0);
   const donato = (u) => dona?.get(u.id) || 0;
-  // Chi gioca di economia si misura su quanto dona: il suo danno non dice niente.
-  const apporti = gruppi.map(([, fn, soloDono]) => { const l = tutti.filter(fn); return { soloDono, n: l.length, dmg: somma(l, (u) => u.wk), don: somma(l, donato) }; });
+  const apporti = gruppi.map(([, fn]) => { const l = tutti.filter(fn); return { n: l.length, dmg: somma(l, (u) => u.wk), don: somma(l, donato) }; });
   const totDmg = somma(apporti, (a) => a.dmg); const totDon = somma(apporti, (a) => a.don);
   // Dove sta ogni gruppo. Su schermo largo una colonna per gruppo, larga in
   // proporzione alla radice dei membri; su telefono uno sotto l'altro, perché
@@ -679,7 +678,7 @@ function folla(k, gente, per, tutti, dona) {
           cx: (x + P / 2 + (j % c) * P).toFixed(1), cy: (y + 46 + P / 2 + Math.floor(j / c) * P).toFixed(1),
           r: (P * (0.18 + 0.27 * Math.min(1, (u.lv || 1) / 55))).toFixed(1),
           style: `fill:var(${COLORE_STILE[stileDi(u)]});opacity:${eta < 1 ? 1 : eta < 2 ? 0.6 : 0.3}`,
-          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}${apporti[i].soloDono ? '' : `\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}`}${dona ? `\n${crT('apDonLong')}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
+          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}${dona ? `\n${crT('apDonLong')}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
         }, s);
       });
       const a = apporti[i];
@@ -689,11 +688,6 @@ function folla(k, gente, per, tutti, dona) {
         svg('text', { x: px, y: py, class: 'wp-cr-flusso-n', 'data-tip': tip }, s, compatto(valore));
         svg('text', { x: px, y: py + 18, class: 'wp-cr-flusso-t', 'data-tip': tip }, s, `${che} ${percento(totale ? valore / totale : 0)}`);
       };
-      if (a.soloDono) {
-        if (dona) riga(x + 2, base + 26, a.don, totDon, crT('apDon'), crT('apDonLong'));
-        else { svg('text', { x: x + 2, y: base + 26, class: 'wp-cr-flusso-n' }, s, '—'); svg('text', { x: x + 2, y: base + 44, class: 'wp-cr-flusso-t' }, s, crT('apDon')); }
-        return;
-      }
       riga(x + 2, base + 26, a.dmg, totDmg, crT('apDmg'), crT('cWeekDmg'));
       if (dona) riga(stretto ? W / 2 : x + 2, stretto ? base + 26 : base + 78, a.don, totDon, crT('apDon'), crT('apDonLong'));
     });
