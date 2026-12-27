@@ -38,6 +38,52 @@
 
 export const CHANGELOG = [
   {
+    id: '2026-12-27',
+    title: { en: 'WarEra+ 2.0', it: 'WarEra+ 2.0' },
+    items: [
+      {
+        tag: 'new',
+        en: 'A completely new look: map, nations, alliances, units, players, battles and economy, redesigned page by page. Political opens on who governs, with seven tabs and a redrawn Senate.',
+        it: 'Una grafica completamente nuova: mappa, nazioni, alleanze, unità, giocatori, battaglie ed economia, ridisegnate pagina per pagina. Political si apre su chi governa, con sette schede e il Senato ridisegnato.',
+      },
+      {
+        tag: 'new',
+        en: 'News: a daily newspaper written from the game\'s data, everything players publish with filters and translation, and an editor for your own articles that drops in live data. Several people can write together in a newsroom.',
+        it: 'News: un giornale quotidiano scritto dai dati del gioco, tutto ciò che pubblicano i giocatori con filtri e traduzione, e un editor per i tuoi articoli che inserisce dati veri. In una redazione si scrive in più persone.',
+      },
+      {
+        tag: 'new',
+        en: 'Battles on the map: press one and a panel shows the front hour by hour, the spending and who is fighting.',
+        it: 'Battaglie sulla mappa: premine una e un pannello mostra il fronte ora per ora, le spese e chi combatte.',
+      },
+      {
+        tag: 'new',
+        en: 'Loot, in Battles: where an epic, a legendary or a mythic takes the least damage right now.',
+        it: 'Bottino, in Battaglie: dove adesso basta meno danno per un epico, un leggendario o un mitico.',
+      },
+      {
+        tag: 'new',
+        en: 'Time machine: it now runs on the main map, without waiting, and has an Alliances view: the world by alliance on any past day.',
+        it: 'Time machine: ora è sulla mappa principale, senza attese, e ha la vista Alleanze: il mondo per alleanza in qualunque giorno passato.',
+      },
+      {
+        tag: 'improved',
+        en: 'The map: names follow the shape of each territory (you can turn it off in Settings), one legend for every view, clearer side panels, and much less memory used.',
+        it: 'La mappa: i nomi seguono la forma dei territori (si spegne da Impostazioni), una legenda sola per tutte le viste, pannelli laterali più chiari e molta meno memoria usata.',
+      },
+      {
+        tag: 'improved',
+        en: 'War and economy shares now count players from level 20 up; those still leveling are shown apart.',
+        it: 'Le quote guerra ed economia ora contano i giocatori dal livello 20 in su; chi sta ancora crescendo è mostrato a parte.',
+      },
+      {
+        tag: 'new',
+        en: 'Hindi is the tenth language.',
+        it: 'L\'hindi è la decima lingua.',
+      },
+    ],
+  },
+  {
     id: '2026-12-07',
     title: { en: 'Congress by party lists', it: 'Il congresso a liste di partito' },
     items: [

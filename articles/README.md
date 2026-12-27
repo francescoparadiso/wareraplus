@@ -15,7 +15,9 @@ ricette tecniche che le rendono eseguibili. Il riassunto sta in `CLAUDE.md`
    prende bene"). Mai premere "Copy HTML" né pubblicare su WarEra al posto suo.
 3. **Lingua: inglese.** Tono e stile come `warera-plus-v1.1.html` per gli
    aggiornamenti di versione (voce frappa10, poco tecnico, sulle novità);
-   per le analisi, dati prima, e dichiarare in chiaro cosa non si sa.
+   per le analisi, dati prima, e dichiarare in chiaro cosa non si sa. ⚠️ Negli articoli
+   sul tool niente «Honest limit» né sezioni sui limiti (richiesta del
+   2026-12-27): ciò che non si è verificato si dice all'utente in chat.
 4. **Riverificare i numeri sui dati grezzi** prima di scrivere e prima di
    consegnare (voti, percentuali, margini, ENP, iscritti, governi riletti dal
    vivo). Dire l'orario di lettura e cosa non si è potuto verificare.
