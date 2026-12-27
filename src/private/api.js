@@ -142,7 +142,8 @@ async function callOrThrow(path, body) {
   });
   const dati = await res.json().catch(() => ({}));
   if (res.status === 401) { clearToken(); throw new ApiError('non_autenticato', 401); }
-  if (!res.ok) throw new ApiError(dati.error || 'errore_server', res.status);
+  // Col corpo, come getJson: il tetto superato dice anche quanto si puo' chiedere.
+  if (!res.ok) throw new ApiError(dati.error || 'errore_server', res.status, dati);
   return dati;
 }
 
@@ -268,7 +269,18 @@ export function chiediContratto(dati) {
 export function approvaRichiesta(id) { return callOrThrow(`/requests/${id}/approve`); }
 export function rifiutaRichiesta(id) { return callOrThrow(`/requests/${id}/reject`); }
 export function segnaAperta(id) { return callOrThrow(`/requests/${id}/opened`); }
-export function ritiraRichiesta(id) { return callOrThrow(`/requests/${id}/cancel`); }
+export function ritiraRichiesta(id, motivo = null) { return callOrThrow(`/requests/${id}/cancel`, motivo ? { motivo } : undefined); }
+/** Cambia numeri e nota di una richiesta che aspetta ancora: stessa regola del
+ *  bot (solo chi l'ha fatta), il posto in coda resta. */
+export function modificaRichiesta(id, dati) { return callOrThrow(`/requests/${id}/edit`, dati); }
+
+/** Chi viene taggato sui contratti di una nazione (server/plusApi/tag.js):
+ *  la scelta, chi la riceve adesso e chi si puo' aggiungere. */
+export function leggiTag(countryId, { asAccount = null } = {}) {
+  return getJson(conLente(`/tag/${countryId}`, asAccount));
+}
+/** @param {{ruoli: string[], persone: string[]}|{predefinito: true}} scelta */
+export function salvaTag(countryId, scelta) { return callOrThrow(`/tag/${countryId}`, scelta); }
 
 export function leggiCanale(scopeType, scopeId) {
   return getJson(`/requests/webhooks/${scopeType}/${scopeId}`);
@@ -374,6 +386,13 @@ function conPaese(path, paese) {
 
 export function leggiNazione({ asAccount = null, paese = null } = {}) {
   return getJson(conLente(conPaese('/nazione', paese), asAccount));
+}
+
+/** Basi e bunker in accensione ai confini di TUTTA l'alleanza
+ *  (server/plusApi/confini.js: attivazioniAlleanza). 404 da un server non
+ *  ancora aggiornato: la mappa resta sui nostri confini. */
+export function leggiAttivazioni({ asAccount = null, paese = null } = {}) {
+  return getJson(conLente(conPaese('/nazione/attivazioni', paese), asAccount));
 }
 
 /** A parte dal quadro perche' e' la parte lenta (giocatori letti dal

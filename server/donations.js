@@ -272,6 +272,41 @@ function readDonations(countryId, days = 30) {
 }
 
 /**
+ * WarEra+ (2026-12-27) — CHI dona a una nazione: i primi `limit` giocatori per
+ * soldi versati al suo tesoro e alle sue unità, per la dashboard del ministro
+ * dell'economia (area riservata). [[userId, alTesoro, alleUnita, n, ultima]].
+ * Stesso archivio e stesso verso di readDonations: il donatore è `buyerId`.
+ */
+function readTopDonors(countryId, days = 30, limit = 25) {
+  if (!db) return null;
+  days = Math.max(1, Math.min(400, Math.floor(Number(days)) || 30));
+  limit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 25));
+  const key = `top|${countryId}|${days}|${limit}`;
+  const hit = _cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.json;
+  const ctx = _contesto();
+  const per = new Map();
+  for (const r of db.prepare('SELECT ts, money, ids FROM don WHERE ts >= ?').iterate(Date.now() - days * 86400_000)) {
+    let ids;
+    try { ids = JSON.parse(r.ids); } catch { continue; }
+    const soldi = Number(r.money) || 0;
+    if (!(soldi > 0) || !ids.buyerId) continue;
+    const tesoro = ids.sellerCountryId === countryId;
+    if (!tesoro && !(ids.sellerMuId && ctx.muCountry.get(ids.sellerMuId) === countryId)) continue;
+    const e = per.get(ids.buyerId) || [ids.buyerId, 0, 0, 0, 0];
+    e[tesoro ? 1 : 2] += soldi; e[3]++; e[4] = Math.max(e[4], r.ts);
+    per.set(ids.buyerId, e);
+  }
+  const json = {
+    available: true, days, coverageFrom: Number(_meta('startedAt')) || null, donors: per.size,
+    top: [...per.values()].sort((a, b) => (b[1] + b[2]) - (a[1] + a[2])).slice(0, limit)
+      .map(([u, t, m, n, at]) => [u, Math.round(t), Math.round(m), n, at]),
+  };
+  _cache.set(key, { at: Date.now(), json });
+  return json;
+}
+
+/**
  * Le donazioni ricevute da OGNI nazione (tesoro e unità registrate lì) negli
  * ultimi `days` giorni: serve al confronto fra nazioni (donazioni per
  * cittadino, per punto di sviluppo). Una passata sull'archivio, memoria per
@@ -342,4 +377,4 @@ function readDonationsStatus() {
   };
 }
 
-module.exports = { initDonations, pollDonations, readDonations, readDonationsByCountry, readDonationsStatus };
+module.exports = { initDonations, pollDonations, readDonations, readDonationsByCountry, readTopDonors, readDonationsStatus };

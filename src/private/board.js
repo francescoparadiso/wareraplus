@@ -25,7 +25,7 @@ import { pvT, pvErr } from './i18n.js';
 import { leggiNumero, mostraNumero } from './numeri.js';
 import {
   leggiTavolo, leggiVersioneTavolo, chiediContratto, approvaRichiesta, rifiutaRichiesta,
-  segnaAperta, ritiraRichiesta, battaglieInCorso,
+  segnaAperta, ritiraRichiesta, modificaRichiesta, leggiTag, salvaTag, battaglieInCorso,
   nazioniAmmesse, leggiListaPermessi, aggiungiAllaLista, togliDallaLista,
   leggiCanale, impostaCanale, svuotaTavolo, elencoAlleanze, ApiError,
 } from './api.js';
@@ -34,6 +34,10 @@ import {
   caricaFinanziatori, finanziatoriDi, finanziamentiRicevuti,
 } from './battles.js';
 import { creaSelettoreEntita } from './selettori.js';
+import { compatto, scelta } from './pezzi.js';
+import { tvT } from './i18nTavolo.js';
+import { crT } from './i18nCruscotto.js';
+import { governmentRoleLabel } from '../shared/government.js';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -80,6 +84,9 @@ function quando(ms) {
     { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+/** Due errori che esistono solo per i tag; gli altri sono di tutta l'area. */
+const detto = (c) => (c === 'nessun_destinatario' ? tvT('errNobody') : c === 'non_puo_approvare' ? tvT('errCannot') : pvErr(c));
+
 export function creaTavolo(ctx) {
   let dati = null;              // { richieste, capacita, lente }
   let battaglie = null;         // preparate e ordinate
@@ -102,12 +109,21 @@ export function creaTavolo(ctx) {
   let timerAuto = null;
   let rigaAttuale = null;
   let apertaId = null;          // battaglia con il modulo aperto
+  let ricerca = '';             // il filtro dell'elenco battaglie
+  // Cio' che si e' scritto nel modulo: sopravvive al ridisegno (un errore del
+  // server cancellava tutto) e al cambio di battaglia.
+  const bozza = { danno: '', taglia: '', subito: '', nota: '', pro: false, lato: null, unita: null };
+  let modificaId = null;        // richiesta che si sta correggendo
+  let bozzaModifica = null;
+  let ritiroId = null;          // richiesta che si sta ritirando
+  let tag = new Map();          // countryId → chi viene taggato (server/plusApi/tag.js)
+  const bozzeTag = new Map();
   let occupato = false;
   // Tre sezioni invece di un elenco di schede tutte uguali: si arriva
   // qui per fare UNA cosa, e le altre due non devono essere in mezzo.
   // L'amministrazione stava qui come quarta linguetta; ora è una sezione
   // apribile a sé in main.js, perché non è una cosa di contratti.
-  let sezione = 'battaglie';    // 'battaglie' | 'tavolo' | 'impostazioni'
+  let sezione = null;           // 'battaglie' | 'tavolo' | 'impostazioni'; null = da decidere
   // Le battaglie vive indicizzate per id: il tavolo raggruppa le richieste
   // per battaglia, e per farlo deve sapere se quella battaglia e' ancora
   // aperta e come sta andando.
@@ -124,6 +140,8 @@ export function creaTavolo(ctx) {
   // Con quale cappello si sta guardando il tavolo. Chi ha un solo ruolo
   // non vede nemmeno la scelta: sarebbe una domanda con una risposta sola.
   let cappello = 'governo';     // 'governo' | 'comandante'
+
+  const stretto = () => window.innerWidth < 1000;
 
   async function carica() {
     caricamento = true; errore = null; ctx.ridisegna();
@@ -159,10 +177,13 @@ export function creaTavolo(ctx) {
 
       // Le liste permessi delle nazioni che questa persona governa.
       liste = new Map();
-      for (const cid of cap.gestisceNazione || []) {
-        try { liste.set(cid, await leggiListaPermessi(cid, { asAccount: lente })); }
-        catch { /* una lista che non si legge non deve rompere la vista */ }
-      }
+      // Una lista che non si legge non deve rompere la vista.
+      await Promise.all((cap.gestisceNazione || []).map((cid) => leggiListaPermessi(cid, { asAccount: lente }).then((l) => liste.set(cid, l), () => {})));
+      // Chi viene taggato: un server non ancora aggiornato risponde 404 e la
+      // scheda non compare.
+      const nuovi = new Map();
+      await Promise.all((cap.gestisceNazione || []).map((cid) => leggiTag(cid, { asAccount: lente }).then((t) => nuovi.set(cid, t), () => {})));
+      tag = nuovi;
 
       // I nomi delle alleanze servono solo a chi ha una lista da leggere:
       // e' una fetch, e non si paga a chi non la usera'.
@@ -177,14 +198,10 @@ export function creaTavolo(ctx) {
       // contiene il token del canale, e chi lo legge puo' scriverci
       // dentro per sempre.
       canali = new Map();
-      for (const [tipo, ids] of [['country', cap.gestisceNazione || []], ['mu', cap.chiedePer || []]]) {
-        for (const id of ids) {
-          try { canali.set(`${tipo}:${id}`, await leggiCanale(tipo, id)); }
-          catch { /* idem */ }
-        }
-      }
+      const ambiti = [...(cap.gestisceNazione || []).map((id) => ['country', id]), ...(cap.chiedePer || []).map((id) => ['mu', id])];
+      await Promise.all(ambiti.map(([tipo, id]) => leggiCanale(tipo, id).then((c) => canali.set(`${tipo}:${id}`, c), () => {})));
     } catch (err) {
-      errore = err instanceof ApiError ? pvErr(err.codice) : pvT('errErrore_server');
+      errore = err instanceof ApiError ? detto(err.codice) : pvT('errErrore_server');
     } finally {
       caricamento = false;
       if (!errore) aggiornatoIl = Date.now();
@@ -210,6 +227,7 @@ export function creaTavolo(ctx) {
    * Un errore di rete non si mostra: e' un controllo di sfondo, e il tasto
    * "Aggiorna" resta per chi vuole forzare.
    */
+  const scrive = () => Boolean((sezione === 'battaglie' && apertaId) || modificaId || ritiroId || sezione === 'impostazioni');
   async function controllaNovita() {
     // La riga "Aggiorna" fuori dalla pagina = il tavolo non e' la pagina aperta
     // (si e' passati ad un'altra scheda dell'area): si ferma il timer.
@@ -217,14 +235,14 @@ export function creaTavolo(ctx) {
     if (document.hidden) return;
     const overlay = document.getElementById('wp-private-overlay');
     if (overlay && !overlay.classList.contains('open')) return;
-    if (caricamento || occupato || apertaId || !dati || versione == null) return;
+    if (caricamento || occupato || scrive() || !dati || versione == null) return;
     const attivo = document.activeElement;
     if (attivo && /^(INPUT|TEXTAREA|SELECT)$/.test(attivo.tagName)) return;
 
     try {
       const { versione: nuova } = await leggiVersioneTavolo({ asAccount: ctx.lente() });
       // Nel frattempo la persona puo' aver cominciato a scrivere o ad agire.
-      if (nuova && nuova !== versione && !caricamento && !occupato && !apertaId) await carica();
+      if (nuova && nuova !== versione && !caricamento && !occupato && !scrive()) await carica();
     } catch { /* controllo di sfondo: si riprova al giro dopo */ }
   }
 
@@ -262,10 +280,20 @@ export function creaTavolo(ctx) {
     occupato = true; errore = null; ctx.ridisegna();
     try { await fn(); await carica(); }
     catch (err) {
-      errore = err instanceof ApiError ? pvErr(err.codice) : pvT('errErrore_server');
+      errore = err instanceof ApiError ? detto(err.codice) : pvT('errErrore_server');
       // Il tetto superato dice anche quanto si puo' chiedere (danno o taglia).
       if (err instanceof ApiError && err.dati?.tetto != null) errore += ` (max ${Number(err.dati.tetto).toLocaleString()})`;
     }
+    finally { occupato = false; ctx.ridisegna(); }
+  }
+
+  /** Salva chi si tagga e rilegge solo quello, non tutto il tavolo: la scheda
+   *  cambia subito. */
+  async function salvaDestinatari(countryId, scelta) {
+    if (occupato) return;
+    occupato = true; errore = null; ctx.ridisegna();
+    try { await salvaTag(countryId, scelta); tag.set(countryId, await leggiTag(countryId)); bozzeTag.delete(countryId); }
+    catch (err) { errore = err instanceof ApiError ? detto(err.codice) : pvT('errErrore_server'); }
     finally { occupato = false; ctx.ridisegna(); }
   }
 
@@ -287,36 +315,42 @@ export function creaTavolo(ctx) {
     const frag = document.createDocumentFragment();
 
     if (!dati && !caricamento) carica();
-    if (errore) frag.appendChild(el('p', 'wp-pv-error', errore));
     if (!dati) {
-      if (caricamento) frag.appendChild(el('p', 'wp-pv-note', '…'));
+      if (errore) frag.appendChild(el('p', 'wp-pv-error', errore));
+      if (caricamento) frag.appendChild(el('p', 'wp-pv-note', crT('loading')));
       return frag;
     }
-
-    // In cima a tutte le sezioni: aggiornare serve ovunque, non solo sul tavolo.
-    frag.appendChild(rigaAggiorna());
 
     const cap = dati.capacita || {};
     const puoChiedere = Boolean(cap.chiedePer?.length) && !dati.lente;
     const haImpostazioni = (liste.size || canali.size) && !dati.lente;
 
     const sezioni = [];
-    if (puoChiedere) sezioni.push(['battaglie', pvT('battlesTitle')]);
-    sezioni.push(['tavolo', pvT('boardTitle')]);
+    sezioni.push(['tavolo', tvT('secBoard')]);
+    if (puoChiedere) sezioni.push(['battaglie', tvT('secAsk')]);
     if (haImpostazioni) sezioni.push(['impostazioni', pvT('settingsTitle')]);
 
-    // Se la sezione scelta non esiste per questa persona si ricade sulla
-    // prima disponibile: un ministro non ha le battaglie, un comandante
-    // senza governo non ha le impostazioni.
-    if (!sezioni.some(([k]) => k === sezione)) sezione = sezioni[0]?.[0] || 'tavolo';
+    // Si parte da dove c'e' da fare: chi ha richieste sul tavolo le vede, un
+    // comandante che non ne ha nessuna trova subito dove chiederne.
+    sezione ??= puoChiedere && !cap.approvaPer?.length && !dati.richieste.some((r) => APERTI.includes(r.status)) ? 'battaglie' : 'tavolo';
+    if (!sezioni.some(([k]) => k === sezione)) sezione = 'tavolo';
 
-    if (sezioni.length > 1) frag.appendChild(barraSezioni(sezioni));
+    const testa = el('div', 'wp-tv-barra');
+    if (sezioni.length > 1) testa.appendChild(barraSezioni(sezioni));
+    testa.appendChild(rigaAggiorna());
+    frag.appendChild(testa);
+    // Un errore del modulo si legge nel modulo, accanto a cio' che va corretto.
+    const nelModulo = (sezione === 'battaglie' && apertaId) || (sezione === 'tavolo' && modificaId);
+    if (errore && !nelModulo) frag.appendChild(el('p', 'wp-pv-error', errore));
 
-    if (sezione === 'battaglie') frag.appendChild(cardBattaglie(cap));
+    if (sezione === 'battaglie') frag.appendChild(paginaChiedi(cap));
     else if (sezione === 'tavolo') frag.appendChild(cardTavolo(cap));
     else {
-      for (const [cid, lista] of liste) frag.appendChild(cardLista(cid, lista));
-      if (canali.size) frag.appendChild(cardCanali());
+      const imp = el('div', 'wp-tv-impostazioni');
+      for (const [cid, t] of tag) imp.appendChild(cardTag(cid, t));
+      for (const [cid, lista] of liste) imp.appendChild(cardLista(cid, lista));
+      if (canali.size) imp.appendChild(cardCanali());
+      frag.appendChild(imp);
     }
     return frag;
   }
@@ -326,260 +360,201 @@ export function creaTavolo(ctx) {
     for (const [chiave, testo] of sezioni) {
       const b = el('button', `wp-pv-sezione${sezione === chiave ? ' attiva' : ''}`, testo);
       b.type = 'button';
-      b.addEventListener('click', () => { sezione = chiave; apertaId = null; ctx.ridisegna(); });
+      b.addEventListener('click', () => { sezione = chiave; errore = null; ctx.ridisegna(); });
       barra.appendChild(b);
     }
     return barra;
   }
 
-  // ── Battaglie ────────────────────────────────────────────────────────
-  function cardBattaglie(cap) {
-    const card = el('div', 'wp-pv-card');
-    card.appendChild(el('h2', 'wp-pv-h2', pvT('battlesTitle')));
-    card.appendChild(el('p', 'wp-pv-body', pvT('battlesBody')));
+  // ── Chiedere un contratto ─────────────────────────────────────────────
+  // Rifatta il 2026-12-27. Prima ogni battaglia era una scheda alta con in fondo
+  // un bottone, e il modulo si apriva li' dentro, in colonna: con venti battaglie
+  // si scorreva piu' di quanto si scegliesse, e mandandone due di fila si
+  // riscriveva tutto da capo. Adesso sono due meta' della stessa pagina: a
+  // sinistra l'elenco, una riga per battaglia; a destra il modulo, che resta dov'e'
+  // e tiene cio' che si e' scritto (`bozza`) mentre si cambia battaglia.
+  function paginaChiedi(cap) {
+    const box = el('div', 'wp-tv-chiedi');
+    const lista = el('div', 'wp-tv-elenco');
+    box.appendChild(lista);
+    if (!battaglie || !battaglie.length) {
+      lista.appendChild(el('p', 'wp-cr-vuoto', battaglie ? pvT('noBattlesFor') : '…'));
+      return box;
+    }
 
-    if (!battaglie) { card.appendChild(el('p', 'wp-pv-note', '…')); return card; }
-    if (!battaglie.length) { card.appendChild(el('p', 'wp-pv-note', pvT('noBattlesFor'))); return card; }
+    const cerca = el('input', 'wp-pv-input wp-tv-cerca');
+    cerca.type = 'search'; cerca.placeholder = tvT('search'); cerca.value = ricerca;
+    cerca.setAttribute('aria-label', tvT('search'));
+    const testa = el('div', 'wp-tv-btl wp-tv-btl-testa');
+    testa.append(el('span', null, tvT('colBattle')), el('span', null, tvT('colDamage')), el('span', 'num', pvT('bountyPaid')));
+    const righe = battaglie.map((b) => [b, rigaBattaglia(b)]);
+    const filtra = () => {
+      const q = ricerca.trim().toLocaleLowerCase();
+      for (const [b, nodo] of righe) nodo.hidden = Boolean(q) && !`${b.etichetta} ${b.regione || ''} ${b.parti.map((p) => p.nome).join(' ')}`.toLocaleLowerCase().includes(q);
+    };
+    cerca.addEventListener('input', () => { ricerca = cerca.value; filtra(); });
+    filtra();
+    lista.append(cerca, testa, ...righe.map(([, n]) => n));
 
-    const lista = el('div', 'wp-pv-battaglie');
-    for (const b of battaglie) lista.appendChild(rigaBattaglia(b, cap));
-    card.appendChild(lista);
-    return card;
+    const scelta = battaglie.find((b) => b.id === apertaId);
+    const modulo = el('aside', 'wp-tv-modulo');
+    if (scelta) modulo.appendChild(moduloRichiesta(scelta, cap));
+    else modulo.append(el('h3', 'wp-pv-h3', tvT('pick')), el('p', 'wp-pv-note', tvT('pickBody')));
+    // Su schermo stretto le due meta' non stanno affiancate: il modulo va
+    // subito sotto la riga scelta, non in fondo a venti battaglie.
+    if (scelta && stretto()) righe.find(([b]) => b === scelta)[1].after(modulo);
+    else box.appendChild(modulo);
+    return box;
   }
 
-  function rigaBattaglia(b, cap) {
-    const box = el('div', 'wp-pv-btl');
-
-    // ── Testa: la regione e il bottone ─────────────────────────────────
-    const testa = el('div', 'wp-pv-btl-testa');
-    testa.appendChild(el('span', 'wp-pv-btl-regione', b.regione || b.etichetta));
-    if (b.taglia != null) {
-      const t = el('span', 'wp-pv-btl-taglia');
-      t.appendChild(el('span', 'wp-pv-label', pvT('bountyPaid')));
-      t.appendChild(el('strong', null, num(b.taglia)));
-      testa.appendChild(t);
-    }
-    box.appendChild(testa);
-
-    // ── I due schieramenti, con bandiera, colore e danno ───────────────
-    // Il colore e' quello con cui la nazione e' dipinta sulla mappa: qui
-    // non si inventa una tavolozza nuova, si riusa quella che l'utente
-    // ha gia' negli occhi.
-    const massimo = Math.max(1, ...b.parti.map((p) => p.danno));
-    const parti = el('div', 'wp-pv-btl-parti');
-    for (const p of b.parti) {
-      const riga = el('div', `wp-pv-btl-parte${p.ammessa ? '' : ' esclusa'}`);
-
-      const capo = el('div', 'wp-pv-btl-capo');
-      if (p.bandiera) {
-        const f = el('img', 'wp-pv-btl-bandiera');
-        f.src = p.bandiera; f.alt = ''; f.loading = 'lazy';
-        f.addEventListener('error', () => { f.style.display = 'none'; });
-        capo.appendChild(f);
-      }
-      // La tinta della nazione sta in un trattino, non nel testo: quei
-      // colori nascono per riempire i poligoni della mappa e come testo
-      // su fondo scuro diventano illeggibili (un rosso cupo su nero non
-      // si legge). Qui fanno il loro mestiere senza costare leggibilita'.
-      if (p.colore) {
-        const tinta = el('span', 'wp-pv-btl-tinta');
-        tinta.style.background = p.colore;
-        capo.appendChild(tinta);
-      }
-      capo.appendChild(el('strong', 'wp-pv-btl-nazione', p.nome || p.countryId));
-      capo.appendChild(el('span', 'wp-pv-btl-lato',
-        p.side === 'attacker' ? pvT('sideAttacker') : pvT('sideDefender')));
-      riga.appendChild(capo);
-
-      // Una barra al posto di un secondo numero: "chi sta picchiando di
-      // piu'" si legge dalla lunghezza prima che dalla cifra.
-      const barra = el('div', 'wp-pv-btl-barra');
-      const dentro = el('div', 'wp-pv-btl-barra-piena');
-      dentro.style.width = `${Math.round((p.danno / massimo) * 100)}%`;
-      if (p.colore) dentro.style.background = p.colore;
-      barra.appendChild(dentro);
-      riga.appendChild(barra);
-
-      riga.appendChild(el('span', 'wp-pv-btl-danno', num(p.danno)));
-      parti.appendChild(riga);
-    }
-    box.appendChild(parti);
-
-    // ── Finanziatori ───────────────────────────────────────────────────
+  function rigaBattaglia(b) {
+    const box = el('button', `wp-tv-btl${apertaId === b.id ? ' scelta' : ''}`);
+    box.type = 'button';
+    box.setAttribute('aria-pressed', String(apertaId === b.id));
+    box.addEventListener('click', () => { apertaId = apertaId === b.id && stretto() ? null : b.id; errore = null; ctx.ridisegna(); });
+    const nome = el('span', 'wp-tv-btl-nome');
+    nome.appendChild(el('strong', null, b.regione || b.etichetta));
+    const mie = dati.richieste.filter((r) => r.battleId === b.id && APERTI.includes(r.status) && dati.capacita?.chiedePer?.includes(r.muId)).length;
+    if (mie) nome.appendChild(el('span', 'wp-tv-mie', tvT('mine', { n: mie })));
     const fin = finanziatoriDi(b);
-    if (fin) box.appendChild(bloccoFinanziatori(fin));
-
-    const azioni = el('div', 'wp-pv-azioni');
-    const apri = el('button', 'wp-pv-btn wp-pv-btn-primary wp-pv-btn-small',
-      apertaId === b.id ? pvT('cancel') : pvT('askHere'));
-    apri.type = 'button'; apri.disabled = occupato;
-    apri.addEventListener('click', () => { apertaId = apertaId === b.id ? null : b.id; ctx.ridisegna(); });
-    azioni.appendChild(apri);
-    box.appendChild(azioni);
-
-    if (apertaId === b.id) box.appendChild(moduloRichiesta(b, cap));
+    if (fin?.perParte.length) {
+      nome.appendChild(el('span', 'wp-cr-nota', `${pvT('financiers')}: ${fin.perParte.flatMap((p) => p.voci).slice(0, 3).map((v) => `${nomeNazione(v.from) || '?'} ${num(v.money)}`).join(', ')}`));
+    }
+    const taglia = el('span', 'num'); taglia.appendChild(el('strong', null, b.taglia == null ? '—' : num(b.taglia)));
+    box.append(nome, scontro(b), taglia);
     return box;
   }
 
-  /** Chi sta versando nel tesoro dei belligeranti mentre la battaglia e'
-   *  aperta. Un tesoro che si riempie e' un tesoro che paghera'. */
-  function bloccoFinanziatori(fin) {
-    const box = el('div', 'wp-pv-btl-fin');
-    box.appendChild(el('span', 'wp-pv-label', pvT('financiers')));
-
-    if (fin.fuoriPortata) {
-      // "Non lo sappiamo" non e' "nessuno": la copertura dell'API arriva
-      // a ~3 giorni, e spacciare un buco per un fatto sarebbe una bugia.
-      box.appendChild(el('span', 'wp-pv-btl-fin-nota', pvT('financiersOutOfRange')));
-      return box;
-    }
-    if (!fin.perParte.length) {
-      box.appendChild(el('span', 'wp-pv-btl-fin-nota', pvT('financiersNone')));
-      return box;
-    }
-
-    for (const p of fin.perParte) {
-      const riga = el('div', 'wp-pv-btl-fin-riga');
-      const chi = el('span', 'wp-pv-btl-fin-verso');
-      if (p.colore) {
-        const tinta = el('span', 'wp-pv-btl-tinta');
-        tinta.style.background = p.colore;
-        chi.appendChild(tinta);
+  /** I due lati su una barra sola: chi sta davanti si vede da dove cade il
+   *  confine. Il lato che non accetta la tua unita' e' spento. */
+  function scontro(b) {
+    const box = el('span', 'wp-tv-scontro');
+    const tot = b.parti.reduce((s, p) => s + p.danno, 0);
+    const barra = el('span', 'wp-tv-scontro-barra');
+    for (const p of b.parti) {
+      const lato = el('span', `wp-tv-lato${p.ammessa === false ? ' esclusa' : ''}`);
+      if (p.bandiera) {
+        const f = el('img', 'wp-cr-bandiera'); f.src = p.bandiera; f.alt = ''; f.loading = 'lazy';
+        f.addEventListener('error', () => f.remove()); lato.appendChild(f);
       }
-      chi.appendChild(el('strong', null, p.nome || p.countryId));
-      riga.appendChild(chi);
-      const voci = el('span', 'wp-pv-btl-fin-voci',
-        p.voci.map((v) => `${nomeNazione(v.from) || '?'} ${num(v.money)}`).join(' · '));
-      riga.appendChild(voci);
-      box.appendChild(riga);
+      lato.append(el('span', 'wp-tv-lato-nome', p.nome || '?'), el('span', 'wp-cr-nota', compatto(p.danno)));
+      lato.dataset.tip = `${p.nome || '?'}, ${p.side === 'attacker' ? pvT('sideAttacker') : pvT('sideDefender')}\n${num(p.danno)}`;
+      box.appendChild(lato);
+      const i = el('i'); i.style.width = `${tot ? (p.danno / tot) * 100 : 50}%`; if (p.colore) i.style.background = p.colore;
+      barra.appendChild(i);
     }
+    box.appendChild(barra);
     return box;
   }
 
-  function moduloRichiesta(b, cap) {
-    const form = el('form', 'wp-pv-form wp-pv-form-richiesta');
-
-    // Solo gli schieramenti la cui nazione ammette questa unità: gli
-    // altri non sono una scelta, sono un rifiuto rimandato.
-    const lato = el('select', 'wp-pv-select');
-    for (const s of b.lati) {
-      const o = el('option', null, s.nome || nomeNazione(s.countryId) || s.countryId);
-      o.value = `${s.side}|${s.countryId}`;
-      lato.appendChild(o);
+  /** Il modulo: per una battaglia nuova o, con `r`, per correggere una richiesta
+   *  che aspetta. Stesso modulo perche' sono gli stessi numeri. */
+  function moduloRichiesta(b, cap, r = null) {
+    const form = el('form', 'wp-pv-form wp-tv-form');
+    const z = r ? (bozzaModifica ??= { danno: mostraNumero(r.minDamage), taglia: String(r.perK ?? ''), subito: r.burstDamage ? mostraNumero(r.burstDamage) : '', nota: r.note || '', pro: r.professionalsOnly }) : bozza;
+    if (!r) {
+      const t = el('div', 'wp-tv-form-testa');
+      t.append(el('strong', 'wp-tv-form-titolo', b.regione || b.etichetta));
+      const x = bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('cancel'), () => { apertaId = null; errore = null; ctx.ridisegna(); });
+      t.appendChild(x); form.appendChild(t);
     }
 
-    const unita = el('select', 'wp-pv-select');
-    for (const id of cap.chiedePer) {
-      const o = el('option', null, ctx.nomeUnita?.(id) || id);
-      o.value = id; unita.appendChild(o);
+    // Solo gli schieramenti la cui nazione ammette questa unità: gli altri non
+    // sono una scelta, sono un rifiuto rimandato.
+    let lato = b?.lati?.find((s) => `${s.side}|${s.countryId}` === z.lato) || b?.lati?.[0] || null;
+    let unita = cap.chiedePer?.includes(z.unita) ? z.unita : cap.chiedePer?.[0];
+    const opzioni = (voci, attiva, onCambio, nome) => {
+      const g = el('div', 'wp-cr-scelta wp-tv-opzioni'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', nome);
+      const nodi = voci.map(([k, testo, icona]) => {
+        const o = el('button', k === attiva ? 'attiva' : ''); o.type = 'button';
+        o.setAttribute('role', 'radio'); o.setAttribute('aria-checked', String(k === attiva));
+        if (icona) { const f = el('img', 'wp-cr-bandiera'); f.src = icona; f.alt = ''; f.addEventListener('error', () => f.remove()); o.appendChild(f); }
+        o.appendChild(el('span', null, testo));
+        o.addEventListener('click', () => { for (const x of nodi) { x.classList.toggle('attiva', x === o); x.setAttribute('aria-checked', String(x === o)); } onCambio(k); aggiorna(); });
+        return o;
+      });
+      g.append(...nodi);
+      return etichetta(nome, g);
+    };
+    if (!r) {
+      form.appendChild(opzioni(b.lati.map((s) => [`${s.side}|${s.countryId}`, s.nome || nomeNazione(s.countryId) || '?', urlBandiera(s.countryId)]),
+        lato && `${lato.side}|${lato.countryId}`, (k) => { z.lato = k; lato = b.lati.find((s) => `${s.side}|${s.countryId}` === k); }, pvT('side')));
+      if (cap.chiedePer.length > 1) form.appendChild(opzioni(cap.chiedePer.map((id) => [id, ctx.nomeUnita?.(id) || id]), unita, (k) => { z.unita = k; unita = k; }, pvT('unit')));
     }
 
-    // ── Danno minimo ───────────────────────────────────────────────────
-    // A mano ci si perde uno zero, e cinque milioni al posto di cinquecento
-    // mila e' una richiesta che il ministro rifiuta senza capire perche'.
-    // Scalini per i tagli usuali, campo libero per il resto, e il numero
-    // riscritto per esteso sotto: uno zero di troppo si vede.
-    // ⚠️ Campo di TESTO e non `type=number` (dal 2026-11-18): si scrive "10M", "500k",
-    // "1,5m", "1.000.000" come in chat e nel bot (numeri.js). Un campo numerico non
-    // accettava lettere. Sotto il campo si vede come e' stato CAPITO ("= 10.000.000"):
-    // uno zero di troppo si vede subito.
-    const danno = campo('text', pvT('minDamage'), '10M, 500k, 1000000', { obbligatorio: true });
-    danno.input.inputMode = 'decimal';
-    const dannoCapito = el('span', 'wp-pv-suggerimento wp-pv-capito', '');
-    danno.wrap.appendChild(dannoCapito);
-    const valDanno = () => leggiNumero(danno.input.value);
-
-    const scalini = el('div', 'wp-pv-scalini');
-    scalini.appendChild(el('span', 'wp-pv-label', pvT('damagePreset')));
-    const bottoniScalini = el('div', 'wp-pv-scalini-riga');
+    // ── Danno, tariffa, danno subito ───────────────────────────────────
+    // ⚠️ Campi di TESTO e non `type=number` (dal 2026-11-18): si scrive "10M",
+    // "500k", "1,5m" come in chat e nel bot (numeri.js). Accanto si vede come e'
+    // stato CAPITO: uno zero di troppo salta all'occhio.
+    const campoNumero = (chiave, titolo, segnaposto, sotto, obbligatorio) => {
+      const c = campo('text', titolo, segnaposto, { obbligatorio });
+      c.input.inputMode = 'decimal'; c.input.value = z[chiave] || '';
+      c.sotto = el('span', 'wp-pv-suggerimento', sotto || ''); c.wrap.appendChild(c.sotto); c.base = sotto || '';
+      c.input.addEventListener('input', () => { z[chiave] = c.input.value; aggiorna(); });
+      return c;
+    };
+    const danno = campoNumero('danno', pvT('minDamage'), '10M', '', true);
+    const taglia = campoNumero('taglia', pvT('bountyL'), '0.08', pvT('bountyHint'), true);
+    const subito = campoNumero('subito', tvT('burst'), '2M', tvT('burstHint'));
+    const scalini = el('div', 'wp-pv-scalini-riga');
     for (const v of [500000, 1000000, 2000000, 5000000, 10000000]) {
-      const b2 = el('button', 'wp-pv-scalino', v >= 1000000 ? `${v / 1000000}M` : `${v / 1000}k`);
-      b2.type = 'button';
-      b2.addEventListener('click', () => { danno.input.value = String(v); aggiornaTotale(); });
-      bottoniScalini.appendChild(b2);
+      const s = el('button', 'wp-pv-scalino', v >= 1000000 ? `${v / 1000000}M` : `${v / 1000}k`); s.type = 'button';
+      s.addEventListener('click', () => { danno.input.value = s.textContent; z.danno = s.textContent; aggiorna(); });
+      scalini.appendChild(s);
     }
-    scalini.appendChild(bottoniScalini);
+    danno.wrap.insertBefore(scalini, danno.sotto);
+    const due = el('div', 'wp-tv-due'); due.append(taglia.wrap, subito.wrap);
 
-    // ── Taglia per 1000 danni ──────────────────────────────────────────
-    // E' la grandezza con cui si ragiona nel gioco (initialPerK), non il
-    // totale: si muove fra 0,01 e 0,2, quindi serve il decimale.
-    // Testo anche qui: accetta "0,08" come "0.08" (un separatore solo e' sempre decimale).
-    const taglia = campo('text', pvT('bountyL'), '0.08', { obbligatorio: true });
-    taglia.input.inputMode = 'decimal';
-    const valTaglia = () => leggiNumero(taglia.input.value, { decimali: true });
-    taglia.wrap.appendChild(el('span', 'wp-pv-suggerimento', pvT('bountyHint')));
-
-    // Il totale non si chiede, si calcola: e' il numero che esce davvero
-    // dal tesoro, ed e' guardandolo che ci si accorge dello zero di troppo.
-    const totale = el('div', 'wp-pv-totale');
-    const totaleVal = el('strong', 'wp-pv-totale-val', '—');
-    totale.appendChild(el('span', 'wp-pv-label', pvT('totalBudget')));
-    totale.appendChild(totaleVal);
-    totale.appendChild(el('span', 'wp-pv-suggerimento', pvT('totalBudgetHint')));
-
-    function budgetCalcolato() {
-      const d = valDanno() || 0;
-      const t = valTaglia() || 0;
-      return (d / 1000) * t;
-    }
-    function aggiornaTotale() {
-      const d = valDanno();
-      dannoCapito.textContent = danno.input.value.trim() === '' ? '' : (Number.isFinite(d) ? `= ${mostraNumero(d)}` : '?');
-      const v = budgetCalcolato();
-      totaleVal.textContent = v > 0 ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—';
-    }
-    danno.input.addEventListener('input', aggiornaTotale);
-    taglia.input.addEventListener('input', aggiornaTotale);
-    aggiornaTotale();
-
-    const nota = campo('text', pvT('noteL'), pvT('notePh'));
-
-    // ── Solo professioniste ────────────────────────────────────────────
+    const nota = campo('text', pvT('noteL'), pvT('notePh')); nota.input.value = z.nota || ''; nota.input.maxLength = 500;
+    nota.input.addEventListener('input', () => { z.nota = nota.input.value; });
     // Non una spunta muta: e' la sola difesa tecnica contro il furto del
     // contratto, e chi non sa cosa fa non la usa.
-    const pro = el('label', 'wp-pv-opzione');
-    const proBox = el('input'); proBox.type = 'checkbox';
-    pro.appendChild(proBox);
+    const pro = el('label', 'wp-pv-opzione'); const proBox = el('input'); proBox.type = 'checkbox'; proBox.checked = Boolean(z.pro);
+    proBox.addEventListener('change', () => { z.pro = proBox.checked; });
     const proTesti = el('span', 'wp-pv-opzione-testi');
-    proTesti.appendChild(el('strong', null, pvT('proOnly')));
-    proTesti.appendChild(el('span', 'wp-pv-suggerimento', pvT('proOnlyHint')));
-    pro.appendChild(proTesti);
+    proTesti.append(el('strong', null, pvT('proOnly')), el('span', 'wp-pv-suggerimento', pvT('proOnlyHint')));
+    pro.append(proBox, proTesti);
 
-    const invia = el('button', 'wp-pv-btn wp-pv-btn-primary wp-pv-btn-small', pvT('send'));
-    invia.type = 'submit'; invia.disabled = occupato;
+    // Il totale non si chiede, si calcola: e' il numero che esce davvero dal
+    // tesoro, ed e' guardandolo che ci si accorge dello zero di troppo.
+    const totale = el('div', 'wp-tv-totale'); const totTesto = el('span', 'wp-cr-nota'); const totVal = el('strong', null, '—');
+    totale.append(totTesto, totVal);
+    const invia = el('button', 'wp-pv-btn wp-pv-btn-primary', r ? tvT('save') : pvT('send')); invia.type = 'submit';
 
+    const D = () => leggiNumero(danno.input.value); const T = () => leggiNumero(taglia.input.value, { decimali: true }); const S = () => leggiNumero(subito.input.value);
+    const budget = () => ((D() || 0) / 1000) * (T() || 0);
+    function aggiorna() {
+      const capito = (c, v) => { const pieno = c.input.value.trim() !== ''; c.sotto.textContent = !pieno ? c.base : Number.isFinite(v) ? `= ${mostraNumero(v)}` : '?'; };
+      capito(danno, D()); capito(subito, S());
+      const v = budget();
+      totTesto.textContent = tvT('costs', { n: nomeNazione(r ? r.countryId : lato?.countryId) || '—' });
+      totVal.textContent = v > 0 ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—';
+      invia.disabled = occupato || !(D() >= 1000) || !(T() >= 0.001 && T() <= 5) || (subito.input.value.trim() !== '' && !(S() >= 1000));
+    }
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const [side, countryId] = String(lato.value || '|').split('|');
-      // Numeri che non si capiscono (o fuori range) si dicono PRIMA di partire.
-      if (!(valDanno() >= 1000) || !(valTaglia() >= 0.001 && valTaglia() <= 5)) {
-        errore = pvErr('parametri_non_validi'); ctx.ridisegna(); return;
-      }
+      if (invia.disabled) return;
+      const numeri = { minDamage: D(), perK: T(), professionalsOnly: proBox.checked, note: nota.input.value.trim() || null };
       azione(async () => {
+        if (r) { await modificaRichiesta(r.id, { ...numeri, burstDamage: S() || 0 }); modificaId = null; bozzaModifica = null; return; }
+        // Si manda il totale calcolato, che e' cio' che l'asta vuole, e anche la
+        // tariffa: il tavolo mostra quella, il gioco quello.
         await chiediContratto({
-          battleId: b.id, battleLabel: b.etichetta, side, countryId,
-          muId: unita.value, muNome: ctx.nomeUnita?.(unita.value) || null,
-          minDamage: valDanno() || null,
-          // Si manda il totale calcolato, che e' cio' che l'asta vuole, e
-          // anche la tariffa: il tavolo mostra quella, il gioco quello.
-          budget: budgetCalcolato() || null,
-          perK: valTaglia() || null,
-          professionalsOnly: proBox.checked,
-          note: nota.input.value.trim() || null,
+          ...numeri, battleId: b.id, battleLabel: b.etichetta, side: lato.side, countryId: lato.countryId,
+          muId: unita, muNome: ctx.nomeUnita?.(unita) || null, budget: budget() || null, ...(S() ? { burstDamage: S() } : {}),
         });
-        apertaId = null;
+        apertaId = null; z.nota = '';
+        // Mandata: si va a vederla in coda, che e' la conferma migliore.
+        sezione = 'tavolo'; cappello = 'comandante'; filtroStato = 'attive';
       });
     });
 
-    form.appendChild(etichetta(pvT('side'), lato));
-    form.appendChild(etichetta(pvT('unit'), unita));
-    form.appendChild(danno.wrap);
-    form.appendChild(scalini);
-    form.appendChild(taglia.wrap);
-    form.appendChild(totale);
-    form.appendChild(nota.wrap);
-    form.appendChild(pro);
-    form.appendChild(invia);
+    form.append(danno.wrap, due, nota.wrap, pro, totale);
+    if (errore) form.appendChild(el('p', 'wp-pv-error', errore));
+    const piede = el('div', 'wp-pv-azioni'); piede.appendChild(invia);
+    if (r) piede.append(bottone('wp-pv-btn-quiet', pvT('cancel'), () => { modificaId = null; bozzaModifica = null; errore = null; ctx.ridisegna(); }), el('span', 'wp-cr-nota', tvT('editNote')));
+    form.appendChild(piede);
+    aggiorna();
     return form;
   }
 
@@ -664,9 +639,7 @@ export function creaTavolo(ctx) {
   ];
 
   function cardTavolo(cap) {
-    const card = el('div', 'wp-pv-card wp-pv-card-tavolo');
-    card.appendChild(el('h2', 'wp-pv-h2', pvT('boardTitle')));
-    card.appendChild(el('p', 'wp-pv-body', pvT('boardBody')));
+    const card = el('div', 'wp-tv-tavolo');
 
     // ── Due mestieri, due elenchi ──────────────────────────────────────
     // Chi comanda un'unita' E siede in un governo vedeva le stesse righe
@@ -685,28 +658,28 @@ export function creaTavolo(ctx) {
       ? dati.richieste
       : dati.richieste.filter(cappello === 'governo' ? comeGoverno : comeComandante);
 
-    // `card`, non `frag`: quest'ultimo esiste solo in render(), e qui
-    // dentro nominarlo faceva lanciare tutta la vista — schermata vuota
-    // appena si apriva il tavolo.
     if (haDueCappelli) card.appendChild(scegliCappello(cap));
 
-    // I totali si calcolano su TUTTE le righe di questo cappello, non su
-    // quelle filtrate: "quanto ho speso" non deve cambiare perché sto
-    // guardando solo quelle che aspettano.
-    card.appendChild(strisciaTotali(suoi));
+    // La frase dice cosa c'e' da fare; i totali sotto si calcolano su TUTTE le
+    // righe di questo cappello, non su quelle filtrate: "quanto ho speso" non
+    // deve cambiare perché sto guardando solo quelle che aspettano.
+    const inCoda = suoi.filter((r) => r.status === 'pending').length;
+    const vive = suoi.filter((r) => APERTI.includes(r.status)).length;
+    const testa = el('div', 'wp-tv-testa');
+    testa.appendChild(el('h2', 'wp-cr-frase', cappello === 'governo'
+      ? (inCoda === 1 ? tvT('decide1') : inCoda ? tvT('decide', { n: inCoda }) : tvT('decide0'))
+      : (vive ? tvT('going', { n: vive }) : tvT('going0'))));
+    testa.appendChild(strisciaTotali(suoi));
+    card.appendChild(testa);
     card.appendChild(barraFiltri(suoi, cap));
 
     const filtro = (FILTRI.find(([k]) => k === filtroStato) || FILTRI[0])[2];
     const visibili = suoi.filter(filtro);
     if (!visibili.length) {
-      card.appendChild(el('p', 'wp-pv-note', suoi.length ? pvT('noneForFilter') : pvT('empty')));
+      card.appendChild(el('p', 'wp-cr-vuoto', suoi.length ? pvT('noneForFilter') : pvT('empty')));
       return card;
     }
-
-    const gruppi = raggruppa(visibili);
-    const lista = el('div', 'wp-pv-gruppi');
-    for (const g of gruppi) lista.appendChild(cardGruppo(g, cap));
-    card.appendChild(lista);
+    for (const g of raggruppa(visibili)) card.appendChild(cardGruppo(g, cap));
     return card;
   }
 
@@ -719,13 +692,13 @@ export function creaTavolo(ctx) {
     const box = el('div', 'wp-pv-totali');
     const voce = (chiave, valore, cls, suggerimento) => {
       const v = el('div', `wp-pv-totale-voce${cls ? ` ${cls}` : ''}`);
-      v.appendChild(el('span', 'wp-pv-label', pvT(chiave)));
+      v.appendChild(el('span', 'wp-pv-label', chiave ? pvT(chiave) : tvT('waiting')));
       v.appendChild(el('strong', 'wp-pv-totale-val', valore));
       if (suggerimento) v.appendChild(el('span', 'wp-pv-suggerimento', suggerimento));
       box.appendChild(v);
     };
 
-    voce('sumWaiting', num(attesa), 'wp-pv-totale-attesa', pvT('sumWaitingHint'));
+    voce(cappello === 'governo' ? 'sumWaiting' : null, num(attesa), 'wp-pv-totale-attesa');
     voce('sumApproved', num(approvato));
     voce('sumOpened', num(aperto), null, pvT('sumOpenedHint'));
     // "Non lo sappiamo" e "nessuno ha mandato niente" non disegnano lo
@@ -745,7 +718,7 @@ export function creaTavolo(ctx) {
       const n = righe.filter(fn).length;
       const b = el('button', `wp-pv-chip${filtroStato === chiave ? ' attivo' : ''}`);
       b.type = 'button';
-      b.appendChild(el('span', null, pvT(etich)));
+      b.appendChild(el('span', null, chiave === 'pending' && cappello !== 'governo' ? tvT('waiting') : pvT(etich)));
       b.appendChild(el('span', 'wp-pv-chip-n', String(n)));
       // Una linguetta vuota si mostra ma non si preme: toglierla farebbe
       // ballare la barra ad ogni cambio di stato, e cercare "chiuse" dove
@@ -820,233 +793,216 @@ export function creaTavolo(ctx) {
     return gruppi.sort(per[ordine] || per.costo);
   }
 
+  /** Una battaglia: la testa dice dove, come va e quanto costa; sotto le
+   *  richieste in tabella, coi numeri incolonnati — si confrontano fra loro. */
   function cardGruppo(g, cap) {
     const chiuso = gruppiChiusi.has(g.battleId);
-    const box = el('div', `wp-pv-gruppo${chiuso ? ' chiuso' : ''}`);
-
-    // ── Testa: cliccabile per aprire e chiudere ────────────────────────
-    const testa = el('button', 'wp-pv-gruppo-testa');
+    const box = el('section', `wp-tv-gruppo${chiuso ? ' chiuso' : ''}`);
+    const testa = el('button', 'wp-tv-gruppo-testa');
     testa.type = 'button';
     testa.setAttribute('aria-expanded', String(!chiuso));
     testa.addEventListener('click', () => {
       if (chiuso) gruppiChiusi.delete(g.battleId); else gruppiChiusi.add(g.battleId);
       ctx.ridisegna();
     });
-
-    testa.appendChild(el('span', 'wp-pv-gruppo-freccia', chiuso ? '▸' : '▾'));
-    testa.appendChild(el('span', 'wp-pv-gruppo-nome', g.etichetta));
-    // Se la battaglia non è più fra le vive lo si dice: le cifre sotto
-    // restano vere, ma "ci sto ancora dentro" non lo è più.
-    testa.appendChild(el('span', `wp-pv-badge${g.viva ? ' wp-pv-badge-ok' : ''}`,
-      g.viva ? pvT('battleLive') : pvT('battleOver')));
-    testa.appendChild(el('span', 'wp-pv-gruppo-n', `${g.righe.length} · ${pvT('reqCount')}`));
-    if (chiuso && g.impegnato) {
-      // Richiuso, resta almeno la cifra: è quella che fa decidere se
-      // riaprirlo.
-      testa.appendChild(el('span', 'wp-pv-gruppo-tot', num(g.impegnato)));
+    const nome = el('span', 'wp-tv-gruppo-nome');
+    nome.appendChild(el('strong', null, g.viva?.regione || g.etichetta));
+    // Se la battaglia non è più fra le vive lo si dice: le cifre restano vere,
+    // ma "ci sto ancora dentro" non lo è più.
+    if (!g.viva) nome.appendChild(el('span', 'wp-cr-nota', pvT('battleOver')));
+    else if (g.viva.taglia != null) nome.appendChild(el('span', 'wp-cr-nota', `${pvT('bountyPaid')} ${num(g.viva.taglia)}`));
+    testa.appendChild(nome);
+    testa.appendChild(g.viva ? scontro(g.viva) : el('span'));
+    const soldi = el('span', 'wp-tv-gruppo-soldi');
+    for (const [k, v, cls] of [['sumWaiting', g.soldi.attesa, 'attesa'], ['sumApproved', g.soldi.approvato, ''], ['sumOpened', g.soldi.aperto, ''],
+      ['sumReceived', g.ricevuto.noto ? g.ricevuto.totale : 0, 'ric']]) {
+      if (!v) continue;
+      const s = el('span', cls); s.append(el('span', 'wp-cr-nota', k === 'sumWaiting' && cappello !== 'governo' ? tvT('waiting') : pvT(k)), el('strong', null, num(v))); soldi.appendChild(s);
     }
+    testa.appendChild(soldi);
     box.appendChild(testa);
-
     if (chiuso) return box;
 
-    // ── Come sta andando la battaglia ──────────────────────────────────
-    // È la parte "seguire": chi sta picchiando, quanto, quanta taglia è
-    // già uscita e chi sta finanziando. Solo se la battaglia è viva —
-    // altrimenti sarebbero numeri fermi spacciati per attuali.
-    if (g.viva) box.appendChild(bloccoAndamento(g.viva));
-
-    // ── I soldi di QUESTA battaglia ────────────────────────────────────
-    const soldi = el('div', 'wp-pv-gruppo-soldi');
-    const voce = (chiave, valore, cls) => {
-      const v = el('span', `wp-pv-gsoldo${cls ? ` ${cls}` : ''}`);
-      v.appendChild(el('span', 'wp-pv-label', pvT(chiave)));
-      v.appendChild(el('strong', null, valore));
-      soldi.appendChild(v);
-    };
-    if (g.soldi.attesa) voce('sumWaiting', num(g.soldi.attesa), 'wp-pv-gsoldo-attesa');
-    if (g.soldi.approvato) voce('sumApproved', num(g.soldi.approvato));
-    if (g.soldi.aperto) voce('sumOpened', num(g.soldi.aperto));
-    if (g.ricevuto.noto && g.ricevuto.totale) {
-      voce('sumReceived', num(g.ricevuto.totale), 'wp-pv-gsoldo-ric');
-    }
-    if (soldi.children.length) box.appendChild(soldi);
-
-    const righe = el('div', 'wp-pv-righe');
-    for (const r of g.righe) righe.appendChild(rigaRichiesta(r, cap));
-    box.appendChild(righe);
-    return box;
-  }
-
-  /** Le due parti con bandiera, tinta della mappa e barra del danno.
-   *  Stessa grammatica dell'elenco battaglie: un secondo modo di disegnare
-   *  la stessa cosa sarebbe un secondo vocabolario da imparare. */
-  function bloccoAndamento(b) {
-    const box = el('div', 'wp-pv-gruppo-andamento');
-    const massimo = Math.max(1, ...b.parti.map((p) => p.danno));
-    for (const p of b.parti) {
-      const riga = el('div', 'wp-pv-btl-parte');
-      const capo = el('div', 'wp-pv-btl-capo');
-      if (p.bandiera) {
-        const f = el('img', 'wp-pv-btl-bandiera');
-        f.src = p.bandiera; f.alt = ''; f.loading = 'lazy';
-        f.addEventListener('error', () => { f.style.display = 'none'; });
-        capo.appendChild(f);
-      }
-      if (p.colore) {
-        const tinta = el('span', 'wp-pv-btl-tinta');
-        tinta.style.background = p.colore;
-        capo.appendChild(tinta);
-      }
-      capo.appendChild(el('strong', 'wp-pv-btl-nazione', p.nome || p.countryId));
-      capo.appendChild(el('span', 'wp-pv-btl-lato',
-        p.side === 'attacker' ? pvT('sideAttacker') : pvT('sideDefender')));
-      riga.appendChild(capo);
-
-      const barra = el('div', 'wp-pv-btl-barra');
-      const dentro = el('div', 'wp-pv-btl-barra-piena');
-      dentro.style.width = `${Math.round((p.danno / massimo) * 100)}%`;
-      if (p.colore) dentro.style.background = p.colore;
-      barra.appendChild(dentro);
-      riga.appendChild(barra);
-      riga.appendChild(el('span', 'wp-pv-btl-danno', num(p.danno)));
-      box.appendChild(riga);
-    }
-
-    if (b.taglia != null) {
-      const t = el('div', 'wp-pv-gruppo-taglia');
-      t.appendChild(el('span', 'wp-pv-label', pvT('bountyPaid')));
-      t.appendChild(el('strong', null, num(b.taglia)));
-      t.appendChild(el('span', 'wp-pv-suggerimento', pvT('bountyPaidHint')));
-      box.appendChild(t);
-    }
-
-    // Chi sta versando nel tesoro dei due belligeranti: la stessa cosa che
-    // il comandante vede nell'elenco, qui accanto alle proprie spese.
-    const fin = finanziatoriDi(b);
-    if (fin) box.appendChild(bloccoFinanziatori(fin));
+    const tab = el('div', 'wp-tv-righe');
+    const th = el('div', 'wp-tv-riga wp-tv-riga-testa');
+    th.append(el('span', null, pvT('queuePos')), el('span', null, pvT('unit')), el('span', 'num', tvT('colDamage')), el('span', 'num', tvT('colRate')), el('span', 'num', tvT('colTotal')), el('span'));
+    tab.appendChild(th);
+    for (const r of g.righe) tab.appendChild(rigaRichiesta(r, cap));
+    box.appendChild(tab);
     return box;
   }
 
   /** Le due linguette del tavolo, con il conteggio di cosa aspetta. */
   function scegliCappello(cap) {
-    const barra = el('nav', 'wp-pv-cappelli');
     const conta = (f) => dati.richieste.filter((r) => f(r) && APERTI.includes(r.status)).length;
     const voci = [
       ['governo', pvT('hatGovernment'), conta((r) => cap.approvaPer?.includes(r.countryId))],
       ['comandante', pvT('hatCommander'), conta((r) => cap.chiedePer?.includes(r.muId))],
-    ];
-    for (const [chiave, testo, n] of voci) {
-      const b = el('button', `wp-pv-cappello${cappello === chiave ? ' attivo' : ''}`);
-      b.type = 'button';
-      b.appendChild(el('span', null, testo));
-      if (n) b.appendChild(el('span', 'wp-pv-cappello-n', String(n)));
-      b.addEventListener('click', () => { cappello = chiave; filtroStato = 'attive'; ctx.ridisegna(); });
-      barra.appendChild(b);
-    }
-    return barra;
+    ].map(([k, t, n]) => [k, n ? `${t} (${n})` : t]);
+    return scelta(voci, cappello, (k) => { cappello = k; filtroStato = 'attive'; ctx.ridisegna(); });
   }
 
-  function rigaRichiesta(r, cap) {
-    const box = el('div', `wp-pv-riga-req wp-pv-st-${r.status}`);
+  const nomeStato = (r) => pvT(inGioco(r) ? 'fltOpened' : `st${r.status.charAt(0).toUpperCase()}${r.status.slice(1)}`);
 
-    const testa = el('div', 'wp-pv-req-testa');
-    testa.appendChild(el('strong', 'wp-pv-req-mu', r.muNome || r.muId));
-    testa.appendChild(el('span', 'wp-pv-req-stato',
-      pvT(`st${r.status.charAt(0).toUpperCase()}${r.status.slice(1)}`)));
+  function rigaRichiesta(r, cap) {
+    const box = el('div', `wp-tv-voce st-${r.status}${r.openedAt ? ' aperta' : ''}`);
+    const riga = el('div', 'wp-tv-riga');
     // La POSIZIONE in coda (la stessa del bot): conta quella, non quando e' stata
     // fatta. Una richiesta riaccodata dopo un furto la mantiene.
-    if (r.posizione) {
-      testa.appendChild(el('span', 'wp-pv-req-pos', `${pvT('queuePos')} ${r.posizione}/${r.inCoda}`));
-    }
-    // Dentro un gruppo per battaglia il NOME della battaglia sarebbe
-    // ripetuto ad ogni riga; lo SCHIERAMENTO no — due unità sulla stessa
-    // battaglia possono servire lati opposti, ed è l'unica cosa che
-    // distingue le due righe.
-    if (r.countryId) {
-      testa.appendChild(el('span', 'wp-pv-req-lato', nomeNazione(r.countryId) || r.countryId));
-    }
-    box.appendChild(testa);
+    riga.appendChild(r.posizione ? el('strong', 'wp-tv-pos', `${r.posizione}/${r.inCoda}`) : el('span', 'wp-tv-stato', nomeStato(r)));
 
-    box.appendChild(el('div', 'wp-pv-req-numeri',
-      `${pvT('minDamage')} ${num(r.minDamage)}`
-      + (r.perK ? ` · ${pvT('bountyL')} ${r.perK}` : '')
-      + ` · ${pvT('totalBudget')} ${num(r.budget)}`
-      + (r.professionalsOnly ? ` · ${pvT('proOnly')}` : '')));
-    if (r.note) box.appendChild(el('div', 'wp-pv-req-nota', r.note));
+    const chi = el('div', 'wp-tv-chi');
+    chi.appendChild(el('strong', null, r.muNome || '?'));
+    // Lo SCHIERAMENTO si ripete: due unità sulla stessa battaglia possono
+    // servire lati opposti, ed è l'unica cosa che distingue le due righe.
+    const sotto = el('span', 'wp-cr-nota wp-tv-chi-sotto');
+    const f = r.countryId && urlBandiera(r.countryId);
+    if (f) { const i = el('img', 'wp-cr-bandiera'); i.src = f; i.alt = ''; i.addEventListener('error', () => i.remove()); sotto.appendChild(i); }
+    sotto.appendChild(el('span', null, nomeNazione(r.countryId) || ''));
+    if (r.professionalsOnly) sotto.appendChild(el('span', 'wp-tv-pro', pvT('proOnly')));
+    chi.appendChild(sotto);
+    riga.appendChild(chi);
 
-    const due = el('div', 'wp-pv-req-due');
-    const dette = el('div', 'wp-pv-req-col');
-    if (r.richiedente) dette.appendChild(el('span', null, `${pvT('askedBy')} ${r.richiedente} · ${quando(r.createdAt)}`));
-    if (r.approvatore) {
-      // La colonna sul server si chiama `approved_by` ma ci scrive dentro
-      // anche il rifiuto: e' `status` a dire in che verso e' andata. Una
-      // richiesta rifiutata che compariva come "approvata da" era un bug
-      // reale, segnalato guardando il tavolo.
-      const verbo = r.status === 'rejected' ? pvT('rejectedBy') : pvT('approvedBy');
-      dette.appendChild(el('span', null, `${verbo} ${r.approvatore} · ${quando(r.approvedAt)}`));
+    const n = (titolo, v, extra) => { const s = el('span', 'num'); s.dataset.t = titolo; s.appendChild(el('strong', null, v)); if (extra) s.appendChild(el('span', 'wp-cr-nota', extra)); return s; };
+    riga.append(n(tvT('colDamage'), num(r.minDamage), r.burstDamage ? `${tvT('burst')} ${compatto(r.burstDamage)}` : null), n(tvT('colRate'), r.perK ?? '—'), n(tvT('colTotal'), num(r.budget)));
+    riga.appendChild(azioniRiga(r, cap) || el('span'));
+    box.appendChild(riga);
+    if (r.note) box.appendChild(el('p', 'wp-tv-nota', r.note));
+
+    if (modificaId === r.id) box.appendChild(moduloRichiesta(null, cap, r));
+    else if (ritiroId === r.id) box.appendChild(moduloRitiro(r));
+
+    // Come e' andata: aperto se c'e' gia' un esito, altrimenti dietro
+    // «Dettagli» — chi decide guarda i numeri, chi rilegge l'archivio questo.
+    const voci = [];
+    if (r.richiedente) voci.push(tvT('asked', { n: r.richiedente, when: quando(r.createdAt) }));
+    // La colonna sul server si chiama `approved_by` ma ci scrive dentro anche il
+    // rifiuto: e' `status` a dire in che verso e' andata.
+    if (r.approvatore) voci.push(`${r.status === 'rejected' ? pvT('rejectedBy') : pvT('approvedBy')} ${r.approvatore}, ${quando(r.approvedAt)}`);
+    if (r.apritore) voci.push(`${pvT('openedBy')} ${r.apritore}, ${quando(r.openedAt)}`);
+    // Si chiedono 4M a 0,10 e se ne aprono 3,9 a 0,08: e' normale, ma vederlo
+    // scritto toglie il dubbio a chi rilegge fra un mese.
+    if ((r.apertMinDamage != null && r.apertMinDamage !== r.minDamage) || (r.apertBudget != null && Math.abs((r.apertBudget || 0) - (r.budget || 0)) > 0.01)) {
+      voci.push(`${pvT('opened')}: ${num(r.apertMinDamage)}, ${num(r.apertBudget)}`);
     }
-    if (r.apritore) dette.appendChild(el('span', null, `${pvT('openedBy')} ${r.apritore} · ${quando(r.openedAt)}`));
-    due.appendChild(dette);
+    if (r.annullatore) voci.push(`${tvT('withdrawn', { n: r.annullatore })}${r.motivoAnnullo ? `: ${r.motivoAnnullo}` : ''}`);
+    // Approvare una richiesta della propria unita' e' legittimo, ma non deve
+    // passare inosservato a chi rileggera' l'archivio.
+    if (cap.chiedePer?.includes(r.muId) && cap.approvaPer?.includes(r.countryId)) voci.push(pvT('bothHats'));
 
-    const fatti = el('div', 'wp-pv-req-col wp-pv-req-fatti');
-    fatti.appendChild(el('span', 'wp-pv-label', pvT('outcome')));
-
-    // Come e' stata aperta DAVVERO, quando non combacia con la richiesta.
-    // Si chiedono 4M a 0,10 e se ne aprono 3,9 a 0,08: e' normale, e non
-    // e' un'anomalia da segnalare — ma vederlo scritto dice piu' di
-    // qualunque etichetta, e toglie il dubbio a chi rilegge fra un mese.
-    const diverso = (r.apertMinDamage != null && r.apertMinDamage !== r.minDamage)
-      || (r.apertBudget != null && Math.abs((r.apertBudget || 0) - (r.budget || 0)) > 0.01);
-    if (diverso) {
-      fatti.appendChild(el('span', 'wp-pv-scostamento',
-        `${pvT('opened')} ${num(r.apertMinDamage)} · ${num(r.apertBudget)}`));
+    const piede = el('div', 'wp-tv-piede');
+    if (r.openedAt) {
+      piede.appendChild(r.esito
+        ? el('strong', `wp-pv-esito wp-pv-esito-${r.esito}`, `${pvT(`es${r.esito.charAt(0).toUpperCase()}${r.esito.slice(1)}`)}${r.winnerMu && r.esito === 'altra_unita' ? `: ${r.winnerMu}` : ''}`)
+        : el('span', 'wp-pv-esito-attesa', pvT('notVerifiedYet')));
     }
-    if (r.esito) {
-      fatti.appendChild(el('strong', `wp-pv-esito wp-pv-esito-${r.esito}`,
-        pvT(`es${r.esito.charAt(0).toUpperCase()}${r.esito.slice(1)}`)));
-      if (r.winnerMu && r.esito === 'altra_unita') fatti.appendChild(el('span', null, r.winnerMu));
-    } else {
-      fatti.appendChild(el('span', 'wp-pv-esito-attesa', pvT('notVerifiedYet')));
-    }
-    due.appendChild(fatti);
-    box.appendChild(due);
-
-    // Approvare una richiesta della propria unita' e' legittimo — un
-    // presidente che comanda anche una MU esiste — ma non deve passare
-    // inosservato a chi rileggera' l'archivio.
-    if (cap.chiedePer?.includes(r.muId) && cap.approvaPer?.includes(r.countryId)) {
-      box.appendChild(el('p', 'wp-pv-req-doppio', pvT('bothHats')));
-    }
-
-    const azioni = azioniRiga(r, cap);
-    if (azioni) box.appendChild(azioni);
+    const d = el('details', 'wp-tv-dettagli');
+    d.appendChild(el('summary', null, voci[0] || tvT('details')));
+    for (const v of voci.slice(1)) d.appendChild(el('p', null, v));
+    if (voci.length > 1) piede.appendChild(d); else if (voci.length) piede.appendChild(el('span', 'wp-cr-nota', voci[0]));
+    box.appendChild(piede);
     return box;
   }
 
+  /** Ritirare e' definitivo e lo leggono gli altri: una riga per dire perche',
+   *  che fa anche da conferma. */
+  function moduloRitiro(r) {
+    const form = el('form', 'wp-pv-riga wp-tv-ritiro');
+    const i = el('input', 'wp-pv-input'); i.type = 'text'; i.maxLength = 200; i.placeholder = tvT('why'); i.setAttribute('aria-label', tvT('why'));
+    const si = el('button', 'wp-pv-btn wp-pv-btn-primary wp-pv-btn-small', pvT('withdraw')); si.type = 'submit'; si.disabled = occupato;
+    form.append(i, si, bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('cancel'), () => { ritiroId = null; ctx.ridisegna(); }));
+    form.addEventListener('submit', (e) => { e.preventDefault(); azione(async () => { await ritiraRichiesta(r.id, i.value.trim() || null); ritiroId = null; }); });
+    setTimeout(() => i.isConnected && i.focus(), 0);
+    return form;
+  }
+
   function azioniRiga(r, cap) {
-    if (dati.lente) return null;
-    const azioni = el('div', 'wp-pv-azioni');
-    const puoApprovare = cap.approvaPer?.includes(r.countryId);
+    if (dati.lente || modificaId === r.id || ritiroId === r.id) return null;
+    const azioni = el('div', 'wp-tv-azioni');
+    // Chi ha due cappelli decide da quello di governo: nell'elenco di cio' che
+    // ha chiesto, «Approva» accanto a «Modifica» confondeva i due mestieri.
+    const puoApprovare = cappello === 'governo' && cap.approvaPer?.includes(r.countryId);
     const puoChiedere = cap.chiedePer?.includes(r.muId);
 
     const b = (testo, cls, fn) => {
-      const x = el('button', `wp-pv-btn ${cls} wp-pv-btn-small`, testo);
-      x.type = 'button'; x.disabled = occupato;
-      x.addEventListener('click', () => azione(fn));
+      const x = bottone(`${cls} wp-pv-btn-small`, testo, fn);
+      x.disabled = occupato;
       azioni.appendChild(x);
     };
 
     if (r.status === 'pending' && puoApprovare) {
-      b(pvT('approve'), 'wp-pv-btn-primary', () => approvaRichiesta(r.id));
-      b(pvT('reject'), 'wp-pv-btn-quiet', () => rifiutaRichiesta(r.id));
+      b(pvT('approve'), 'wp-pv-btn-primary', () => azione(() => approvaRichiesta(r.id)));
+      b(pvT('reject'), 'wp-pv-btn-quiet', () => azione(() => rifiutaRichiesta(r.id)));
     }
     if (r.status === 'approved' && !r.openedAt && puoApprovare) {
-      b(pvT('markOpened'), 'wp-pv-btn-primary', () => segnaAperta(r.id));
+      b(pvT('markOpened'), 'wp-pv-btn-primary', () => azione(() => segnaAperta(r.id)));
     }
-    if (APERTI.includes(r.status) && (puoChiedere || puoApprovare)) {
-      b(pvT('withdraw'), 'wp-pv-btn-quiet', () => ritiraRichiesta(r.id));
+    // Chi l'ha scritta la corregge finche' aspetta (stessa regola del bot).
+    if (r.status === 'pending' && r.mia) b(tvT('edit'), 'wp-pv-btn-quiet', () => { modificaId = r.id; bozzaModifica = null; ritiroId = null; errore = null; ctx.ridisegna(); });
+    // Il governo che non vuole una richiesta la rifiuta: «ritira» accanto a
+    // «rifiuta» era un terzo bottone per la stessa cosa.
+    if (APERTI.includes(r.status) && (puoChiedere || (puoApprovare && r.status === 'approved'))) {
+      b(pvT('withdraw'), 'wp-pv-btn-quiet', () => { ritiroId = r.id; modificaId = null; ctx.ridisegna(); });
     }
     return azioni.children.length ? azioni : null;
+  }
+
+  // ── Chi viene taggato ────────────────────────────────────────────────
+  // Stessa scelta del bot (Government → Who's tagged): il server la tiene e la
+  // controlla (server/plusApi/tag.js), qui si spuntano ruoli e giocatori. Chi non
+  // ha collegato Discord si vede ma non si puo' chiamare, e lo si dice.
+  function cardTag(countryId, t) {
+    const card = el('div', 'wp-pv-card');
+    card.append(el('h2', 'wp-pv-h2', liste.size > 1 ? `${tvT('tagTitle')}, ${nomeNazione(countryId) || ''}` : tvT('tagTitle')), el('p', 'wp-pv-body', tvT('tagBody')));
+    const modificabile = t.puoiModificare && !dati.lente;
+    const z = bozzeTag.get(countryId) || { ruoli: new Set(t.ruoli.filter((x) => x.scelto).map((x) => x.id)), persone: new Set(t.persone.filter((p) => p.singolo).map((p) => p.id)) };
+    const adesso = el('p', 'wp-tv-tag-adesso');
+    const spunta = (insieme, id, testi, spento) => {
+      const l = el('label', 'wp-tv-tag-voce'); const c = el('input'); c.type = 'checkbox';
+      c.checked = insieme.has(id); c.disabled = !modificabile || spento || occupato;
+      c.addEventListener('change', () => { if (c.checked) insieme.add(id); else insieme.delete(id); bozzeTag.set(countryId, z); aggiorna(); });
+      l.append(c, testi);
+      return l;
+    };
+    const testi = (nome, sotto) => { const s = el('span'); s.append(el('strong', null, nome)); if (sotto) s.append(el('span', 'wp-cr-nota', sotto)); return s; };
+    const ruoli = el('div', 'wp-tv-tag-col'); ruoli.appendChild(el('h3', 'wp-pv-h3', tvT('tagRoles')));
+    for (const x of t.ruoli) {
+      const chi = t.persone.filter((p) => (p.cariche || []).includes(x.id)).map((p) => p.nome).join(', ');
+      ruoli.appendChild(spunta(z.ruoli, x.id, testi(governmentRoleLabel(x.id), chi || '—')));
+    }
+    const persone = el('div', 'wp-tv-tag-col'); persone.appendChild(el('h3', 'wp-pv-h3', tvT('tagPeople')));
+    const note = new Map();
+    for (const p of t.persone) {
+      const cariche = p.titolo || (p.cariche || []).map((c) => governmentRoleLabel(c)).join(', ');
+      const s = testi(p.nome || '?', cariche); const extra = el('span', 'wp-cr-nota'); s.appendChild(extra); note.set(p.id, extra);
+      persone.appendChild(spunta(z.persone, p.id, s, false));
+    }
+    const griglia = el('div', 'wp-tv-tag'); griglia.append(ruoli, persone);
+    card.append(adesso, griglia);
+
+    function aggiorna() {
+      const chiamati = t.persone.filter((p) => p.collegato && (z.persone.has(p.id) || (p.cariche || []).some((c) => z.ruoli.has(c))));
+      adesso.textContent = chiamati.length ? tvT('tagNow', { n: chiamati.map((p) => p.nome).join(', ') }) : tvT('tagNone');
+      adesso.classList.toggle('nessuno', !chiamati.length);
+      for (const p of t.persone) {
+        const via = !z.persone.has(p.id) && (p.cariche || []).some((c) => z.ruoli.has(c));
+        note.get(p.id).textContent = !p.collegato ? tvT('tagNoLink') : via ? tvT('tagViaRole') : '';
+      }
+    }
+    aggiorna();
+
+    if (modificabile) {
+      const az = el('div', 'wp-pv-azioni');
+      const s = bottone('wp-pv-btn-primary wp-pv-btn-small', tvT('tagSave'), () => {
+        if (!z.ruoli.size && !z.persone.size) { errore = tvT('errNobody'); ctx.ridisegna(); return; }
+        salvaDestinatari(countryId, { ruoli: [...z.ruoli], persone: [...z.persone] });
+      });
+      s.disabled = occupato; az.appendChild(s);
+      if (!t.predefinita) { const d = bottone('wp-pv-btn-quiet wp-pv-btn-small', tvT('tagDefault'), () => salvaDestinatari(countryId, { predefinito: true })); d.disabled = occupato; az.appendChild(d); }
+      az.appendChild(el('span', 'wp-cr-nota', t.predefinita ? tvT('tagIsDefault') : t.da ? tvT('tagBy', { n: t.da, when: quando(t.il) }) : ''));
+      card.appendChild(az);
+    } else card.appendChild(el('p', 'wp-pv-note', tvT('tagReadonly')));
+    return card;
   }
 
   // ── Lista permessi ───────────────────────────────────────────────────
@@ -1368,7 +1324,7 @@ export function creaTavolo(ctx) {
   function campo(tipo, testo, placeholder, { obbligatorio = false } = {}) {
     const wrap = el('div', 'wp-pv-campo');
     const lab = el('span', 'wp-pv-label', testo);
-    if (obbligatorio) lab.appendChild(el('span', 'wp-pv-obbligatorio', ` · ${pvT('required')}`));
+    if (obbligatorio) lab.appendChild(el('span', 'wp-pv-obbligatorio', ` (${pvT('required')})`));
     wrap.appendChild(lab);
     const input = el('input', 'wp-pv-input');
     input.type = tipo; input.placeholder = placeholder || ''; input.autocomplete = 'off';
@@ -1398,5 +1354,13 @@ export function creaTavolo(ctx) {
     catch { return null; }
   }
 
-  return { render, ricarica: carica, inAttesa, contaAttesa };
+  return {
+    render, ricarica: carica, inAttesa, contaAttesa,
+    // Per la plancia (cruscotto.js): le battaglie dove l'unita' e' ammessa e le
+    // richieste, senza rileggerle, e il modulo gia' aperto su una battaglia.
+    precarica: () => { if (!dati && !caricamento && !errore) carica(); },
+    battaglie: () => battaglie, richieste: () => dati?.richieste || null, errore: () => errore,
+    chiediPer: (battleId) => { sezione = 'battaglie'; apertaId = battleId; },
+    vaiAlTavolo: () => { sezione = 'tavolo'; filtroStato = 'attive'; },
+  };
 }

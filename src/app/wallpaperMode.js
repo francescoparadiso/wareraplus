@@ -75,6 +75,7 @@ const WE_KEYMAP = {
   framing: 'framing', country: 'country', theme: 'theme', language: 'lang',
   animations: 'animations', battles: 'battles', alliancelabels: 'blocLabels',
   ticker: 'ticker', menubar: 'menubar', apikey: 'apiKey',
+  nationnames: 'names', stretchnames: 'stretch',
 };
 
 // Le viste sono i bottoni #mode-<id> del markup Diplomacy: cambiare vista
@@ -82,9 +83,11 @@ const WE_KEYMAP = {
 const VIEWS = [
   'diplomacy', 'blocs', 'sphereOfInfluence', 'weeklyDamage', 'population',
   'production', 'contested', 'warIntensity', 'playstyle', 'politics',
-  'migration', 'funding',
+  'migration', 'funding', 'battleBonus',
 ];
-const ROTATION = VIEWS;
+// Bonus battaglia resta vuota finché non si clicca una battaglia: si sceglie,
+// ma a rotazione sarebbero dieci minuti di mappa grigia.
+const ROTATION = VIEWS.filter(v => v !== 'battleBonus');
 
 // Inquadrature: centro e zoom di partenza. 'world' è quella del sito.
 const FRAMINGS = {
@@ -107,12 +110,14 @@ const DEFAULTS = {
   animations: true,
   battles: true,
   blocLabels: true,
+  names: true,
+  stretch: true,
   ticker: true,
   menubar: false,
   apiKey: '',
 };
 
-/* ── Testi della fascia (9 lingue, chiave = id) ── */
+/* ── Testi della fascia (10 lingue, chiave = id) ── */
 const DICT = {
   en: {
     title: 'WarEra+ wallpaper',
@@ -296,7 +301,7 @@ function normalizeProps(raw) {
   if (typeof raw.country === 'string') p.country = raw.country.trim().slice(0, 60);
   if (raw.theme === 'dark' || raw.theme === 'light') p.theme = raw.theme;
   if (raw.lang === 'auto' || getSupportedLangs().includes(raw.lang)) p.lang = raw.lang;
-  for (const k of ['animations', 'battles', 'blocLabels', 'ticker', 'menubar']) {
+  for (const k of ['animations', 'battles', 'blocLabels', 'names', 'stretch', 'ticker', 'menubar']) {
     if (raw[k] !== undefined) p[k] = bool(raw[k], p[k]);
   }
   if (typeof raw.apiKey === 'string') p.apiKey = raw.apiKey.trim().slice(0, 200);
@@ -313,6 +318,7 @@ function propsFromUrl() {
     view: 'view', rotate: 'rotate', rotatemin: 'rotateMinutes', framing: 'framing',
     focus: 'country', theme: 'theme', lang: 'lang', anim: 'animations',
     battles: 'battles', labels: 'blocLabels', ticker: 'ticker', menubar: 'menubar',
+    names: 'names', stretch: 'stretch',
   };
   for (const [param, key] of Object.entries(map)) {
     if (q.has(param)) raw[key] = q.get(param);
@@ -328,7 +334,7 @@ function queryFor(p) {
     rotatemin: String(p.rotateMinutes), framing: p.framing, theme: p.theme,
     lang: p.lang, anim: p.animations ? '1' : '0', battles: p.battles ? '1' : '0',
     labels: p.blocLabels ? '1' : '0', ticker: p.ticker ? '1' : '0',
-    menubar: p.menubar ? '1' : '0',
+    menubar: p.menubar ? '1' : '0', names: p.names ? '1' : '0', stretch: p.stretch ? '1' : '0',
   });
   if (p.country) q.set('focus', p.country);
   return q.toString();
@@ -514,6 +520,8 @@ function applyProps() {
   }
   if (changed('battles', p.battles)) setCheckbox('checkActiveBattles', p.battles);
   if (changed('blocLabels', p.blocLabels)) setCheckbox('wp-checkBlocLabels', p.blocLabels);
+  if (changed('names', p.names)) setCheckbox('checkLabels', p.names);
+  if (changed('stretch', p.stretch)) setCheckbox('wp-checkStretchNames', p.stretch);
 
   const rotationKey = `${p.rotate}:${p.rotateMinutes}:${p.view}`;
   if (changed('rotation', rotationKey)) {

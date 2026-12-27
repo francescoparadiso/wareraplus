@@ -66,7 +66,7 @@ const {
   battaglieVive, baseDannoGiornaliero, bonifici, timeline,
   cittadiniTutti, conteggiCittadini, aziendeEstero, eventiTicker, archivioBattaglie, speseGuerra, direttorioMu, elezioniDi, memo,
 } = require('./fonti');
-const { quadroConfini, relazione } = require('./confini');
+const { quadroConfini, attivazioniAlleanza, relazione } = require('./confini');
 const { quadroNemici, giocatoriNemico, idNemici } = require('./nemici');
 const { estrai, riferimento } = require('./istantanee');
 
@@ -905,6 +905,20 @@ function buildNazioneRouter({ requireAuth, risolviIdentita, bloccaScrittureSotto
       res.json(await quadroAziendeEsteroMemo(ctx.countryId));
     } catch (err) {
       console.error('[nazione] aziende all\'estero fallite:', err.message);
+      res.status(502).json({ error: 'gioco_non_raggiungibile' });
+    }
+  });
+
+  /** Cosa si accende ai confini di TUTTA l'alleanza (confini.js:
+   *  attivazioniAlleanza). La vede chi vede la nazione. */
+  router.get('/attivazioni', async (req, res) => {
+    try {
+      const ctx = await contesto(req);
+      if (!ctx.countryId) return res.status(404).json({ error: 'nazione_sconosciuta' });
+      if (!ctx.accesso) return negato(res, ctx.countryId);
+      res.json(await attivazioniAlleanza(ctx.countryId));
+    } catch (err) {
+      console.error('[nazione] attivazioni fallite:', err.message);
       res.status(502).json({ error: 'gioco_non_raggiungibile' });
     }
   });

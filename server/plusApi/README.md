@@ -171,6 +171,10 @@ nazione:
 - `GET /nazione/nemici` — per ogni nazione in `warsWith` più il nemico
   giurato: pillole adesso (con le scadenze), danno osservato, potenziale.
   Legge `user.getUserLite` su 90 giocatori per nemico, in cache 10 minuti.
+- `GET /nazione/attivazioni` — basi e bunker accesi, spenti e in accensione nelle
+  regioni dell'alleanza e delle confinanti, coi cambi degli ultimi 14 giorni: la
+  mappa e la linea del tempo della plancia. Riusa la sorveglianza dei confini,
+  nessuna richiesta in più al gioco.
 - `POST /nazione/canale-confini` — il webhook Discord degli allarmi di
   confine (`webhook` con `scope_type='confini'`). Solo il governo.
 
@@ -340,6 +344,24 @@ prima. `/health` → `bot` (`token`, `ultimoContatto`, `vivo`) e
 
 `BOT_TOKEN` sta in `/etc/warera/warera-plus-api.env`: dopo averlo cambiato basta il
 riavvio del servizio.
+
+## Chi viene taggato per i contratti (`tag.js`)
+
+Di partenza solo i ministri della difesa. Il governo sceglie **cariche** intere e
+**singoli giocatori**, dal sito (Contratti → Impostazioni) o dal bot
+(*Government → Who's tagged*): è la stessa scelta, tabella `tag_scelta`, una riga per
+nazione; niente riga = predefinito.
+
+- `GET /tag/:countryId` — cariche, giocatori fra cui scegliere e chi è taggato adesso
+- `POST /tag/:countryId` — `{ ruoli, persone }` oppure `{ predefinito: true }`
+
+Si può scegliere solo fra chi **può aprire i contratti** (`approvaPer`: presidente,
+vice, diritto `manageMercenaryContracts`, deroghe), e lo si ricontrolla a ogni avviso:
+chi perde il diritto non viene più taggato anche se è ancora nella scelta. Si tagga solo chi
+ha collegato Discord al tool.
+
+`POST /requests/:id/edit` corregge dal sito una richiesta ancora in attesa, solo chi
+l'ha fatta: stessa funzione del bot (`azioneModifica`).
 
 ## Contratto rubato: si rimette in coda (`watcher.js: riaccodaRubata`)
 

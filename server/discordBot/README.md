@@ -109,6 +109,15 @@ vecchia non è bloccato da un tetto arrivato dopo), e **chiudere** lo sportello 
 cancella i tetti. Si salvano **per board** in `bot_board.max_damage` / `max_rate`; `POST /bot/scrivania/stato` li imposta, `GET /bot/limiti` li legge
 (leggera, solo database: un modulo va aperto entro 3 s dal clic).
 
+## Scegliere chi viene taggato: *Who's tagged* (governo)
+
+*Government → Who's tagged* dice chi viene chiamato quando arriva una richiesta e, a
+chi è nel governo, dà due menu: le **cariche** e i **giocatori**. Di partenza solo i
+ministri della difesa; *Back to default* ci torna. I menu contengono solo chi può
+aprire i contratti: li manda plusApi (`server/plusApi/tag.js`), che ricontrolla tutto,
+il bot non ha un elenco suo. La scelta è per nazione, vale per tutte le sue board ed è
+la stessa del sito (Contratti → Impostazioni).
+
 ## Chiedere il burst: ⚡ *Ask burst* (governo)
 
 Bottone della riga del governo sullo sportello. Elenca i **contratti ancora in

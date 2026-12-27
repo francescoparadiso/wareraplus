@@ -108,6 +108,13 @@ wallpaperPropertyListener.setPaused(true);
    - che i clic arrivino alla mappa (Wallpaper Engine → Impostazioni →
      *Input mouse* attivo).
 
+## Proprietà aggiunte il 2026-12-27
+
+"Nomi delle nazioni" (`nationnames`), "Nomi stirati sul territorio" (`stretchnames`) e la
+vista "Bonus battaglia" (che si sceglie ma non entra nella rotazione: senza una battaglia
+cliccata la mappa resta grigia). Sono proprietà nuove, quindi **lo sfondo va
+ripubblicato sul Workshop**, dopo che il sito live le conosce.
+
 ## Pubblicare
 
 1. Apri il progetto nell'editor di Wallpaper Engine.

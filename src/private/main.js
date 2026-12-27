@@ -28,6 +28,8 @@
    ══════════════════════════════════════════════════════════════ */
 
 import '../styles/private.css';
+import '../styles/privateTavolo.css';
+import { governmentRoleLabel } from '../shared/government.js';
 import { IS_LIVE } from '../shared/deployEnv.js';
 import { pvT, pvErr } from './i18n.js';
 import {
@@ -44,7 +46,8 @@ import { creaOperazioni } from './operazioni.js';
 import { nzT } from './i18nNazione.js';
 import { opT } from './i18nOperazioni.js';
 import { creaPanoramica } from './panoramica.js';
-import { pnT } from './i18nPanoramica.js';
+import { creaCruscotto } from './cruscotto.js';
+import { crT } from './i18nCruscotto.js';
 import { getMeId, setMe } from '../shared/me.js';
 
 let rootEl = null;
@@ -70,10 +73,9 @@ let comeAltri = null;         // id dell'account che si sta guardando
 let tavolo = null;
 let quadro = null;            // la mia nazione (nazione.js)
 let operazioni = null;        // la lavagna delle operazioni (operazioni.js)
-// La colonna del profilo: null = automatico (chiusa su Operazioni), poi la
-// scelta a mano. animaChiusura: la prossima chiusura si vede scorrere.
-let profiloChiuso = null;
-let animaChiusura = true;
+let cruscotto = null;         // la plancia (cruscotto.js)
+let contoAperto = false;      // il riquadro del profilo, dalla barra
+let restoAperto = false;      // «tutto quello che fa quest'area», in fondo alla plancia
 let pannelloAdmin = null;
 
 // Quante richieste aspettano una decisione, per scriverlo sulla sezione
@@ -82,11 +84,9 @@ let pannelloAdmin = null;
 let attesaContratti = null;
 let attesaChiesta = false;
 
-// Quale pagina dell'area è aperta: "La mia nazione", "Contratti
-// mercenari", "Amministrazione". Una preferenza di chi guarda, in
-// localStorage come ogni altra comodità per-browser del tool.
-// Chi non ha mai scelto parte da "Cosa puoi fare" (panoramica.js): è la
-// pagina che dice cosa c'è a chi entra per la prima volta.
+// Quale pagina dell'area è aperta. Una preferenza di chi guarda, in
+// localStorage come ogni altra comodità per-browser del tool. Chi non ha mai
+// scelto parte dalla plancia della sua carica.
 const SCHEDA_KEY = 'wp_pv_scheda';
 let schedaAttiva = (() => { try { return localStorage.getItem(SCHEDA_KEY) || 'start'; } catch { return 'start'; } })();
 
@@ -97,7 +97,7 @@ export async function initPrivateView(container, { authError = null, comeAccount
     // Si arriva qui dall'amministrazione con un'altra persona da guardare:
     // tavolo e nazione in memoria sono di chi si guardava prima.
     comeAltri = comeAccount;
-    tavolo = null; quadro = null; operazioni = null; azzeraAttesa();
+    azzeraPagine();
   }
   render();
   await refresh();
@@ -112,6 +112,13 @@ export async function initPrivateView(container, { authError = null, comeAccount
   if (operazioni) operazioni.ricarica();
 
   window.addEventListener('wareraplus:langchange', render);
+  // Un clic fuori chiude il riquadro del profilo, come ogni menu.
+  document.addEventListener('pointerdown', chiudiConto);
+}
+
+function chiudiConto(e) {
+  const d = rootEl?.querySelector('.wp-pv-conto[open]');
+  if (d && !d.contains(e.target)) d.open = false;
 }
 
 /** Chiamata dall'esterno quando l'amministrazione chiede di guardare con
@@ -216,119 +223,66 @@ function disegna() {
   const errAccesso = pvErr(erroreAccesso);
   if (errAccesso) wrap.appendChild(el('p', 'wp-pv-error', errAccesso));
 
-  const testata = el('header', 'wp-pv-testata');
-  testata.appendChild(el('h1', 'wp-pv-title', pvT('title')));
-  testata.appendChild(el('p', 'wp-pv-lead', pvT('lead')));
-  wrap.appendChild(testata);
+  // ── Una barra e la pagina (2026-12-27) ─────────────────────────────
+  // Prima c'era una colonna fissa col profilo, che toglieva un quinto dello
+  // schermo a ogni pagina per dire una cosa che non cambia mai. Chi sei sta
+  // nella barra, con le pagine; il resto (poteri, scollega, esci) si apre dal
+  // nome. La carica sceglie il colore di tutta l'area: vedi cruscotto.js.
+  const corpo = el('div', 'wp-pv-dx');
+  let schede = null;
 
-  // ── Due zone, non un elenco ────────────────────────────────────────
-  // A sinistra CHI SEI: profilo, poteri, prossimo passo. Sta in alto a
-  // sinistra e ci resta mentre si scorre, perche' e' il contesto di
-  // tutto il resto — non una scheda fra le altre.
-  // A destra COSA PUOI FARE: battaglie prima di tutto (e' la domanda con
-  // cui un comandante apre la pagina), poi il tavolo, poi le cose di
-  // governo. Prima erano tutte in fila e si assomigliavano.
-  const colonnaSx = el('aside', 'wp-pv-sx');
-  const colonnaDx = el('div', 'wp-pv-dx');
-
-  if (erroreRete) colonnaDx.appendChild(cardIndisponibile());
-  else if (!account) colonnaDx.appendChild(cardOspite());
-  else if (comeAltri) {
-    // ── Con la lente attiva si vede SOLO quella persona ────────────────
-    // Il flusso di verifica e il pannello amministratore riguardano me,
-    // non lei: mostrarli qui accanto ai suoi ruoli faceva credere che
-    // "personaggio collegato" fosse il suo stato quando era il mio.
-    // La scheda dei ruoli si disegna sempre, anche vuota: "questa persona
-    // non ha poteri" e' esattamente l'informazione che si sta cercando.
-    colonnaSx.appendChild(cardLente());
-    colonnaSx.appendChild(cardProfilo());
-    colonnaDx.appendChild(areaSchede(['nazione', 'operazioni', 'contratti']));
-  }
+  if (erroreRete) corpo.appendChild(colonna(cardIndisponibile()));
+  else if (!account) corpo.appendChild(colonna(cardOspite()));
   else {
-    colonnaSx.appendChild(cardProfilo());
+    // ── Con la lente attiva si vede SOLO quella persona ────────────────
+    // Il flusso di verifica e il pannello amministratore riguardano me, non
+    // lei: mostrarli accanto ai suoi ruoli faceva credere che fossero i suoi.
+    if (comeAltri) corpo.appendChild(strisciaLente());
 
-    if (!account.verificato) {
-      if (passo === 'codice' && claim) colonnaDx.appendChild(cardCodice());
-      else if (passo === 'scelta') colonnaDx.appendChild(cardScelta());
-      else colonnaDx.appendChild(cardRicerca());
+    if (!comeAltri && !account.verificato) {
+      const passoOra = passo === 'codice' && claim ? cardCodice() : passo === 'scelta' ? cardScelta() : cardRicerca();
       // Anche prima del collegamento si vede cosa si sblocca: è il motivo
       // per cui vale la pena farlo.
-      if (!account.admin) colonnaDx.appendChild(cardPanoramica());
-    }
-
-    // Nazione non abilitata: si dice, e si dice PRIMA. Il permesso vero e'
-    // il filtro sul server (server/plusApi/nazioni.js) — questo e' solo
-    // l'annuncio, e come per ogni altra cosa qui dentro vale la regola che
-    // nascondere un bottone non e' negare un permesso. Ma senza questa
-    // card l'utente vedrebbe le sezioni fallire una per una con un 403
-    // muto, senza mai capire il perche'.
-    const nazione = ruoli?.nazione;
-    if (account.verificato && nazione && nazione.abilitata === false) {
-      // Fuori dal perimetro non si resta con un "no" e basta: "Cosa puoi
-      // fare" elenca quello che invece è aperto (Accordi, Votazioni) e il
-      // motivo per cui il resto no; solo DOPO viene l'elenco dei paesi.
-      colonnaDx.appendChild(cardPanoramica());
-      colonnaDx.appendChild(cardNazioneNonAbilitata(nazione));
-      // ⚠️ I CONTRATTI non passano dal filtro nazione (server/plusApi/index.js): chi ha
-      // un potere sui contratti — comanda un'unita', governa una nazione — vede il tavolo
-      // anche da una nazione non abilitata. Cosa puo' fare lo decide il ruolo + la lista permessi.
-      const capN = ruoli?.capacita;
-      if (capN && (capN.chiedePer?.length || capN.approvaPer?.length || capN.gestisceNazione?.length)) {
-        colonnaDx.appendChild(areaSchede(['contratti']));
-      }
-    } else if (account.verificato || account.admin) {
-      // ── Tre pagine, un bottone ciascuna ──────────────────────────────
-      // La nazione, i contratti mercenari e l'amministrazione sono tre
-      // mestieri diversi, e ognuno ha la sua pagina: una alla volta, scelta
-      // dai bottoni in cima. Prima stavano uno sotto l'altro, poi i due
-      // secondi come sezioni apribili sotto la nazione — richiesta
-      // esplicita di separarli del tutto.
-      //
-      // Le operazioni (la lavagna dei piani) stanno subito dopo la nazione
-      // e le vede chi vede quella: areaSchede le toglie davanti a un no.
-      //
-      // Il tavolo compare solo a chi ha almeno un potere: a un cittadino
-      // senza cariche sarebbe una scatola vuota con dentro una spiegazione
-      // di qualcosa che non lo riguarda. L'amministrazione solo a chi lo è.
-      const cap = ruoli?.capacita;
-      const chiavi = ['start', 'nazione', 'operazioni'];
-      if (cap && (cap.chiedePer?.length || cap.approvaPer?.length || cap.gestisceNazione?.length || cap.admin)) {
-        chiavi.push('contratti');
-      }
-      if (account.admin) chiavi.push('admin');
-      colonnaDx.appendChild(areaSchede(chiavi));
-    }
-
+      corpo.appendChild(colonna(passoOra, account.admin ? null : cardPanoramica()));
+      if (account.admin) schede = ['admin'];
+    } else schede = chiaviSchede();
   }
 
-  // ── Il profilo si chiude ───────────────────────────────────────────
-  // Richiesta dell'utente: sulla lavagna delle operazioni la colonna del
-  // profilo ruba larghezza al grafico. Si chiude da sola (con
-  // un'animazione) quando si apre Operazioni, e una linguetta la riapre;
-  // la scelta a mano vale per il resto della visita.
-  const chiuso = colonnaSx.childNodes.length > 0 && (profiloChiuso ?? schedaAttiva === 'operazioni');
-  if (colonnaSx.childNodes.length) {
-    const leva = el('button', 'wp-pv-leva', chiuso ? '›' : '‹');
-    leva.type = 'button';
-    leva.title = chiuso ? nzT('profileShow') : nzT('profileHide');
-    leva.setAttribute('aria-label', leva.title);
-    leva.setAttribute('aria-expanded', String(!chiuso));
-    leva.addEventListener('click', () => { profiloChiuso = !chiuso; animaChiusura = false; render(); });
-    colonnaSx.prepend(leva);
-  }
-  if (chiuso) {
-    // La prima volta si disegna aperta e si chiude al fotogramma dopo, così
-    // la transizione della griglia ha un punto da cui partire.
-    if (animaChiusura) requestAnimationFrame(() => wrap.classList.add('profilo-chiuso'));
-    else wrap.classList.add('profilo-chiuso');
-  }
-  animaChiusura = !chiuso;
-
-  wrap.appendChild(colonnaSx);
-  wrap.appendChild(colonnaDx);
+  if (account) wrap.appendChild(barraArea(schede));
+  if (schede) corpo.appendChild(areaSchede(schede));
+  if (schede && !['admin'].includes(schede[0])) wrap.dataset.pros = creaOCruscotto().prospettiva();
+  wrap.appendChild(corpo);
 
   if (!IS_LIVE) wrap.appendChild(el('p', 'wp-pv-devnote', pvT('devWarning')));
   rootEl.appendChild(wrap);
+}
+
+/** Una colonna centrata, per i passi del collegamento: si legge e si preme un
+ *  bottone, non si scorre una tabella. */
+function colonna(...figli) {
+  const c = el('div', 'wp-pv-colonna');
+  c.append(...figli.filter(Boolean));
+  return c;
+}
+
+const nazioneAmmessa = () => ruoli?.nazione?.abilitata !== false;
+
+/**
+ * Le pagine di chi guarda. La plancia c'è per tutti, anche per chi sta in una
+ * nazione non abilitata: le restano i dati pubblici. Il permesso vero è il
+ * filtro sul server (server/plusApi/nazioni.js), questo è solo l'annuncio.
+ *
+ * ⚠️ I CONTRATTI non passano dal filtro nazione (server/plusApi/index.js): chi
+ * comanda un'unita' o governa una nazione vede il tavolo anche da una nazione
+ * non abilitata. Compaiono solo a chi ha almeno un potere: a un cittadino
+ * senza cariche sarebbero una pagina vuota.
+ */
+function chiaviSchede() {
+  const cap = ruoli?.capacita;
+  const chiavi = nazioneAmmessa() ? ['start', 'nazione', 'operazioni'] : ['start'];
+  if (comeAltri || (cap && (cap.chiedePer?.length || cap.approvaPer?.length || cap.gestisceNazione?.length || cap.admin))) chiavi.push('contratti');
+  if (account.admin && !comeAltri) chiavi.push('admin');
+  return chiavi;
 }
 
 /**
@@ -428,7 +382,7 @@ function cardProfilo() {
       pvT('profileNation'),
       bandieraNazione(d.countryId),
       nomeNazionePv(d.countryId) || pvT('profileNoNation'),
-      d.carica ? pvT(d.carica) : null,
+      d.carica ? nomeCarica(d.carica) : null,
     ));
     righe.appendChild(rigaProfilo(
       pvT('profileUnit'),
@@ -472,7 +426,7 @@ function cardProfilo() {
     }
     azioni.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('signOut'), async () => {
       await logout(); account = null; claim = null; passo = 'ricerca'; candidati = [];
-      tavolo = null; quadro = null; operazioni = null; pannelloAdmin = null; azzeraAttesa(); render();
+      contoAperto = false; pannelloAdmin = null; azzeraPagine(); render();
     }));
     card.appendChild(azioni);
   }
@@ -511,37 +465,6 @@ function bandieraNazione(countryId) {
 
 function nomeNazionePv(countryId) {
   return state.nationMap?.get(countryId)?.name || null;
-}
-
-/** Resta per la lente, dove serve solo sapere chi si sta guardando. */
-function cardIdentita() {
-  const card = el('div', 'wp-pv-id');
-  const riga = el('div', 'wp-pv-who');
-
-  if (account.discordAvatar) {
-    const img = el('img', 'wp-pv-avatar');
-    img.src = account.discordAvatar; img.alt = '';
-    img.width = 40; img.height = 40;
-    riga.appendChild(img);
-  }
-  const nomi = el('div', 'wp-pv-names');
-  nomi.appendChild(el('span', 'wp-pv-label', pvT('signedInAs')));
-  nomi.appendChild(el('strong', 'wp-pv-name', account.discordUsername));
-  riga.appendChild(nomi);
-
-  // Il personaggio di gioco accanto al nome Discord: sono due identita'
-  // diverse e vanno lette insieme, non una nella card sotto.
-  if (account.warUsername) {
-    riga.appendChild(el('span', 'wp-pv-id-sep', '·'));
-    riga.appendChild(el('strong', 'wp-pv-id-pg', account.warUsername));
-  }
-  if (account.admin) riga.appendChild(el('span', 'wp-pv-badge wp-pv-badge-admin', 'admin'));
-  riga.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('signOut'), async () => {
-    await logout(); account = null; claim = null; passo = 'ricerca'; candidati = []; render();
-  }));
-
-  card.appendChild(riga);
-  return card;
 }
 
 function boxMessaggio() {
@@ -690,26 +613,28 @@ function cardCodice() {
 async function guardaCome(accountId) {
   comeAltri = accountId;
   await caricaRuoli();
-  // Il tavolo tiene in memoria le righe di CHI stava guardando prima:
-  // senza questo, entrando in lente si vedrebbero per un istante le
-  // proprie richieste attribuite a un'altra persona. Lo stesso vale per
-  // il quadro della nazione: sotto la lente è la SUA nazione.
-  tavolo = null;
-  quadro = null; operazioni = null;
-  azzeraAttesa();
+  azzeraPagine();
   render();
 }
 
-function cardLente() {
-  const card = el('div', 'wp-pv-card wp-pv-card-lente');
-  card.appendChild(el('h2', 'wp-pv-h2', pvT('viewingAs')));
+/** Chi si sta guardando, sempre in vista: tutto quello che c'è sotto è suo. */
+function strisciaLente() {
+  const box = el('div', 'wp-pv-lente');
   const chi = ruoli?.account;
-  if (chi) card.appendChild(el('strong', 'wp-pv-name', chi.warUsername || chi.discordUsername));
-  card.appendChild(el('p', 'wp-pv-note', pvT('readOnlyNote')));
-  card.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('backToMe'), async () => {
-    comeAltri = null; await caricaRuoli(); tavolo = null; quadro = null; operazioni = null; azzeraAttesa(); render();
+  box.appendChild(el('strong', null, `${pvT('viewingAs')} ${chi ? chi.warUsername || chi.discordUsername : ''}`));
+  box.appendChild(el('span', 'wp-pv-note', pvT('readOnlyNote')));
+  box.appendChild(bottone('wp-pv-btn-quiet wp-pv-btn-small', pvT('backToMe'), async () => {
+    comeAltri = null; await caricaRuoli(); azzeraPagine(); render();
   }));
-  return card;
+  return box;
+}
+
+/** Le pagine in memoria sono di chi si guardava prima: senza buttarle, per un
+ *  istante si vedrebbero le proprie richieste attribuite a un'altra persona. */
+function azzeraPagine() {
+  tavolo = null; quadro = null; operazioni = null;
+  cruscotto?.distruggi(); cruscotto = null;
+  azzeraAttesa();
 }
 
 /** Il tavolo si costruisce una volta sola: ricrearlo ad ogni render
@@ -743,6 +668,25 @@ function creaOOperazioni() {
     operazioni = creaOperazioni({ ridisegna: render, lente: () => comeAltri, paese: () => quadro?.paese() || null });
   }
   return operazioni;
+}
+
+/** La plancia: costruita una volta, tiene la mappa e le scelte. */
+function creaOCruscotto() {
+  if (!cruscotto) {
+    cruscotto = creaCruscotto({
+      ruoli: () => ruoli, account: () => account, quadro: creaOQuadro, tavolo: creaOTavolo,
+      lente: () => comeAltri, attesa: contrattiInAttesa, nazioneAmmessa,
+      vaiScheda, cambiata: () => { const w = rootEl?.querySelector('.wp-pv'); if (w) w.dataset.pros = cruscotto.prospettiva(); },
+    });
+  }
+  return cruscotto;
+}
+
+function vaiScheda(k) {
+  schedaAttiva = k;
+  try { localStorage.setItem(SCHEDA_KEY, k); } catch { /* resta per questa apertura */ }
+  render();
+  rootEl?.scrollTo?.({ top: 0 });
 }
 
 function creaOAdmin() {
@@ -781,27 +725,74 @@ function azzeraAttesa() { attesaContratti = null; attesaChiesta = false; }
 function areaSchede(chiavi) {
   const frag = document.createDocumentFragment();
   const q = creaOQuadro();
-  q.precarica();
-  // Le operazioni le vede chi vede la nazione (stessa regola sul server):
-  // finché il quadro non ha risposto la pagina resta, e sparisce solo
-  // davanti a un no. Toglierla in attesa farebbe ripartire dalla nazione
-  // chi l'aveva lasciata aperta.
-  if (q.accesso() === false) chiavi = chiavi.filter((k) => k !== 'operazioni');
-  if (!chiavi.includes(schedaAttiva)) schedaAttiva = chiavi[0];
-  if (chiavi.length > 1) frag.appendChild(barraSchede(chiavi));
-  if (schedaAttiva === 'start') frag.appendChild(cardPanoramica(q.accesso()));
-  else if (schedaAttiva === 'operazioni') frag.appendChild(creaOOperazioni().render());
+  if (chiavi.includes('nazione')) q.precarica();
+  if (schedaAttiva === 'start') {
+    frag.appendChild(creaOCruscotto().render());
+    // Fuori dal perimetro si dice, e si dice perché: senza, chi non trova la
+    // sua nazione chiede in chat se sia un guasto.
+    if (!nazioneAmmessa() && !comeAltri) frag.appendChild(cardNazioneNonAbilitata(ruoli.nazione));
+    if (!comeAltri) frag.appendChild(tuttoIlResto());
+  } else if (schedaAttiva === 'operazioni') frag.appendChild(creaOOperazioni().render());
   else if (schedaAttiva === 'contratti') frag.appendChild(creaOTavolo().render());
   else if (schedaAttiva === 'admin') frag.appendChild(creaOAdmin().render());
   else frag.appendChild(q.render());
   return frag;
 }
 
+/** «Tutto quello che fa quest'area» (panoramica.js), chiuso in fondo alla
+ *  plancia: serve la prima volta, non a ogni apertura. */
+function tuttoIlResto() {
+  const d = el('details', 'wp-pv-resto');
+  d.appendChild(el('summary', null, crT('whatElse')));
+  d.open = restoAperto;
+  d.addEventListener('toggle', () => { restoAperto = d.open; if (d.open && d.childElementCount < 2) d.appendChild(cardPanoramica(quadro?.accesso())); });
+  if (restoAperto) d.appendChild(cardPanoramica(quadro?.accesso()));
+  return d;
+}
+
+/** Il congresso non è una carica di governo: lo nomina il dizionario di qui. */
+const nomeCarica = (c) => (c === 'congress' ? pvT(c) : governmentRoleLabel(c));
+
+/** La barra: chi sei, le pagine. */
+function barraArea(chiavi) {
+  const barra = el('header', 'wp-pv-barra');
+  const conto = el('details', 'wp-pv-conto');
+  conto.open = contoAperto;
+  conto.addEventListener('toggle', () => { contoAperto = conto.open; });
+  const chi = el('summary', 'wp-pv-conto-chi');
+  chi.title = crT('profile');
+  const visto = comeAltri ? ruoli?.account : account;
+  const foto = visto?.discordAvatar || (comeAltri ? null : account.discordAvatar);
+  if (foto) chi.appendChild(immagine(foto, 'wp-pv-avatar'));
+  const d = ruoli?.derivati;
+  const testi = el('span', 'wp-pv-conto-testi');
+  testi.appendChild(el('strong', null, visto?.warUsername || visto?.discordUsername || '?'));
+  const sotto = el('span', 'wp-pv-conto-ruolo');
+  const b = d && bandieraNazione(d.countryId);
+  if (b) sotto.appendChild(b);
+  sotto.appendChild(el('span', null, (d?.carica && (d.titoloCarica || nomeCarica(d.carica))) || (d?.ruoloMu && pvT(d.ruoloMu)) || nomeNazionePv(d?.countryId) || visto?.discordUsername || ''));
+  testi.appendChild(sotto);
+  chi.appendChild(testi);
+  conto.appendChild(chi);
+  conto.appendChild(cardProfilo());
+  barra.appendChild(conto);
+
+  if (chiavi) {
+    // Le operazioni le vede chi vede la nazione (stessa regola sul server):
+    // finché il quadro non ha risposto la pagina resta, e sparisce solo
+    // davanti a un no.
+    if (quadro?.accesso() === false) chiavi.splice(0, chiavi.length, ...chiavi.filter((k) => k !== 'operazioni'));
+    if (!chiavi.includes(schedaAttiva)) schedaAttiva = chiavi[0];
+    if (chiavi.length > 1) barra.appendChild(barraSchede(chiavi));
+  }
+  return barra;
+}
+
 function barraSchede(chiavi) {
   const nav = el('nav', 'wp-pv-schede');
   nav.setAttribute('role', 'tablist');
   const voci = {
-    start: [pnT('tab'), pnT('tabHint')],
+    start: [crT('tab'), crT('tabHint')],
     nazione: [nzT('natTitle'), null],
     operazioni: [opT('tab'), opT('tabHint')],
     contratti: [nzT('secContracts'), nzT('secContractsHint')],
@@ -836,13 +827,15 @@ function barraSchede(chiavi) {
         b.appendChild(c);
       }
     }
-    b.addEventListener('click', () => {
-      schedaAttiva = k;
-      try { localStorage.setItem(SCHEDA_KEY, k); } catch { /* resta per questa apertura */ }
-      render();
-    });
+    b.addEventListener('click', () => vaiScheda(k));
     nav.appendChild(b);
   }
+  // Su un telefono le schede scorrono: quella aperta deve vedersi. Si muove
+  // solo la barra, mai la pagina (scrollIntoView sposterebbe anche quella).
+  requestAnimationFrame(() => {
+    const a = nav.querySelector('.attiva');
+    if (a && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2;
+  });
   return nav;
 }
 
@@ -862,11 +855,7 @@ function contrattiInAttesa() {
 /** "Cosa puoi fare": le funzioni, aperte o no, con il bottone per andarci.
  *  `accessoNazione` lo conosce solo chi ha già il quadro della nazione. */
 function cardPanoramica(accessoNazione = null) {
-  return creaPanoramica({ account, ruoli, accessoNazione }, (scheda) => {
-    schedaAttiva = scheda;
-    try { localStorage.setItem(SCHEDA_KEY, scheda); } catch { /* resta per questa apertura */ }
-    render();
-  });
+  return creaPanoramica({ account, ruoli, accessoNazione }, vaiScheda);
 }
 
 function cardIndisponibile() {

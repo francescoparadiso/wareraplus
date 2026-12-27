@@ -825,6 +825,22 @@ redeploy di **warera-plus-api** con `BOT_TOKEN` in `/etc/warera/warera-plus-api.
   ⚠️ Se un altro bot dello stesso processo fa `commands.set([...])` cancella
   `/contract-desk`. Vedi `server/discordBot/README.md`.
 
+La **plancia** dell'area riservata (`src/private/cruscotto*.js`, `petrolio.js`, dal
+2026-12-27) è la prima pagina, diversa per carica: il presidente vede tutto, la difesa la
+mappa di bunker e basi in accensione, l'economia tesoro e donazioni, e così gli altri.
+Dipende da DUE redeploy: **warera-plus-api** (`/nazione/attivazioni` per la mappa, `/tag`)
+e **cache-server** (`/top-donors`, i primi donatori); senza, la sezione dice che il dato non
+c'è e il resto funziona. Tre cose da sapere:
+
+- le scene non danno permessi: mostrano ciò che la persona può già aprire, e «Guarda da»
+  cambia solo l'ordine e la scelta delle sezioni;
+- ⚠️ il **petrolio** è solo CONSUMO orario, stimato con la formula del gioco (controllata sul
+  registro degli Eserciti di Stato). Le riserve no: l'inventario di una nazione non è
+  pubblico. Non scrivere un «finisce fra X» ricavato da altro;
+- **chi viene taggato** per i contratti lo sceglie il governo, dal sito o dal bot, solo fra chi
+  può aprirli (`server/plusApi/tag.js`); di partenza i soli ministri della difesa. Per il bot
+  serve anche il deploy di `server/discordBot/` sul VPS 2.
+
 Le **Operazioni** dell'area riservata (`src/private/operazioni.js` +
 `mappaOperazione.js` + `server/plusApi/operazioni.js`, dal 2026-10-22) sono
 la lavagna dei piani: passi in sequenza con orari e frecce, e "Vedi sulla

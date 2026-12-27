@@ -43,72 +43,21 @@
 }
 
 /* ── Impaginazione ────────────────────────────────────────────────
-   Era una colonna da 42rem centrata, e su un monitor grande diventava
-   una striscia in mezzo al vuoto: il tavolo dei contratti e' una
-   tabella con due sottocolonne, non un articolo da leggere.
-
-   Ora e' una griglia che si riempie da sola. Le schede piccole (ruoli,
-   battaglie, lista permessi, canali) stanno affiancate; il tavolo,
-   che e' il pezzo largo, prende tutta la riga. Sotto i 60rem torna
-   una colonna sola senza bisogno di dirlo: `auto-fit` con un minimo
-   di 26rem lo fa da se'. */
-/* Due zone, non un elenco di schede.
-   A sinistra CHI SEI: il profilo, appiccicato in alto mentre si scorre,
-   perche' e' il contesto di tutto il resto. A destra COSA PUOI FARE:
-   battaglie, tavolo, cose di governo. Prima era tutto in una colonna da
-   42rem e su un monitor grande diventava una striscia in mezzo al vuoto. */
-/* Tutta la larghezza dello schermo (richiesta: "non solo una striscia su
-   desktop"). La testata resta leggibile perché ha il suo max-width; le
-   schede della nazione si dispongono in una griglia a 12 colonne che su
-   un monitor largo affianca tre o quattro riquadri per riga. */
+   Dal 2026-12-27 una pagina sola, larga come le altre sezioni: la colonna
+   del profilo è diventata un riquadro che si apre dalla barra
+   (privateCruscotto.css). `--pv-bordo` serve a chi deve arrivare al filo
+   dello schermo, come la mappa della plancia. */
 .wp-pv {
-  max-width: none;
+  --pv-bordo: 24px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 2rem clamp(1rem, 2vw, 2.25rem) 5rem;
-  display: grid;
-  grid-template-columns: 19rem minmax(0, 1fr);
-  grid-template-areas: 'testata testata' 'sx dx';
-  gap: 1rem 1.5rem;
-  align-items: start;
+  padding: 12px var(--pv-bordo) 96px;
+  font-family: var(--ins-font);
 }
-
-.wp-pv-testata { grid-area: testata; max-width: 46rem; }
-
-/* La colonna del profilo si chiude in una linguetta (main.js). La griglia
-   scorre; il contenuto ha larghezza fissa e resta tagliato, così non si
-   riimpagina riga per riga durante l'animazione. */
-.wp-pv { transition: grid-template-columns .4s ease; }
-.wp-pv-sx > :not(.wp-pv-leva) { transition: opacity .25s ease; }
-.wp-pv-leva {
-  align-self: flex-end;
-  appearance: none; border: 1px solid var(--pv-rule); background: var(--pv-surface);
-  color: var(--pv-ink-soft); border-radius: 7px; width: 2rem; height: 2rem;
-  font-size: 1.1rem; line-height: 1; cursor: pointer;
-}
-.wp-pv-leva:hover { color: var(--pv-ink); border-color: var(--pv-accent); }
-.wp-pv-leva:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: 2px; }
-.wp-pv.profilo-chiuso { grid-template-columns: 2rem minmax(0, 1fr); }
-.wp-pv.profilo-chiuso .wp-pv-sx { overflow: hidden; }
-.wp-pv.profilo-chiuso .wp-pv-sx > :not(.wp-pv-leva) { opacity: 0; pointer-events: none; min-width: 19rem; }
-@media (max-width: 72rem) {
-  .wp-pv.profilo-chiuso { grid-template-columns: minmax(0, 1fr); }
-  .wp-pv.profilo-chiuso .wp-pv-sx > :not(.wp-pv-leva) { display: none; }
-  .wp-pv-leva { align-self: flex-start; }
-}
-.wp-pv-testata .wp-pv-lead { margin-bottom: .5rem; }
-
-.wp-pv-sx { grid-area: sx; position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 1rem; }
-.wp-pv-dx { grid-area: dx; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-
-/* Sotto i 72rem non c'e' spazio per due colonne: il profilo torna sopra
-   e smette di essere appiccicato, altrimenti mangia mezzo schermo. */
-@media (max-width: 72rem) {
-  .wp-pv {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'testata' 'sx' 'dx';
-  }
-  .wp-pv-sx { position: static; }
-}
+.wp-pv-dx { display: flex; flex-direction: column; gap: 1rem; min-width: 0; padding-top: 6px; }
+/* Le pagine di sezioni senza scatole: lo spazio fa da confine. */
+.wp-pv-colonna > .wp-pv-card + .wp-pv-card { padding-top: var(--ins-gap); border-top: 1px solid var(--ins-line); }
+@media (max-width: 600px) { .wp-pv { --pv-bordo: 16px; } }
 
 /* ── Card profilo ─────────────────────────────────────────────────── */
 
@@ -141,6 +90,7 @@
 
 body.light-theme #wp-private-root {
   --pv-accent: #4f46e5;
+  --pv-su-accento: #fff;
   --pv-accent-soft: rgba(79, 70, 229, .10);
   --pv-ink: #1a1a1a;
   --pv-ink-soft: #4a5560;
@@ -151,42 +101,24 @@ body.light-theme #wp-private-root {
   --pv-danger: #b42318;
 }
 
-.wp-pv-title {
-  margin: 0 0 .5rem;
-  font-size: clamp(1.7rem, 5vw, 2.3rem);
-  font-weight: 700;
-  letter-spacing: -.02em;
-  line-height: 1.1;
-}
-
-.wp-pv-lead {
-  margin: 0 0 2rem;
-  font-size: 1rem;
-  line-height: 1.6;
-  color: var(--pv-ink-soft);
-  max-width: 38rem;
-}
-
 .wp-pv-card {
-  background: var(--pv-surface);
-  border: 1px solid var(--pv-rule);
-  border-radius: 10px;
-  padding: 1.4rem 1.4rem 1.5rem;
+  /* Una sezione, non una scatola: le separano lo spazio e il titolo, come
+     nelle altre viste (insights.css). */
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: .75rem;
+  min-width: 0;
 }
 
 .wp-pv-card-down { border-color: rgba(240, 119, 108, .35); }
 
 .wp-pv-h2 {
   margin: 0;
-  font-size: .78rem;
-  font-weight: 600;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--pv-accent);
+  font-size: var(--ins-fs-h3);
+  font-weight: 650;
+  letter-spacing: -.01em;
+  color: var(--pv-ink);
 }
 
 .wp-pv-body {
@@ -253,35 +185,19 @@ body.light-theme #wp-private-root {
 
 /* ── Chi sei ─────────────────────────────────────────────────── */
 
-.wp-pv-who {
-  display: flex;
-  align-items: center;
-  gap: .7rem;
-  flex-wrap: wrap;
-  width: 100%;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--pv-rule);
-}
-
 .wp-pv-avatar { border-radius: 50%; display: block; }
 
-.wp-pv-names { display: flex; flex-direction: column; gap: .1rem; }
-
 .wp-pv-label {
-  font-size: .72rem;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: .75rem;
   color: var(--pv-ink-soft);
 }
-
-.wp-pv-name { font-size: 1.02rem; font-weight: 600; }
 
 .wp-pv-badge {
   margin-left: auto;
   padding: .2rem .55rem;
   border-radius: 99px;
   border: 1px solid var(--pv-rule);
-  font-size: .72rem;
+  font-size: .75rem;
   color: var(--pv-ink-soft);
   white-space: nowrap;
 }
@@ -292,8 +208,6 @@ body.light-theme #wp-private-root {
   background: var(--pv-accent-soft);
   color: var(--pv-accent);
   font-weight: 600;
-  letter-spacing: .06em;
-  text-transform: uppercase;
 }
 /* Con entrambi i distintivi, solo il primo spinge a destra: attaccati
    si leggono come una cosa sola. */
@@ -307,9 +221,6 @@ body.light-theme #wp-private-root {
 /* ── Collegamento del personaggio ─────────────────────────────
    La colonna resta stretta: qui si legge un'istruzione, si scrive un
    nome e si preme un bottone. Niente che assomigli a un modulo lungo. */
-
-.wp-pv-card-id { flex-direction: row; align-items: center; padding: .9rem 1.1rem; }
-.wp-pv-card-id .wp-pv-who { padding-bottom: 0; border-bottom: none; }
 
 .wp-pv-form { width: 100%; display: flex; flex-direction: column; gap: .4rem; }
 
@@ -330,7 +241,7 @@ body.light-theme #wp-private-root {
 .wp-pv-input:focus { outline: none; border-color: var(--pv-accent); }
 .wp-pv-input:disabled { opacity: .55; }
 
-.wp-pv-btn-primary { background: var(--pv-accent); color: #fff; white-space: nowrap; }
+.wp-pv-btn-primary { background: var(--pv-accent); color: var(--pv-su-accento, #0b0f15); white-space: nowrap; }
 .wp-pv-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .wp-pv-btn-small { padding: .38rem .8rem; font-size: .85rem; }
 
@@ -389,26 +300,12 @@ body.light-theme #wp-private-root {
   display: flex; flex-direction: column; gap: .12rem;
 }
 
-.wp-pv-card-ok { border-color: rgba(129, 140, 248, .35); }
-.wp-pv-name-big { font-size: 1.25rem; }
-.wp-pv-h2-sep { margin-top: .6rem; padding-top: .9rem; border-top: 1px solid var(--pv-rule); width: 100%; }
-
 @media (max-width: 560px) {
   .wp-pv-riga { flex-direction: column; }
   .wp-pv-codice-testo { font-size: 1.25rem; }
-  .wp-pv-card-id { flex-wrap: wrap; }
 }
 
 /* ── Ruoli e amministrazione ──────────────────────────────────── */
-
-.wp-pv-ruoli {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: .8rem;
-  width: 100%;
-}
-.wp-pv-ruolo { display: flex; flex-direction: column; gap: .15rem; }
-.wp-pv-ruolo-valore { font-size: 1rem; font-weight: 600; }
 
 .wp-pv-capacita {
   margin: .3rem 0 0; padding-left: 1.1rem;
@@ -430,24 +327,8 @@ body.light-theme #wp-private-root {
 
 /* La lente ha un bordo suo: mentre e' attiva si sta guardando qualcun
    altro, e non deve poter passare inosservato. */
-.wp-pv-card-lente {
-  border-color: var(--pv-accent);
-  border-left-width: 3px;
-  background: var(--pv-accent-soft);
-}
 
-.wp-pv-card-admin { border-style: dashed; }
-
-.wp-pv-h3 {
-  margin: .4rem 0 .2rem;
-  font-size: .78rem; font-weight: 600;
-  letter-spacing: .08em; text-transform: uppercase;
-  color: var(--pv-ink-soft);
-}
-
-.wp-pv-accounts { width: 100%; display: flex; flex-direction: column; gap: .4rem; }
-
-.wp-pv-account { border: 1px solid var(--pv-rule); border-radius: 7px; overflow: hidden; }
+.wp-pv-account { border-bottom: 1px solid var(--pv-rule); overflow: hidden; }
 .wp-pv-account-testa {
   display: flex; align-items: center; gap: .6rem;
   padding: .55rem .7rem;
@@ -485,8 +366,6 @@ body.light-theme #wp-private-root {
 .wp-pv-select option { background: #141d20; color: #e6edf3; }
 body.light-theme .wp-pv-select option { background: #fff; color: #1a1a1a; }
 
-.wp-pv-form-deroga .wp-pv-riga { gap: .4rem; }
-
 /* ── Pannello permessi (admin.js) ─────────────────────────────── */
 .wp-pv-perm-barra { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; width: 100%; }
 .wp-pv-perm-cerca { flex: 1 1 14rem; min-width: 0; }
@@ -502,12 +381,17 @@ body.light-theme .wp-pv-select option { background: #fff; color: #1a1a1a; }
 .wp-pv-perm-lista { width: 100%; display: flex; flex-direction: column; gap: .4rem; }
 
 .wp-pv-perm-sez { display: flex; flex-direction: column; gap: .35rem; }
-.wp-pv-perm-sez .wp-pv-h3 { margin: 0; }
+.wp-pv-perm-sez .wp-pv-h3 {
+  margin: .4rem 0 0;
+  font-size: var(--ins-fs-h4);
+  font-weight: 600;
+  color: var(--pv-ink);
+}
 .wp-pv-perm-poteri, .wp-pv-perm-modifiche { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
 .wp-pv-perm-poteri li { font-size: .9rem; padding-left: 1.1rem; position: relative; }
 .wp-pv-perm-poteri li::before { content: '✓'; position: absolute; left: 0; color: #2f9e5f; }
 .wp-pv-perm-origine {
-  margin-left: .5rem; font-size: .72rem; color: var(--pv-accent);
+  margin-left: .5rem; font-size: .75rem; color: var(--pv-accent);
   border: 1px solid var(--pv-accent); border-radius: 999px; padding: 0 .45rem;
 }
 
@@ -555,47 +439,11 @@ body.light-theme .wp-pv-select option { background: #fff; color: #1a1a1a; }
 .wp-pv-perm-altro > .wp-pv-btn { align-self: flex-start; }
 
 /* ── Il tavolo dei contratti ──────────────────────────────────── */
-
-.wp-pv-card-tavolo { gap: .9rem; }
-
-.wp-pv-righe { width: 100%; display: flex; flex-direction: column; gap: .6rem; }
-
-.wp-pv-riga-req {
-  border: 1px solid var(--pv-rule);
-  border-left: 3px solid var(--pv-rule);
-  border-radius: 7px;
-  padding: .7rem .85rem;
-  display: flex; flex-direction: column; gap: .35rem;
-}
 /* Lo stato si legge dal bordo prima che dal testo: su un tavolo si
    cerca "cosa aspetta me", e il colore ci arriva prima della lettura. */
-.wp-pv-st-pending  { border-left-color: var(--pv-accent); }
-.wp-pv-st-approved { border-left-color: #2f9e5f; }
-.wp-pv-st-rejected,
-.wp-pv-st-cancelled { border-left-color: var(--pv-ink-faint, #6e8285); opacity: .72; }
-
-.wp-pv-req-testa { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
-.wp-pv-req-mu { font-size: 1rem; }
-.wp-pv-req-stato {
-  font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--pv-ink-soft); margin-left: auto;
-}
-.wp-pv-req-battaglia { font-size: .88rem; color: var(--pv-ink-soft); }
-.wp-pv-req-numeri { font-size: .88rem; font-variant-numeric: tabular-nums; }
-.wp-pv-req-nota {
-  font-size: .86rem; font-style: italic; color: var(--pv-ink-soft);
-  border-left: 2px solid var(--pv-rule); padding-left: .55rem;
-}
 
 /* Le due colonne: a sinistra quello che hanno detto le persone, a destra
    quello che ha detto il gioco. Non si fondono mai. */
-.wp-pv-req-due {
-  display: grid; grid-template-columns: 1fr 1fr; gap: .8rem;
-  margin-top: .25rem; padding-top: .5rem;
-  border-top: 1px solid var(--pv-rule);
-}
-.wp-pv-req-col { display: flex; flex-direction: column; gap: .18rem; font-size: .8rem; color: var(--pv-ink-soft); }
-.wp-pv-req-fatti { border-left: 1px solid var(--pv-rule); padding-left: .8rem; }
 
 .wp-pv-esito { font-size: .88rem; }
 .wp-pv-esito-conforme { color: #2f9e5f; }
@@ -604,60 +452,17 @@ body.light-theme .wp-pv-select option { background: #fff; color: #1a1a1a; }
 .wp-pv-esito-attesa { font-style: italic; }
 
 .wp-pv-campo { display: flex; flex-direction: column; gap: .2rem; flex: 1; min-width: 0; }
-.wp-pv-form-richiesta { gap: .6rem; margin-top: .3rem; }
 
 .wp-pv-check { display: flex; align-items: center; gap: .45rem; font-size: .9rem; cursor: pointer; }
 .wp-pv-check input { accent-color: var(--pv-accent); width: 1rem; height: 1rem; }
-
-@media (max-width: 560px) {
-  .wp-pv-req-due { grid-template-columns: 1fr; }
-  .wp-pv-req-fatti { border-left: none; padding-left: 0; border-top: 1px solid var(--pv-rule); padding-top: .5rem; }
-  .wp-pv-req-stato { margin-left: 0; }
-}
 
 /* ── Identità in alto a sinistra ──────────────────────────────────
    Appiccicata mentre si scorre: non è contenuto, è il "chi sono
    adesso", e serve a colpo d'occhio soprattutto sotto la lente. */
 /* Resta per la sola lente: dice "stai guardando come X". Il profilo
    vero e' .wp-pv-profilo nella colonna di sinistra. */
-.wp-pv-id {
-  margin: 0;
-  padding: .6rem 0;
-  background: color-mix(in srgb, var(--pv-bg-sticky, #0d1416) 92%, transparent);
-  backdrop-filter: blur(6px);
-  border-bottom: 1px solid var(--pv-rule);
-}
-body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
-
-.wp-pv-id .wp-pv-who {
-  padding-bottom: 0; border-bottom: none;
-  gap: .5rem; justify-content: flex-start;
-}
-.wp-pv-id .wp-pv-names { flex-direction: row; align-items: baseline; gap: .4rem; }
-.wp-pv-id .wp-pv-avatar { width: 26px; height: 26px; }
-.wp-pv-id .wp-pv-name { font-size: .92rem; }
-.wp-pv-id-sep { color: var(--pv-ink-faint, #6e8285); }
-.wp-pv-id-pg { font-size: .92rem; color: var(--pv-accent); }
-.wp-pv-id .wp-pv-badge { margin-left: auto; }
-.wp-pv-id .wp-pv-badge-admin { margin-left: .35rem; }
 
 /* ── Card battaglie ───────────────────────────────────────────── */
-
-.wp-pv-battaglie { width: 100%; display: flex; flex-direction: column; gap: .5rem; }
-
-.wp-pv-btl {
-  border: 1px solid var(--pv-rule);
-  border-radius: 7px;
-  padding: .6rem .8rem;
-  display: flex; flex-direction: column; gap: .4rem;
-}
-.wp-pv-btl-testa { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.wp-pv-btl-nome { font-size: .95rem; flex: 1; min-width: 0; }
-.wp-pv-btl-numeri { display: flex; gap: 1.4rem; flex-wrap: wrap; }
-.wp-pv-btl-voce {
-  display: flex; flex-direction: column; gap: .1rem;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ── Lista permessi ───────────────────────────────────────────── */
 
@@ -676,8 +481,8 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-lista-allow { border-left-color: #2f9e5f; }
 .wp-pv-lista-deny  { border-left-color: var(--pv-danger); }
 .wp-pv-lista-modo {
-  font-size: .68rem; font-weight: 600; letter-spacing: .07em;
-  text-transform: uppercase; color: var(--pv-ink-soft);
+  font-size: .75rem; font-weight: 600; 
+ color: var(--pv-ink-soft);
 }
 .wp-pv-lista-chi { font-weight: 600; }
 .wp-pv-lista-nota { color: var(--pv-ink-soft); font-style: italic; }
@@ -686,9 +491,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-form-lista { gap: .45rem; margin-top: .5rem; }
 
 @media (max-width: 560px) {
-  .wp-pv-id { padding: .55rem 1rem; }
   .wp-pv { padding: 1.5rem 1rem 3rem; gap: .8rem; }
-  .wp-pv-btl-numeri { gap: 1rem; }
 }
 
 /* ── Canali di avviso ─────────────────────────────────────────── */
@@ -706,11 +509,9 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 
 /* L'amministrazione non ha una colonna profilo: una griglia a due
    colonne con una vuota sarebbe solo spazio sprecato. */
-.wp-pv-solo { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'testata' 'dx'; }
 
 /* Come e' stata aperta davvero, quando non combacia con la richiesta.
    Non e' un allarme: e' un fatto, e va letto come tale. */
-.wp-pv-scostamento { font-size: .78rem; color: var(--pv-ink-soft); font-variant-numeric: tabular-nums; }
 
 /* ══════════════════════════════════════════════════════════════════
    Sezioni, card battaglia e modulo di richiesta
@@ -723,12 +524,6 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 
 /* ── Sezioni ─────────────────────────────────────────────────────── */
 /* La posizione in coda sulla riga di una richiesta in attesa ("In coda 3/12"). */
-.wp-pv-req-pos {
-  font-size: .7rem; font-weight: 600; letter-spacing: .02em;
-  padding: .1rem .5rem; border-radius: 999px;
-  color: var(--pv-accent); background: var(--pv-accent-soft);
-  white-space: nowrap;
-}
 
 /* "Aggiorna" in cima alla scheda dei contratti: l'ora dell'ultima lettura e il tasto. */
 .wp-pv-aggiorna-riga {
@@ -737,44 +532,10 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 }
 .wp-pv-aggiorna-riga .wp-pv-btn:disabled { opacity: .55; cursor: default; }
 
-.wp-pv-sezioni {
-  display: flex; gap: .25rem; flex-wrap: wrap;
-  border-bottom: 1px solid var(--pv-rule);
-  margin-bottom: .25rem;
-}
-.wp-pv-sezione {
-  appearance: none; background: none; border: none;
-  border-bottom: 2px solid transparent;
-  padding: .5rem .85rem; margin-bottom: -1px;
-  font: inherit; font-size: .88rem; font-weight: 600;
-  color: var(--pv-ink-soft); cursor: pointer;
-}
-.wp-pv-sezione:hover { color: var(--pv-ink); }
-.wp-pv-sezione.attiva { color: var(--pv-accent); border-bottom-color: var(--pv-accent); }
-.wp-pv-sezione:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: -2px; }
 
 /* ── Card battaglia ──────────────────────────────────────────────── */
-
-.wp-pv-btl { gap: .7rem; padding: .8rem .9rem; }
-
-.wp-pv-btl-testa {
-  display: flex; align-items: baseline; gap: .75rem;
-  width: 100%;
-}
-.wp-pv-btl-regione {
-  font-size: 1rem; font-weight: 700;
-  flex: 1; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 /* La taglia e' il numero per cui si sceglie una battaglia: etichetta
    sopra e cifra sotto, non incollate su una riga. */
-.wp-pv-btl-taglia {
-  display: flex; flex-direction: column; align-items: flex-end;
-  gap: .1rem; flex: none;
-}
-.wp-pv-btl-taglia strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-
-.wp-pv-btl-parti { display: flex; flex-direction: column; gap: .5rem; width: 100%; }
 
 /* Griglia a tre: chi, quanto (barra), il numero. Cosi' i numeri restano
    incolonnati fra i due schieramenti e si confrontano a colpo d'occhio. */
@@ -806,14 +567,6 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
   font-size: .9rem; font-weight: 600; color: var(--pv-ink);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.wp-pv-btl-tinta {
-  width: 3px; height: 1em; flex: none;
-  border-radius: 2px; background: var(--pv-ink-soft);
-}
-.wp-pv-btl-lato {
-  font-size: .72rem; color: var(--pv-ink-soft);
-  white-space: nowrap; flex: none;
-}
 
 .wp-pv-btl-barra {
   height: 7px; border-radius: 4px;
@@ -833,22 +586,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 
 /* ── Finanziatori ───────────────────────────────────────────────── */
 
-.wp-pv-btl-fin {
-  width: 100%;
-  display: flex; flex-direction: column; gap: .3rem;
-  padding-top: .6rem; border-top: 1px solid var(--pv-rule);
-}
-.wp-pv-btl-fin-nota { font-size: .8rem; color: var(--pv-ink-soft); font-style: italic; }
-.wp-pv-btl-fin-riga {
-  display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap;
-  font-size: .82rem;
-}
-.wp-pv-btl-fin-verso { white-space: nowrap; }
-.wp-pv-btl-fin-voci { color: var(--pv-ink-soft); }
-
 /* ── Modulo richiesta ───────────────────────────────────────────── */
-
-.wp-pv-scalini { display: flex; flex-direction: column; gap: .3rem; }
 .wp-pv-scalini-riga { display: flex; gap: .35rem; flex-wrap: wrap; }
 .wp-pv-scalino {
   appearance: none; background: transparent;
@@ -863,12 +601,6 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 
 /* Il totale non e' un campo: e' il controllo che si guarda per
    accorgersi di uno zero di troppo prima di mandare la richiesta. */
-.wp-pv-totale {
-  display: flex; flex-direction: column; gap: .1rem;
-  padding: .6rem .8rem; width: 100%;
-  background: var(--pv-accent-soft);
-  border-radius: 7px;
-}
 .wp-pv-totale-val { font-size: 1.3rem; font-variant-numeric: tabular-nums; color: var(--pv-accent); }
 
 .wp-pv-opzione {
@@ -887,7 +619,6 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
   .wp-pv-btl-parte { grid-template-columns: minmax(0, 1fr) auto; }
   .wp-pv-btl-barra { grid-column: 1 / -1; order: 3; }
 }
-.wp-pv-btl-fin-verso { display: inline-flex; align-items: center; gap: .35rem; }
 
 /* Il selettore condiviso: tipo sopra, poi il campo giusto per quel tipo. */
 .wp-pv-selettore { display: flex; flex-direction: column; gap: .45rem; width: 100%; }
@@ -896,44 +627,9 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
    "L'ho chiesta io" e "devo deciderla io" sono domande opposte:
    mescolarle rende il tavolo illeggibile proprio a chi ha entrambi i
    ruoli. Il numero accanto dice quanto aspetta da quella parte. */
-.wp-pv-cappelli {
-  display: flex; gap: .4rem; flex-wrap: wrap;
-  width: 100%; margin-bottom: .2rem;
-}
-.wp-pv-cappello {
-  appearance: none; cursor: pointer;
-  display: inline-flex; align-items: center; gap: .45rem;
-  background: transparent;
-  border: 1px solid var(--pv-rule); border-radius: 999px;
-  padding: .35rem .85rem;
-  font: inherit; font-size: .85rem; font-weight: 600;
-  color: var(--pv-ink-soft);
-}
-.wp-pv-cappello:hover { border-color: var(--pv-accent); color: var(--pv-ink); }
-.wp-pv-cappello.attivo {
-  border-color: transparent;
-  background: var(--pv-accent-soft);
-  color: var(--pv-accent);
-}
-.wp-pv-cappello-n {
-  min-width: 1.3rem; padding: 0 .3rem;
-  border-radius: 999px;
-  background: var(--pv-accent); color: #fff;
-  font-size: .72rem; text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.wp-pv-cappello.attivo .wp-pv-cappello-n { background: var(--pv-accent); }
 
 /* Approvare una richiesta della propria unita' e' legittimo, ma non
    deve passare inosservato a chi rileggera' l'archivio. */
-.wp-pv-req-doppio {
-  margin: 0; width: 100%;
-  padding: .4rem .6rem;
-  border-left: 3px solid var(--pv-accent);
-  background: var(--pv-accent-soft);
-  border-radius: 0 6px 6px 0;
-  font-size: .8rem; color: var(--pv-ink-soft);
-}
 
 /* ══════════════════════════════════════════════════════════════════
    ⚠️ `hidden` DEVE VINCERE
@@ -953,7 +649,6 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-h3 {
   margin: 0 0 .1rem;
   font-size: .85rem; font-weight: 600;
-  letter-spacing: .04em; text-transform: uppercase;
   color: var(--pv-accent);
   width: 100%;
 }
@@ -982,7 +677,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
   font-size: .8rem; max-width: 100%;
 }
 .wp-pv-gettone-tipo {
-  font-size: .68rem; text-transform: uppercase; letter-spacing: .04em;
+  font-size: .75rem; 
   color: var(--pv-ink-soft);
 }
 .wp-pv-gettone-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1011,10 +706,9 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-totali {
   display: grid; width: 100%;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: .5rem;
-  padding: .75rem;
-  border: 1px solid var(--pv-rule); border-radius: 10px;
-  background: var(--pv-surface);
+  gap: 1rem 2rem;
+  padding: 12px 0;
+  border-block: 1px solid var(--pv-rule);
 }
 .wp-pv-totale-voce { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
 .wp-pv-totale-val {
@@ -1054,64 +748,9 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-barra-coda .wp-pv-campo { flex: none; }
 .wp-pv-select-piccola { font-size: .82rem; padding: .3rem .5rem; }
 
-.wp-pv-gruppi { display: flex; flex-direction: column; gap: .7rem; width: 100%; }
-
-.wp-pv-gruppo {
-  border: 1px solid var(--pv-rule); border-radius: 10px;
-  background: var(--pv-surface);
-  overflow: hidden;
-}
-.wp-pv-gruppo-testa {
-  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
-  width: 100%; padding: .6rem .75rem;
-  border: none; background: transparent;
-  color: var(--pv-ink); font: inherit; text-align: left; cursor: pointer;
-  border-bottom: 1px solid var(--pv-rule);
-}
-.wp-pv-gruppo.chiuso .wp-pv-gruppo-testa { border-bottom: none; }
-.wp-pv-gruppo-testa:hover { background: var(--pv-hover); }
-.wp-pv-gruppo-freccia { color: var(--pv-ink-soft); font-size: .8rem; flex: none; }
-.wp-pv-gruppo-nome {
-  font-weight: 600;
-  /* Su schermo stretto il nome della battaglia e' lungo e andava a capo
-     da solo, lasciando la freccia orfana su una riga tutta sua. Cosi'
-     resta accanto alla freccia e si tronca. */
-  flex: 1 1 8rem; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.wp-pv-gruppo-testa .wp-pv-badge { margin-left: 0; }
-.wp-pv-gruppo-n { margin-left: auto; font-size: .78rem; color: var(--pv-ink-soft); }
-.wp-pv-gruppo-tot {
-  font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--pv-accent);
-}
-
-.wp-pv-gruppo-andamento {
-  display: flex; flex-direction: column; gap: .3rem;
-  padding: .6rem .75rem;
-  border-bottom: 1px solid var(--pv-rule);
-}
-.wp-pv-gruppo-taglia { display: flex; align-items: baseline; gap: .4rem; flex-wrap: wrap; }
-.wp-pv-gruppo-taglia strong { font-variant-numeric: tabular-nums; }
-
-.wp-pv-gruppo-soldi {
-  display: flex; flex-wrap: wrap; gap: .4rem .9rem;
-  padding: .5rem .75rem;
-  border-bottom: 1px solid var(--pv-rule);
-}
-.wp-pv-gsoldo { display: inline-flex; align-items: baseline; gap: .35rem; }
-.wp-pv-gsoldo strong { font-variant-numeric: tabular-nums; }
-.wp-pv-gsoldo-attesa strong { color: var(--pv-accent); }
-.wp-pv-gsoldo-ric strong { color: #2f9e5f; }
-
-.wp-pv-gruppo .wp-pv-righe { padding: .6rem .75rem; }
-
 /* Due unita' sulla stessa battaglia possono servire lati opposti: e'
    l'unica cosa che distingue le due righe una volta che il nome della
    battaglia e' salito nella testa del gruppo. */
-.wp-pv-req-lato {
-  font-size: .78rem; color: var(--pv-ink-soft);
-  padding-left: .5rem; border-left: 1px solid var(--pv-rule);
-}
 
 /* ══════════════════════════════════════════════════════════════════
    CHI PUO' BIDDARE PER NOI
@@ -1157,7 +796,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .wp-pv-tessera-via {
-  font-size: .7rem; color: var(--pv-ink-soft);
+  font-size: .75rem; color: var(--pv-ink-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .wp-pv-via-propria { border-left-color: var(--pv-accent); }
@@ -1170,7 +809,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
   padding: .15rem .45rem;
   border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--pv-ink-soft);
-  font: inherit; font-size: .72rem; cursor: pointer;
+  font: inherit; font-size: .75rem; cursor: pointer;
 }
 .wp-pv-tessera:hover .wp-pv-tessera-via-btn { border-color: var(--pv-rule); }
 .wp-pv-tessera-via-btn:hover { border-color: var(--pv-danger); color: var(--pv-danger); }
@@ -1184,7 +823,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 }
 .wp-pv-correzioni .wp-pv-note { margin: 0; }
 .wp-pv-lista-tipo {
-  font-size: .7rem; text-transform: uppercase; letter-spacing: .04em;
+  font-size: .75rem; 
   color: var(--pv-ink-soft);
 }
 
@@ -1210,35 +849,32 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 /* ══════════════════════════════════════════════════════════════
    Le pagine dell'area: La mia nazione · Contratti · Amministrazione
    ──────────────────────────────────────────────────────────────
-   Bottoni pieni e non linguette sottolineate: dentro i Contratti c'è
-   già una fila di linguette (battaglie / tavolo / impostazioni), e due
-   file con la stessa grafica una sopra l'altra si leggono come una sola.
+   Il primo livello è sottolineato, il secondo (dentro ogni pagina) è una
+   pulsantiera: due file con la stessa grafica una sopra l'altra si leggono
+   come una sola.
    ══════════════════════════════════════════════════════════════ */
-.wp-pv-schede { display: flex; gap: .45rem; flex-wrap: wrap; }
+.wp-pv-schede { display: flex; gap: 0 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: -1px; }
+.wp-pv-schede::-webkit-scrollbar { display: none; }
 .wp-pv-scheda {
-  display: inline-flex; align-items: center; gap: .45rem;
-  padding: .55rem 1.05rem;
-  border: 1px solid var(--pv-rule); border-radius: 999px;
-  background: var(--pv-surface); color: var(--pv-ink-soft);
-  font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap;
+  padding: 14px 14px 13px; border: 0; border-bottom: 2px solid transparent; background: none;
+  color: var(--pv-ink-soft); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
 }
-.wp-pv-scheda:hover { color: var(--pv-ink); border-color: var(--pv-accent); }
-.wp-pv-scheda.attiva { background: var(--pv-accent); border-color: var(--pv-accent); color: #fff; }
-.wp-pv-scheda:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: 2px; }
+.wp-pv-scheda:first-child { padding-left: 0; }
+.wp-pv-scheda:hover { color: var(--pv-ink); }
+.wp-pv-scheda.attiva { color: var(--pv-ink); font-weight: 650; border-bottom-color: var(--pv-accent); }
+.wp-pv-scheda:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: -3px; border-radius: 6px; }
 .wp-pv-scheda-n {
   min-width: 1.35rem; padding: .05rem .4rem; border-radius: 999px;
   background: rgba(240, 180, 41, .2); color: #d99a0b;
-  font-size: .74rem; text-align: center; font-variant-numeric: tabular-nums;
+  font-size: .75rem; text-align: center; font-variant-numeric: tabular-nums;
 }
-.wp-pv-scheda.attiva .wp-pv-scheda-n { background: rgba(255, 255, 255, .25); color: #fff; }
 .wp-pv-scheda-n.wp-pv-scheda-n-allarme { background: var(--pv-danger); color: #fff; }
 
 /* ══════════════════════════════════════════════════════════════
    La mia nazione (src/private/nazione.js)
    ══════════════════════════════════════════════════════════════ */
 .wp-pv-nz-card, .wp-pv-nz-allarmi { align-items: stretch; }
-
-.wp-pv-nz-testa { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
 .wp-pv-nz-flag-grande { width: 44px; height: auto; border-radius: 3px; box-shadow: 0 0 0 1px var(--pv-rule); }
 .wp-pv-nz-testa-nomi { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
 .wp-pv-nz-nome { font-size: 1.35rem; line-height: 1.15; }
@@ -1250,11 +886,11 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-nz-rel-riga { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .6rem; align-items: baseline; }
 .wp-pv-nz-chips { display: flex; flex-wrap: wrap; gap: .3rem .7rem; }
 .wp-pv-nz-paese { display: inline-flex; align-items: center; gap: .35rem; font-size: .86rem; white-space: nowrap; }
-.wp-pv-nz-paese-extra { font-size: .72rem; color: var(--pv-ink-soft); }
+.wp-pv-nz-paese-extra { font-size: .75rem; color: var(--pv-ink-soft); }
 .wp-pv-nz-flag { width: 18px; height: 12px; object-fit: cover; border-radius: 2px; flex: none; }
 
 .wp-pv-nz-rel {
-  padding: .1rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 600;
+  padding: .1rem .45rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
   background: var(--pv-surface-2); color: var(--pv-ink-soft); white-space: nowrap;
 }
 .wp-pv-nz-rel-guerra, .wp-pv-nz-rel-nemico_giurato { background: rgba(240, 119, 108, .16); color: var(--pv-danger); }
@@ -1273,8 +909,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-nz-allarmi-caldi { border-color: rgba(240, 119, 108, .55); box-shadow: 0 0 0 1px rgba(240, 119, 108, .25); }
 .wp-pv-nz-nuovi, .wp-pv-nz-nuovo {
   padding: .12rem .5rem; border-radius: 999px;
-  background: var(--pv-danger); color: #fff; font-size: .7rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .04em;
+  background: var(--pv-danger); color: #fff; font-size: .75rem; font-weight: 700;
 }
 .wp-pv-nz-eventi { display: flex; flex-direction: column; gap: .45rem; }
 .wp-pv-nz-evento {
@@ -1318,7 +953,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-nz-tab-riga .wp-pv-nz-gov-chi { overflow: hidden; white-space: nowrap; }
 .wp-pv-nz-pill-tag-ignoto { background: var(--pv-surface); color: var(--pv-ink-soft); opacity: .7; }
 .wp-pv-nz-pv-ignoto strong { color: var(--pv-ink-soft); }
-.wp-pv-nz-pill-tag { padding: .08rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 600; white-space: nowrap; }
+.wp-pv-nz-pill-tag { padding: .08rem .45rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .wp-pv-nz-pill-tag-buff { background: rgba(240, 180, 41, .18); color: #d99a0b; }
 .wp-pv-nz-pill-tag-malus { background: rgba(240, 119, 108, .16); color: var(--pv-danger); }
 .wp-pv-nz-pill-tag-pulito { background: var(--pv-surface); color: var(--pv-ink-soft); }
@@ -1356,7 +991,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
   padding: .6rem .75rem; border: 1px solid var(--pv-rule); border-radius: 8px; background: var(--pv-surface-2);
 }
 .wp-pv-nz-battaglia-testa { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.wp-pv-nz-lato { padding: .08rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 600; }
+.wp-pv-nz-lato { padding: .08rem .45rem; border-radius: 999px; font-size: .75rem; font-weight: 600; }
 .wp-pv-nz-lato-attacker { background: rgba(240, 119, 108, .14); color: var(--pv-danger); }
 .wp-pv-nz-lato-defender { background: rgba(88, 166, 255, .14); color: #4a90d9; }
 .wp-pv-nz-round { margin-left: auto; font-size: .8rem; color: var(--pv-ink-soft); font-variant-numeric: tabular-nums; }
@@ -1390,7 +1025,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-nz-regione-nome { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; min-width: 0; }
 .wp-pv-nz-regione-dett { min-width: 0; }
 .wp-pv-nz-tag {
-  padding: .05rem .4rem; border-radius: 999px; font-size: .66rem; font-weight: 600;
+  padding: .05rem .4rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
   background: var(--pv-accent-soft); color: var(--pv-accent);
 }
 .wp-pv-nz-tag-battaglia { background: rgba(240, 119, 108, .16); color: var(--pv-danger); }
@@ -1399,7 +1034,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-nz-difese { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
 .wp-pv-nz-df {
   display: inline-flex; align-items: center; gap: .35rem;
-  padding: .15rem .5rem; border-radius: 6px; font-size: .74rem; white-space: nowrap;
+  padding: .15rem .5rem; border-radius: 6px; font-size: .75rem; white-space: nowrap;
   border: 1px solid var(--pv-rule); color: var(--pv-ink-soft);
 }
 .wp-pv-nz-df-tipo { font-weight: 600; color: var(--pv-ink); }
@@ -1435,7 +1070,7 @@ body.light-theme .wp-pv-id { --pv-bg-sticky: #f4f6f8; }
 .wp-pv-nz-tip-riga > span { flex: 1; color: #8b949e; }
 .wp-pv-nz-tip-riga > strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wp-pv-nz-tip-colore { width: .6rem; height: .6rem; border-radius: 2px; flex: none; }
-.wp-pv-nz-tip-nota { color: #8b949e; font-size: .74rem; }
+.wp-pv-nz-tip-nota { color: #8b949e; font-size: .75rem; }
 body.light-theme .wp-pv-nz-tip {
   --pv-accent: #4f46e5; --pv-danger: #b42318;
   background: rgba(255, 255, 255, .98); color: #1a1a1a;
@@ -1457,18 +1092,18 @@ body.light-theme .wp-pv-nz-tip-riga > span, body.light-theme .wp-pv-nz-tip-nota 
    dicono MEGLIO e PEGGIO, non su e giù: i disordini che salgono sono
    rossi, le tasse restano neutre (dipende da cosa si vuole). */
 .wp-pv-nz-delta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem; font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.wp-pv-nz-delta-freccia { font-size: .68rem; }
+.wp-pv-nz-delta-freccia { font-size: .75rem; }
 .wp-pv-nz-delta-buono { color: #2f9e5f; }
 .wp-pv-nz-delta-cattivo { color: var(--pv-danger); }
 .wp-pv-nz-delta-piatto { color: var(--pv-ink-soft); }
-.wp-pv-nz-delta-rif { font-weight: 400; font-size: .72rem; color: var(--pv-ink-soft); }
+.wp-pv-nz-delta-rif { font-weight: 400; font-size: .75rem; color: var(--pv-ink-soft); }
 
 /* ── La griglia della nazione ────────────────────────────────── */
 .wp-pv-nz-griglia {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-auto-flow: row dense;
-  gap: 1rem;
+  gap: var(--ins-gap) 48px;
   align-items: start;
 }
 .wp-pv-nz-griglia > .wp-pv-card { min-width: 0; }
@@ -1503,8 +1138,6 @@ body.light-theme .wp-pv-nz-tip-riga > span, body.light-theme .wp-pv-nz-tip-nota 
 .wp-pv-nz-area { fill: var(--pv-accent); opacity: .14; }
 .wp-pv-nz-linea-serie { fill: none; stroke: var(--pv-accent); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .wp-pv-nz-punto { fill: var(--pv-accent); }
-.wp-pv-nz-bersaglio { fill: transparent; }
-.wp-pv-nz-bersaglio:hover { fill: var(--pv-accent); opacity: .5; }
 .wp-pv-nz-parziale { opacity: .3; }
 .wp-pv-nz-barra-taglie { fill: #d99a0b; opacity: .8; }
 .wp-pv-nz-barra-contratti { fill: var(--pv-accent); opacity: .7; }
@@ -1526,8 +1159,8 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 .wp-pv-nz-isto { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; height: 7rem; align-items: end; }
 .wp-pv-nz-isto-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .2rem; height: 100%; min-width: 0; }
 .wp-pv-nz-isto-barra { width: 70%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--pv-accent); opacity: .7; }
-.wp-pv-nz-isto-n { font-size: .72rem; font-variant-numeric: tabular-nums; color: var(--pv-ink-soft); }
-.wp-pv-nz-isto-et { font-size: .7rem; color: var(--pv-ink-soft); }
+.wp-pv-nz-isto-n { font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--pv-ink-soft); }
+.wp-pv-nz-isto-et { font-size: .75rem; color: var(--pv-ink-soft); }
 
 /* Noi contro loro. */
 .wp-pv-nz-confronto { display: flex; flex-direction: column; gap: .25rem; }
@@ -1535,7 +1168,7 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
   display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2.4fr) 4.5rem 4.5rem 4.5rem;
   gap: .6rem; align-items: center; padding: .3rem .4rem; border-radius: 6px; font-size: .84rem;
 }
-.wp-pv-nz-confronto-testa { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pv-ink-soft); }
+.wp-pv-nz-confronto-testa { font-size: .75rem; color: var(--pv-ink-soft); }
 .wp-pv-nz-confronto-testa > :nth-child(n+3) { text-align: right; }
 .wp-pv-nz-noi { background: var(--pv-accent-soft); }
 .wp-pv-nz-confronto-cella { display: flex; align-items: center; gap: .5rem; min-width: 0; }
@@ -1558,7 +1191,7 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 .wp-pv-nz-classifica-riga:nth-child(odd) { background: var(--pv-surface); }
 .wp-pv-nz-classifica-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-pv-nz-pos { font-variant-numeric: tabular-nums; color: var(--pv-ink-soft); text-align: right; font-size: .78rem; }
-.wp-pv-nz-tier { padding: .05rem .35rem; border-radius: 6px; font-size: .72rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.wp-pv-nz-tier { padding: .05rem .35rem; border-radius: 6px; font-size: .75rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .wp-pv-nz-tier-diamond { background: rgba(88, 166, 255, .18); color: #4a90d9; }
 .wp-pv-nz-tier-platinum { background: rgba(160, 160, 190, .2); color: var(--pv-ink); }
 .wp-pv-nz-tier-gold { background: rgba(240, 180, 41, .2); color: #d99a0b; }
@@ -1576,7 +1209,7 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 }
 .wp-pv-nz-ultima:nth-child(odd) { background: var(--pv-surface); }
 .wp-pv-nz-ultima strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wp-pv-nz-esito { padding: .05rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+.wp-pv-nz-esito { padding: .05rem .45rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
 .wp-pv-nz-esito-v { background: rgba(47, 158, 95, .16); color: #2f9e5f; }
 .wp-pv-nz-esito-p { background: rgba(240, 119, 108, .16); color: var(--pv-danger); }
 @media (max-width: 720px) {
@@ -1630,7 +1263,7 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 .wp-pv-nz-tab-testa {
   position: sticky; top: 0; z-index: 1;
   background: var(--pv-surface-2) !important;
-  font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pv-ink-soft);
+  font-size: .75rem; color: var(--pv-ink-soft);
 }
 .wp-pv-nz-tab-num { text-align: right; font-variant-numeric: tabular-nums; }
 .wp-pv-nz-tab-pill { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
@@ -1649,11 +1282,11 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 .wp-pv-nz-az-dove { display: flex; flex-wrap: wrap; gap: .3rem; min-width: 0; }
 .wp-pv-nz-az {
   display: inline-flex; align-items: center; gap: .3rem;
-  padding: .1rem .45rem; border-radius: 999px; font-size: .74rem;
+  padding: .1rem .45rem; border-radius: 999px; font-size: .75rem;
   background: var(--pv-surface-2); border: 1px solid var(--pv-rule); white-space: nowrap;
 }
 .wp-pv-nz-az .wp-pv-nz-flag { width: 1rem; height: auto; }
-.wp-pv-nz-az-item { color: var(--pv-ink-soft); font-size: .68rem; }
+.wp-pv-nz-az-item { color: var(--pv-ink-soft); font-size: .75rem; }
 .wp-pv-nz-az-guerra { border-color: var(--pv-danger); background: rgba(240, 119, 108, .12); }
 .wp-pv-nz-az-spenta { opacity: .55; text-decoration: line-through; }
 @media (max-width: 720px) {
@@ -1694,15 +1327,10 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 .wp-pv-nz-liv-medio { --liv: #d99a0b; }
 .wp-pv-nz-liv-ok { --liv: #2f9e5f; }
 
-/* La testata resta in cima mentre si scorre: nazione, ora della lettura
-   e lo stato in tre parole. Fondo pieno, se no il testo che le scorre
-   sotto si legge attraverso. */
+/* La testata: nazione, ora della lettura e lo stato in tre parole. */
 .wp-pv-nz-testata {
-  position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; flex-wrap: wrap; gap: .7rem 1rem;
-  padding: .7rem .95rem; margin-bottom: .5rem;
-  background: var(--wp-ov-surface, #161b22);
-  border: 1px solid var(--pv-rule); border-radius: 12px;
+  margin-bottom: .5rem;
 }
 .wp-pv-nz-testata .wp-pv-nz-meta { margin-left: auto; }
 .wp-pv-nz-testata-nota { flex-basis: 100%; margin: 0; }
@@ -1716,31 +1344,28 @@ i.wp-pv-nz-barra-contratti { background: var(--pv-accent); }
 button.wp-pv-nz-stato-pill { cursor: pointer; }
 button.wp-pv-nz-stato-pill:hover { background: color-mix(in srgb, var(--liv) 24%, transparent); }
 
-/* Le schede interne: sottolineate, per non confondersi con la barra
-   dell'area (Nazione / Contratti / Amministrazione) che sta sopra ed è
-   fatta a bottoni pieni. Su telefono scorrono di lato, senza barra. */
-.wp-pv-nz-viste {
-  display: flex; gap: .15rem; margin: 0 0 1rem;
-  border-bottom: 1px solid var(--pv-rule);
-  overflow-x: auto; scrollbar-width: none;
+/* Le schede interne: una pulsantiera, perché la barra dell'area sopra è
+   sottolineata. Su telefono scorrono di lato, senza barra. */
+.wp-pv-nz-viste, .wp-pv-sezioni {
+  display: flex; gap: 2px; margin: 18px 0 1rem; padding: 3px; width: fit-content; max-width: 100%;
+  border-radius: var(--ins-r); background: var(--ins-fill); overflow-x: auto; scrollbar-width: none;
 }
-.wp-pv-nz-viste::-webkit-scrollbar { display: none; }
-.wp-pv-nz-vista-btn {
+.wp-pv-nz-viste::-webkit-scrollbar, .wp-pv-sezioni::-webkit-scrollbar { display: none; }
+.wp-pv-nz-vista-btn, .wp-pv-sezione {
   display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
-  font: inherit; font-size: .92rem; color: var(--pv-ink-soft);
-  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-  padding: .55rem .9rem; cursor: pointer;
+  font: inherit; font-size: var(--ins-fs-body); color: var(--pv-ink-soft);
+  background: none; border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer;
 }
-.wp-pv-nz-vista-btn:hover { color: var(--pv-ink); }
-.wp-pv-nz-vista-btn.attiva { color: var(--pv-ink); font-weight: 600; border-bottom-color: var(--pv-accent); }
+.wp-pv-nz-vista-btn:hover, .wp-pv-sezione:hover { color: var(--pv-ink); }
+.wp-pv-nz-vista-btn.attiva, .wp-pv-sezione.attiva { color: var(--pv-ink); font-weight: 600; background: var(--ins-fill-on); }
+.wp-pv-nz-vista-btn:focus-visible, .wp-pv-sezione:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: -2px; }
 
 /* ── Adesso: la frase in cima ────────────────────────────────────── */
 .wp-pv-nz-eroe {
   display: flex; flex-direction: column; gap: .25rem; width: 100%;
   font: inherit; color: var(--pv-ink); text-align: left;
   padding: .85rem 1rem; border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--liv) 40%, transparent);
-  border-left: 4px solid var(--liv);
+  border: 0;
   background: color-mix(in srgb, var(--liv) 11%, transparent);
 }
 button.wp-pv-nz-eroe { cursor: pointer; }
@@ -1820,8 +1445,11 @@ button.wp-pv-nz-minaccia:hover { background: var(--pv-hover); }
   .wp-pv-nz-gruppi { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
+  /* Dodici colonne hanno undici spazi da 48px: su un telefono, da soli, più
+     larghi dello schermo. */
+  .wp-pv-nz-griglia { grid-template-columns: minmax(0, 1fr); }
+  .wp-pv-nz-griglia > .wp-pv-card { grid-column: 1 / -1; }
   .wp-pv-nz-tessere-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wp-pv-nz-testata { position: static; }
   .wp-pv-nz-minaccia, .wp-pv-nz-minacce-piega .wp-pv-nz-minaccia { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .wp-pv-nz-minaccia > :first-child { grid-column: 1 / -1; }
   .wp-pv-nz-minaccia.wp-pv-nz-tab-testa { display: none; }
@@ -1836,7 +1464,7 @@ button.wp-pv-nz-minaccia:hover { background: var(--pv-hover); }
 .wp-pv-pn-titolo { margin: 0; font-size: 1.35rem; line-height: 1.2; }
 .wp-pv-pn-gruppo {
   margin: .6rem 0 0; font-size: .78rem; font-weight: 600;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--pv-accent);
+ color: var(--pv-accent);
 }
 .wp-pv-pn-griglia {
   display: grid; gap: .8rem; width: 100%;
@@ -1854,7 +1482,7 @@ button.wp-pv-nz-minaccia:hover { background: var(--pv-hover); }
 .wp-pv-pn-riga { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; flex-wrap: wrap; width: 100%; }
 .wp-pv-pn-nome { margin: 0; font-size: 1.05rem; }
 .wp-pv-pn-stato {
-  padding: .1rem .55rem; border-radius: 999px; font-size: .74rem; font-weight: 600; white-space: nowrap;
+  padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap;
   border: 1px solid var(--pv-rule); color: var(--pv-ink-soft);
 }
 .wp-pv-pn-stato.si { background: var(--pv-accent-soft); border-color: var(--pv-accent); color: var(--pv-accent); }

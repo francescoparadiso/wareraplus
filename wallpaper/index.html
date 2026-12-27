@@ -83,7 +83,7 @@
       channel: 'live', view: 'diplomacy', rotate: false, rotateMinutes: 10,
       framing: 'world', country: '', theme: 'dark', lang: 'auto',
       animations: true, battles: true, blocLabels: true, ticker: true,
-      menubar: false, apiKey: '',
+      menubar: false, apiKey: '', names: true, stretch: true,
     };
     // Nome della proprietà in project.json → nome che usa il sito.
     const KEYMAP = {
@@ -91,6 +91,7 @@
       framing: 'framing', country: 'country', theme: 'theme', language: 'lang',
       animations: 'animations', battles: 'battles', alliancelabels: 'blocLabels',
       ticker: 'ticker', menubar: 'menubar', apikey: 'apiKey',
+      nationnames: 'names', stretchnames: 'stretch',
     };
 
     const waitingText = document.getElementById('waiting-text');
@@ -111,6 +112,8 @@
         labels: props.blocLabels ? '1' : '0',
         ticker: props.ticker ? '1' : '0',
         menubar: props.menubar ? '1' : '0',
+        names: props.names ? '1' : '0',
+        stretch: props.stretch ? '1' : '0',
       });
       // `focus` e non `country`: ?country= è il deep-link del sito (vuole un id).
       if (props.country) q.set('focus', props.country);

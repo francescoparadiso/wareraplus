@@ -61,6 +61,7 @@ const { buildVotazioniRouter, initVotazioni, statoVotazioni } = require('./votaz
 // I giornali: redazioni e bozze condivise. Vedi giornali.js.
 const { buildGiornaliRouter } = require('./giornali');
 const { initConfini, statoConfini } = require('./confini');
+const { buildTagRouter } = require('./tag');
 // Le fotografie orarie per le frecce "rispetto a 24 ore fa" della scheda.
 const { initIstantanee, statoIstantanee } = require('./istantanee');
 const { risolviIdentita, bloccaScrittureSottoLente } = require('./identity');
@@ -175,6 +176,7 @@ const passaSempre = (req, res, next) => next();
 app.use('/verify', buildVerifyRouter({ requireAuth, requireAdmin }));
 app.use('/roles', buildRolesRouter({ requireAuth, requireAdmin }));
 app.use('/requests', buildRequestsRouter({ requireAuth, risolviIdentita, bloccaScrittureSottoLente, filtroNazione: passaSempre }));
+app.use('/tag', buildTagRouter({ requireAuth, risolviIdentita, bloccaScrittureSottoLente, capacitaDi }));   // chi si tagga per i contratti: niente filtro nazione, come loro
 app.use('/policy', buildPolicyRouter({ requireAuth, risolviIdentita, bloccaScrittureSottoLente, capacitaDi, filtroNazione: passaSempre }));
 
 // Il bilancio delle unita' usa le STESSE capacita' delle prenotazioni: chi

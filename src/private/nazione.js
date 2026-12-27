@@ -2906,5 +2906,10 @@ export function creaQuadroNazione(ctx) {
     // stessa nazione. null = non si sa ancora (quadro non arrivato).
     accesso: () => (dati ? true : negato ? false : null),
     paese: () => dati?.paese?.id || paeseScelto || null,
+    // Per la plancia (cruscotto.js): gli stessi dati, senza una seconda
+    // lettura, e la strada per aprire una scheda precisa di questa pagina.
+    dati: () => dati, nemici: () => nemici, errore: () => errore,
+    paeseScelto: () => paeseScelto,
+    vai: (v, nemico = null) => cambiaVista(v, { nemico, via: 'dashboard' }),
   };
 }

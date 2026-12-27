@@ -90,6 +90,8 @@ const ERRORI = {
   burst_non_valido: 'The burst damage must be a number of at least 1,000 (like `500k`), or leave it empty.',
   nessuna_board_per_battaglia: 'This nation has no desk for that battle. Ask the government to open one with `/contract-desk post battle:…`.',
   battaglia_non_della_nazione: 'That battle does not involve your nation, so it cannot have a desk here.',
+  nessun_destinatario: 'Somebody has to be tagged: keep at least one role or one player (or go back to the default).',
+  non_puo_approvare: 'That player cannot approve contracts for this nation, so there is no point in tagging them.',
   tetto_non_valido: 'The limits must be positive numbers: damage of at least 1,000 and a bounty between 0.001 and 5 per 1,000 (or leave a field empty for no limit).',
   parametri_non_validi: 'Some values are not valid. Minimum damage must be at least 1,000 and the bounty between 0.001 and 5 per 1,000 damage.',
   gioco_non_raggiungibile: 'The game did not answer. Try again in a moment.',
@@ -848,7 +850,7 @@ function attach(client, opz = {}) {
     const altri = ev.senzaNome || 0;
     if (!nomi.length && !altri) return '';
     const elenco = [...nomi, altri ? `${altri} more` : null].filter(Boolean).join(', ');
-    return `\n_Can approve but not linked to WarEra+ (so not tagged): ${elenco}._`;
+    return `\n_Should be tagged but not linked to WarEra+: ${elenco}._`;
   }
 
   /**
@@ -917,7 +919,7 @@ function attach(client, opz = {}) {
         : 'a contract is waiting for a decision';
       const testa = tag.length
         ? `${mention(tag)} — ${cosa}.`
-        : `${cosa.charAt(0).toUpperCase()}${cosa.slice(1)}. _No approver here is linked to WarEra+, so nobody could be tagged._`;
+        : `${cosa.charAt(0).toUpperCase()}${cosa.slice(1)}. _Nobody was tagged: none of the people this government chose to tag is in office and linked to WarEra+ (change it in **Government → Who's tagged**)._`;
       const carta = cartaPayload(r, ev.nomePaese);
       const lista = await embedListaSotto(r);               // SEMPRE la lista, ad ogni richiesta nuova
       const m = await canale.send({
@@ -1526,18 +1528,84 @@ Only **new** requests and edits are checked; what is already in the queue stays.
   }
 
   // ── Who's tagged ──────────────────────────────────────────────────────
+  // Chi riceve il tag lo sceglie il governo della nazione: carica per carica e,
+  // in piu', giocatori precisi. Qui si disegnano i due menu e si manda la scelta;
+  // chi puo' approvare (e quindi chi si puo' scegliere) lo dice il server, che
+  // ricontrolla tutto (server/plusApi/tag.js). La stessa scelta e' sul sito.
+  const NOMI_RUOLI = {
+    president: 'President', vicePresident: 'Vice president', minOfDefense: 'Ministers of defense',
+    minOfForeignAffairs: 'Ministers of foreign affairs', minOfEconomy: 'Ministers of economy',
+    minOfInterior: 'Ministers of interior', minOfCommunication: 'Ministers of communication',
+    chiefOfStaff: 'Chiefs of staff', advisor: 'Advisors',
+  };
+
+  function pannelloTag(d, scopeId) {
+    const q = d.quadro;
+    const persone = q?.persone || [];
+    const righe = [`📣 **Tagged now** when a contract needs a decision: ${d.tag?.length ? mention(d.tag) : '_nobody_'}`];
+    const senza = [...(d.senzaDiscord || []), d.senzaNome ? `${d.senzaNome} more` : null].filter(Boolean);
+    if (senza.length) righe.push(`⚠️ Chosen but **not linked** to WarEra+, so I cannot tag them: ${senza.join(', ')} — they can type \`/register\` here.`);
+    if (q?.decaduti?.length) righe.push(`⚠️ Chosen but can no longer approve contracts: ${q.decaduti.map((x) => x.nome || 'a player').join(', ')}.`);
+    const altri = persone.filter((x) => !x.scelto).map((x) => x.nome).filter(Boolean);
+    if (altri.length) righe.push(`Can approve, not tagged: ${altri.join(', ')}.`);
+    if (q) righe.push(q.predefinita ? '_Default: only the ministers of defense._' : `_Chosen${q.da ? ` by ${q.da}` : ''}._`);
+    const components = [];
+    if (q && d.puoiModificare) {
+      righe.push('\nPick below who gets tagged: whole roles, single players, or both. Only people who can approve contracts are listed.');
+      const ruoli = q.ruoli.slice(0, 25);
+      components.push(new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder().setCustomId(`wp:tagr:${scopeId}`).setPlaceholder('Roles to tag…')
+          .setMinValues(0).setMaxValues(ruoli.length)
+          .addOptions(ruoli.map((x) => ({
+            label: NOMI_RUOLI[x.id] || x.id, value: x.id, default: x.scelto,
+            description: x.quanti ? `${x.quanti} can approve now` : 'Nobody with this role can approve now',
+          })))));
+      // Chi e' gia' scelto per nome sta in cima: un menu di Discord tiene 25 voci, e
+      // tagliare via uno scelto vorrebbe dire toglierlo al primo salvataggio.
+      const voci = [
+        ...persone.filter((x) => x.singolo), ...q.decaduti.map((x) => ({ ...x, singolo: true, decaduto: true })),
+        ...persone.filter((x) => !x.singolo),
+      ].slice(0, 25);
+      if (voci.length) {
+        components.push(new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder().setCustomId(`wp:tagp:${scopeId}`).setPlaceholder('Single players to tag…')
+            .setMinValues(0).setMaxValues(voci.length)
+            .addOptions(voci.map((x) => ({
+              label: String(x.nome || 'Unknown player').slice(0, 100), value: x.id, default: Boolean(x.singolo),
+              description: (x.decaduto ? 'Can no longer approve contracts'
+                : [x.titolo || (x.cariche || []).map((c) => d.titoli?.[c] || c).join(', ') || 'Allowed by an admin', x.discordId ? null : 'not linked, cannot be tagged']
+                  .filter(Boolean).join(' · ')).slice(0, 100),
+            })))));
+      }
+      if (!q.predefinita) {
+        components.push(new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setCustomId(`wp:tagd:${scopeId}`).setLabel('Back to default (MoD only)').setStyle(ButtonStyle.Secondary)));
+      }
+    } else if (q) righe.push('_Government members can change this._');
+    return { content: righe.join('\n').slice(0, 1990), components, allowedMentions: SENZA_MENZIONI };
+  }
+
   async function onChiTaggo(i, p) {
     await i.deferReply({ flags: EPHEMERAL });
-    const r = await api('GET', `/approvatori?scopeId=${encodeURIComponent(p.scopeId)}`);
+    const r = await api('GET', `/approvatori?scopeId=${encodeURIComponent(p.scopeId)}&discordId=${i.user.id}`);
     if (!r.ok) return i.editReply(messaggioErrore(r));
-    const tag = r.json.tag || [];
-    const senza = [...(r.json.senzaDiscord || []), r.json.senzaNome ? `${r.json.senzaNome} more` : null].filter(Boolean);
-    return i.editReply({
-      content: `**Tagged** when a contract needs a decision: ${tag.length ? mention(tag) : '_nobody_'}\n`
-        + `**Can approve but not tagged** (not linked to WarEra+): ${senza.length ? senza.join(', ') : '_nobody_'}\n`
-        + `_Anyone with the manageMercenaryContracts right (and the president and VP) can approve. To be tagged, sign in with Discord at ${toolUrl} and link your game character._`,
-      allowedMentions: SENZA_MENZIONI,
-    });
+    return i.editReply(pannelloTag(r.json, p.scopeId));
+  }
+
+  /** Menu `wp:tagr:` (ruoli), `wp:tagp:` (persone) e bottone `wp:tagd:` (predefinito). */
+  async function onTagScelta(i) {
+    const [, azione, scopeId] = i.customId.split(':');
+    await i.deferUpdate();
+    const cambio = azione === 'tagr' ? { ruoli: i.values } : azione === 'tagp' ? { persone: i.values } : { predefinito: true };
+    const r = await api('POST', '/approvatori', { discordId: i.user.id, scopeId, ...cambio });
+    if (!r.ok) {
+      // Il menu sul telefono resta com'e' stato toccato: si riscrive il pannello
+      // con la scelta vera, e l'errore arriva a parte.
+      const ora = await api('GET', `/approvatori?scopeId=${encodeURIComponent(scopeId)}&discordId=${i.user.id}`);
+      if (ora.ok) await i.editReply(pannelloTag(ora.json, scopeId));
+      return i.followUp({ content: messaggioErrore(r), flags: EPHEMERAL });
+    }
+    return i.editReply(pannelloTag(r.json, scopeId));
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -1810,6 +1878,7 @@ Only **new** requests and edits are checked; what is already in the queue stays.
       if (i.isStringSelectMenu()) {
         if (id === 'wp:reg:pick') await onRegistraScelta(i);
         else if (id.startsWith('wp:burstpick:')) await onBurstScelta(i);
+        else if (id.startsWith('wp:tagr:') || id.startsWith('wp:tagp:')) await onTagScelta(i);
         else if (id === 'wp:pick') await onScelta(i);
         else if (id === 'wp:mine:edit') await onSceltaMia(i, 'edit');
         else if (id === 'wp:mine:wd') await onSceltaMia(i, 'wd');
@@ -1826,6 +1895,7 @@ Only **new** requests and edits are checked; what is already in the queue stays.
         if (id === 'wp:reg:check') { await onRegistraControlla(i); return; }
         if (id === 'wp:reg:start') { await onRegistra(i); return; }         // dal promemoria: apre il modulo
         if (id === 'wp:myq') { await rispondiCoda(i, 'unit', false); return; } // dal promemoria: la coda della mia unita'
+        if (id.startsWith('wp:tagd:')) { await onTagScelta(i); return; }
         if (id.startsWith('wp:qref:')) { await onAggiornaCoda(i); return; }
         if (id === 'wp:req') { await onRichiedi(i); return; }
         if (id === 'wp:edit') { await onMie(i, 'edit'); return; }

@@ -30,8 +30,9 @@
    ridisegnare una linguetta. Nel foglio della sezione resta solo ciò che è
    suo. Tutto vale dentro `wp-ins` (index.html); il doppio .wp-ins serve a
    vincere sulle regole `body.light-theme .x` dei fogli caricati dopo.
-   Fuori di proposito: News (la sua carta di giornale è un'identità),
-   Political (tema e font propri) e l'area riservata.
+   Fuori di proposito: News (la sua carta di giornale è un'identità) e
+   Political (tema e font propri). L'area riservata è dentro dal
+   2026-12-27: il suo resta in private*.css.
    Statistiche alleanze non è un overlay ma la pagina di Diplomacy: le sue
    finestre stanno su <body>, per questo compaiono fra i token.
    ══════════════════════════════════════════════════════════════ */

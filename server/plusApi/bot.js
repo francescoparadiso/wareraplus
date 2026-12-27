@@ -20,10 +20,11 @@
    `filtroNazione`).
 
    ── CHI SI TAGGA ──────────────────────────────────────────────────────
-   Per una richiesta nuova (o un contratto rubato), chi nel governo della
-   nazione può approvare: stessa regola dell'approvazione (`approvaPer`),
-   quindi presidente, vice e i ministri col diritto `manageMercenaryContracts`,
-   più le deroghe, meno le revoche. Si taggano SOLO quelli che hanno
+   Per una richiesta nuova (o un contratto rubato), i destinatari SCELTI dal
+   governo della nazione (tag.js; senza una scelta, i ministri della difesa),
+   sempre fra chi può approvare: presidente, vice e i ministri col diritto
+   `manageMercenaryContracts`, più le deroghe, meno le revoche. Si taggano
+   SOLO quelli che hanno
    collegato Discord e personaggio al tool: gli altri non hanno un id
    Discord che il server conosca. Il bot li elenca per nome, senza tag, e
    dice che manca il collegamento — meglio che ignorarli in silenzio.
@@ -45,13 +46,13 @@
 const crypto = require('crypto');
 const express = require('express');
 const {
-  getRichiesta, findAccountByDiscordId, findAccountByWarUserId, getDb, upsertDiscordAccount,
+  getRichiesta, findAccountByDiscordId, getDb, upsertDiscordAccount,
   getBotChannel, setBotChannel, deleteBotChannel, getBoard, elencoBoard, boardPerRichiesta, boardPerAvviso, setBoard, setBoardAperto, setBoardLimiti, deleteBoard, eventiBotDopo, ultimoEventoBotId, audit,
 } = require('./db');
 const { calcolaEffettivi } = require('./roles');
 const { puoChiedere } = require('./policy');
-const { idGoverno, haDiritto, membriGoverno } = require('./governo');
-const { governo, paesiMappa, regioniMappa, battaglieVive, nomiUtenti, memo } = require('./fonti');
+const { candidati, destinatari, quadroTag, salvaScelta, puoScegliere } = require('./tag');
+const { paesiMappa, regioniMappa, battaglieVive, memo } = require('./fonti');
 const { segnaBotVivo } = require('./notify');
 const { accountsDellUnita } = require('./dm');
 const { trpcGet } = require('./wareraApi');
@@ -111,53 +112,6 @@ async function identitaDaDiscord(discordId) {
 // Chi taggare
 // ---------------------------------------------------------------------------
 
-/**
- * Chi può approvare per questa nazione, adesso, diviso fra chi ha un id
- * Discord noto e chi no. Cinque minuti di memoria: un evento di rado
- * arriva da solo, e ogni calcolo costa due richieste al gioco per ministro.
- */
-const approvatori = memo(5 * 60_000, async (countryId) => {
-  const gov = await governo(countryId);
-  // Chi ha il DIRITTO secondo il gioco (presidente e vice li hanno tutti).
-  const conDiritto = idGoverno(gov).filter((id) => haDiritto(gov, id, 'manageMercenaryContracts'));
-
-  const candidati = new Map();                       // account.id → account
-  const senzaAccount = [];
-  for (const warId of conDiritto) {
-    const a = findAccountByWarUserId(warId);
-    if (a) candidati.set(a.id, a); else senzaAccount.push(warId);
-  }
-  // Le deroghe che CONCEDONO l'approvazione (il gioco non le conosce).
-  const concesse = getDb().prepare(
-    "SELECT DISTINCT account_id FROM role_override WHERE scope_type = 'country' AND scope_id = ? AND mode = 'grant'",
-  ).all(countryId);
-  for (const { account_id: id } of concesse) {
-    const a = getDb().prepare('SELECT * FROM account WHERE id = ?').get(id);
-    if (a) candidati.set(a.id, a);
-  }
-
-  const tag = [];
-  const senzaDiscord = new Set();
-  let senzaNome = 0;
-  for (const a of candidati.values()) {
-    try {
-      // La regola vera, quella con cui il bottone decide: niente tag a chi
-      // poi si sentirebbe rispondere "non puoi approvare".
-      const cap = (await calcolaEffettivi(a, {})).capacita;
-      if (cap.approvaPer.includes(countryId)) tag.push(a.discord_id);
-    } catch { /* un ministro che non si calcola non ferma gli altri */ }
-  }
-  if (senzaAccount.length) {
-    const nomi = await nomiUtenti(senzaAccount);
-    for (const id of senzaAccount) {
-      const n = nomi[id]?.username || nomi[id]?.name;
-      // Mai un id esadecimale in un canale: o il nome, o si conta e basta.
-      if (n) senzaDiscord.add(n); else senzaNome += 1;
-    }
-  }
-  return { tag: [...new Set(tag)], senzaDiscord: [...senzaDiscord], senzaNome };
-});
-
 /** Il richiedente di una richiesta: l'unico taggato negli avvisi dell'unità. */
 function tagRichiedente(r) {
   if (!r?.requested_by) return [];
@@ -185,7 +139,7 @@ async function arricchisci(e) {
   let senzaNome = 0;
   try {
     if (e.scope_type === 'country' && TAGGA_GOVERNO.has(e.tipo)) {
-      ({ tag, senzaDiscord, senzaNome } = await approvatori(e.scope_id));
+      ({ tag, senzaDiscord, senzaNome } = await destinatari(e.scope_id));
     } else if (e.scope_type === 'mu' && r) {
       tag = tagRichiedente(r);
     }
@@ -223,17 +177,10 @@ const TITOLI = {
 };
 
 /** Chi puo' approvare in questa nazione, per il pannello: nome, titolo e id
- *  Discord se collegato. Cinque minuti, come `approvatori`. */
-const governoPannello = memo(5 * 60_000, async (countryId) => {
-  const gov = await governo(countryId);
-  const membri = membriGoverno(gov).filter((m) => haDiritto(gov, m.user, 'manageMercenaryContracts'));
-  const nomi = await nomiUtenti(membri.map((m) => m.user));
-  return membri.map((m) => ({
-    nome: nomi[m.user]?.username || null,
-    titolo: m.customTitle || TITOLI[m.carica] || m.carica,
-    discordId: findAccountByWarUserId(m.user)?.discord_id || null,
-  }));
-});
+ *  Discord se collegato. Stessa fonte dei tag (tag.js), revoche comprese. */
+const governoPannello = async (countryId) => (await candidati(countryId)).map((c) => ({
+  nome: c.nome, titolo: c.titolo || TITOLI[c.cariche[0]] || c.cariche[0] || null, discordId: c.discordId,
+}));
 
 const GIORNO_MS = 24 * 3600_000;
 
@@ -762,11 +709,36 @@ function buildBotRouter() {
     });
   });
 
-  // ── "Who's tagged": chi viene taggato e chi no (per nazione) ───────────
+  // ── "Who's tagged": chi viene taggato, e la scelta del governo ─────────
+  // `tag` / `senzaDiscord` / `senzaNome` sono la forma di prima (un bot non
+  // ancora aggiornato la legge ancora); `quadro` porta ruoli e persone per i menu.
+  async function rispostaTag(scopeId, cap) {
+    return {
+      ...await destinatari(scopeId), quadro: await quadroTag(scopeId),
+      titoli: TITOLI, puoiModificare: Boolean(cap && puoScegliere(cap, scopeId)),
+    };
+  }
+
   router.get('/approvatori', async (req, res) => {
     const scopeId = String(req.query.scopeId || '');
     if (!scopeId) return res.status(400).json({ error: 'parametri_non_validi' });
-    try { res.json(await approvatori(scopeId)); }
+    const id = req.query.discordId ? await identitaDaDiscord(req.query.discordId) : null;
+    try { res.json(await rispostaTag(scopeId, id?.ok ? id.dati.capacita : null)); }
+    catch { res.status(502).json({ error: 'gioco_non_raggiungibile' }); }
+  });
+
+  // I due menu del pannello privato: `ruoli` o `persone` (l'altro resta com'e'),
+  // oppure `predefinito: true`. Stessa regola del sito: tutto il governo.
+  router.post('/approvatori', async (req, res) => {
+    const b = req.body || {};
+    const id = await identitaDaDiscord(b.discordId);
+    if (!id.ok) return errore(res, id);
+    const scopeId = String(b.scopeId || '');
+    if (!/^[a-f0-9]{24}$/.test(scopeId)) return res.status(400).json({ error: 'parametri_non_validi' });
+    if (!puoScegliere(id.dati.capacita, scopeId)) return res.status(403).json({ error: 'non_autorizzato' });
+    const r = await salvaScelta(scopeId, b, id.account);
+    if (!r.ok) return res.status(r.codice).json({ error: r.error });
+    try { res.json(await rispostaTag(scopeId, id.dati.capacita)); }
     catch { res.status(502).json({ error: 'gioco_non_raggiungibile' }); }
   });
 

@@ -376,6 +376,8 @@ function buildRequestsRouter({ requireAuth, risolviIdentita, bloccaScrittureSott
       res.json({
         richieste: righe.map((r) => ({
           ...pubblica(conNomi(r)),
+          // Chi l'ha scritta la puo' correggere finche' aspetta (azioneModifica).
+          mia: r.requested_by === req.identita.id,
           // Solo per le in attesa: posizione e quante sono nella coda della nazione.
           posizione: pos.get(r.id) || null,
           inCoda: pos.has(r.id) ? tot[chiaveCoda(r)] : null,
@@ -421,6 +423,8 @@ function buildRequestsRouter({ requireAuth, risolviIdentita, bloccaScrittureSott
   router.post('/', async (req, res) => rispondi(res, await azioneCrea(req.identita, req.body)));
   router.post('/:id/approve', async (req, res) => rispondi(res, await azioneDecidi(req.identita, req.params.id, 'approved')));
   router.post('/:id/reject', async (req, res) => rispondi(res, await azioneDecidi(req.identita, req.params.id, 'rejected')));
+  // Correggere la propria, finche' aspetta: fino al 2026-12-27 si poteva solo dal bot.
+  router.post('/:id/edit', async (req, res) => rispondi(res, await azioneModifica(req.identita, req.params.id, req.body)));
   router.post('/:id/opened', async (req, res) => rispondi(res, await azioneAperta(req.identita, req.params.id)));
   router.post('/:id/cancel', async (req, res) => rispondi(res, await azioneRitira(req.identita, req.params.id, req.body?.motivo)));
 

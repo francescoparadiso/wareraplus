@@ -504,6 +504,62 @@ async function quadroConfini(countryId) {
   };
 }
 
+/**
+ * ATTIVAZIONI (2026-12-27) — cosa si sta accendendo e cosa si e' acceso in
+ * TUTTE le regioni sorvegliate, cioe' ai confini di ogni nazione
+ * dell'alleanza e non solo ai nostri. Alimenta l'ambito «Alleanza» della mappa
+ * del ministro della difesa (src/private/cruscotto.js).
+ *
+ * Nessuna richiesta al gioco: e' la stessa lettura del giro ogni dieci minuti,
+ * che finora si vedeva solo a fette, una nazione per volta. Una riga per
+ * REGIONE e non per nazione toccata: la stessa base fra Italia e Slovenia e'
+ * una base sola, con due membri accanto.
+ *
+ * `inCorso`: accensioni con l'ora esatta (willBeActiveAt) ancora nel futuro.
+ * `attive`: cosa e' acceso adesso fuori dall'alleanza, per la mappa.
+ */
+async function attivazioniAlleanza(countryId, giorni = 14) {
+  const ora = Date.now();
+  const [reg, paesi] = await Promise.all([regioniMappa(), paesiMappa()]);
+  const ammesse = nazioniAmmesse();
+  const dentro = new Set(ammesse);
+  const noi = paesi.get(countryId);
+  const tocca = new Map();   // regionId → [countryId dei membri che la toccano]
+  for (const cid of ammesse) {
+    for (const id of geografia(reg, cid).confinanti.keys()) {
+      if (!tocca.has(id)) tocca.set(id, []);
+      tocca.get(id).push(cid);
+    }
+  }
+  const inCorso = []; const attive = [];
+  for (const [rid, costruzioni] of _difese) {
+    const ownerId = reg[rid]?.country || null;
+    for (const tipo of TIPI) {
+      if (!(tipo in costruzioni)) continue;
+      const c = statoCostruzione(costruzioni[tipo], ora);
+      const riga = {
+        regionId: rid, nome: reg[rid]?.name || rid, ownerId, tipo, livello: c.livello,
+        relazione: ownerId === countryId ? 'nostra' : relazione(noi, ownerId, paesi),
+        interna: dentro.has(ownerId), tocca: tocca.get(rid) || [],
+      };
+      if (c.stato === 'pending') inCorso.push({ ...riga, attivoDal: c.attivoDal });
+      else if (c.stato === 'active') attive.push({ ...riga, dal: c.dal });
+    }
+  }
+  inCorso.sort((a, b) => (a.attivoDal || 0) - (b.attivoDal || 0));
+
+  const visti = new Map();
+  for (const cid of ammesse) {
+    for (const e of eventiConfini(cid, ora - giorni * 24 * 3600_000, 400)) {
+      const k = `${e.regionId}:${e.tipo}:${e.evento}:${e.at}`;
+      if (!visti.has(k)) visti.set(k, { ...e, relazione: e.ownerId === countryId ? 'nostra' : relazione(noi, e.ownerId, paesi), tocca: [] });
+      visti.get(k).tocca.push(cid);
+    }
+  }
+  const eventi = [...visti.values()].sort((a, b) => b.at - a.at).slice(0, 400);
+  return { alleanza: alleanzaAmmessa().nome || null, ultimoGiro: _stato.ultimoGiro, dal: inizioSorveglianzaConfini(), inCorso, attive, eventi };
+}
+
 // `giro` esportato per le prove a mano (node -e) e per un eventuale
 // "forza un controllo" dell'amministratore: non lo chiama nessun altro.
-module.exports = { initConfini, statoConfini, quadroConfini, relazione, classifica, statoCostruzione, giro };
+module.exports = { initConfini, statoConfini, quadroConfini, attivazioniAlleanza, relazione, classifica, statoCostruzione, giro };

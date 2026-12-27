@@ -154,7 +154,7 @@ const {
 // riga non e' stata verificata prima di scriverlo: vedi la testata di
 // server/donations.js e /health -> donations.fields.
 const {
-  initDonations, pollDonations, readDonations, readDonationsByCountry, readDonationsStatus,
+  initDonations, pollDonations, readDonations, readDonationsByCountry, readTopDonors, readDonationsStatus,
 } = require('./donations');
 // WarEra+ storia delle alleanze (bilaterali fino al 10 giugno 2026, poi a
 // blocco) dal registro eventi del gioco, per la time machine. Vedi il
@@ -3440,6 +3440,21 @@ app.get('/donations-by-country', (req, res) => {
   const out = readDonationsByCountry(req.query.days);
   if (!out) return res.status(404).json({ error: 'donations non disponibile' });
   res.json(out);
+});
+
+// WarEra+ (2026-12-27) — chi dona a una nazione, coi nomi: la dashboard del
+// ministro dell'economia (area riservata). `resolveMovers` e' piu' sotto ma e'
+// una funzione dichiarata: esiste gia' quando arriva la prima richiesta.
+app.get('/top-donors', async (req, res) => {
+  const country = String(req.query.country || '');
+  if (!/^[0-9a-f]{24}$/i.test(country)) return res.status(400).json({ error: 'country' });
+  const out = readTopDonors(country, req.query.days, req.query.limit);
+  if (!out) return res.status(404).json({ error: 'donations non disponibile' });
+  let people = {};
+  try { people = await resolveMovers(out.top.map(r => r[0])); } catch (err) { console.warn('[top-donors] nomi non letti:', err.message); }
+  const users = {};
+  for (const [id] of out.top) if (people[id]) users[id] = [people[id].username, people[id].avatarUrl, people[id].country];
+  res.json({ ...out, users });
 });
 
 // Il tesoro di una nazione giorno per giorno (countryWealth, scatto delle

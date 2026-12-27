@@ -24,7 +24,8 @@ wareraPlus/
 │   │                              li scrive taggando i ministri collegati al tool, e
 │   │                              inoltra i bottoni a plusApi, che decide. Vedi il README.
 │   │                              Lato server: server/plusApi/bot.js (+ notify.js,
-│   │                              requests.js: azioni riusabili). Senza BOT_TOKEN è
+│   │                              requests.js: azioni riusabili; tag.js: CHI si tagga,
+│   │                              scelto dal governo sul sito o nel bot). Senza BOT_TOKEN è
 │   │                              spento e restano i webhook.
 │   ├── warera-cache-server.js  ← server di cache su VPS (Node, systemd) — poll periodico
 │   │                              delle API WarEra al posto dei browser utente
@@ -46,6 +47,7 @@ wareraPlus/
 │   │                              barre giornaliere no. Endpoint: /mu-damage-history.
 │   ├── donations.js         ← NUOVO (2026-11-13) — archivio sqlite delle donazioni
 │   │                          (transactionType 'donation'); /donations?country=&days=.
+│   │                          /top-donors?country=&days=: i primi donatori di una nazione.
 │   │                          Righe {money, buyerId, sellerCountryId|sellerMuId|
 │   │                          sellerPartyId}: buyerId DONA, seller*Id RICEVE (verso del
 │   │                          gioco). Salva gli id grezzi e classifica in lettura.
@@ -1108,13 +1110,30 @@ wareraPlus/
     ├── private/                  ← NUOVO — Area riservata (login Discord + personaggio
     │   │                            verificato). Parla SOLO con warera-plus-api
     │   │                            (server/plusApi/, processo separato, vedi il suo README).
-    │   ├── main.js              ← la vista: profilo a sinistra; a destra PRIMA quello che
-    │   │                          ogni cittadino VEDE (la sua nazione), POI quello che si
-    │   │                          FA, in due sezioni apribili chiuse di partenza:
-    │   │                          "Contratti mercenari" (il tavolo, board.js) e
-    │   │                          "Amministrazione" (admin.js). Una sezione chiusa non
-    │   │                          carica niente; Contratti mostra comunque quante richieste
-    │   │                          aspettano la firma di chi guarda.
+    │   ├── main.js              ← la vista (dal 2026-12-27): schede in alto (Plancia, La mia
+    │   │                          nazione, Operazioni, Contratti, Amministrazione) e il
+    │   │                          profilo in un menu a destra. Una scheda chiusa non carica
+    │   │                          niente; Contratti mostra quante richieste aspettano la firma.
+    │   ├── cruscotto.js         ← NUOVO (2026-12-27) — la PLANCIA: la prima pagina, diversa per
+    │   │                          carica. Qui i dati (letti una volta, tenuti per scena) e la
+    │   │                          scelta della scena; «Guarda da» cambia punto di vista e
+    │   │                          mostra solo scene che chi guarda può già aprire.
+    │   ├── cruscottoScene.js    ← le scene: tutto (presidente), difesa (mappa, linea del tempo
+    │   │                          di bunker e basi, forze, battaglie), economia (tesoro, flussi,
+    │   │                          donatori, petrolio), esteri, interni, comunicazione, comando
+    │   │                          unità, cittadino/congresso.
+    │   ├── cruscottoMappa.js    ← la mappa della plancia: SVG sulla geometria già in memoria
+    │   │                          (`state.baseGeoJSON`), non una seconda MapLibre. Basi e
+    │   │                          bunker accesi, in accensione (anello = quanto manca), spenti;
+    │   │                          la geometria arriva dopo: cruscotto.js ridisegna finché manca.
+    │   ├── pezzi.js             ← mattoni della plancia: numeri, barre, linee, colonne, scelte
+    │   ├── petrolio.js          ← petrolio CONSUMATO all'ora da una nazione a scelta (basi,
+    │   │                          bunker, centri di pacificazione, Eserciti di Stato). È una
+    │   │                          stima dalla formula del gioco (gameConfig.upgradesConfig).
+    │   │                          ⚠️ Le riserve non ci sono: l'inventario di una nazione non è
+    │   │                          pubblico, quindi niente «finisce fra X».
+    │   ├── i18nCruscotto.js     ← dizionario (10 lingue) di plancia e petrolio
+    │   ├── i18nTavolo.js        ← dizionario (10 lingue) della pagina contratti nuova
     │   ├── nazione.js           ← NUOVO — "La mia nazione". Dal 2026-10-15 a SEI SCHEDE
     │   │                          interne sotto una testata fissa (nazione, ora della lettura,
     │   │                          guerre / battaglie / allarmi nuovi): ADESSO (una frase sola
@@ -1170,7 +1189,12 @@ wareraPlus/
     │   ├── operazioniComuni.js  ← numero, stato ricavato, orario e colori di un passo:
     │   │                          condivisi da lavagna e mappa
     │   ├── i18nOperazioni.js    ← dizionario (10 lingue) delle operazioni
-    │   ├── board.js, battles.js ← contratti mercenari (tavolo, battaglie, lista permessi)
+    │   ├── board.js, battles.js ← contratti mercenari in tre pagine: Richieste (per battaglia,
+    │   │                          filtri, si corregge e si ritira sul posto), Chiedi un
+    │   │                          contratto (le battaglie, poi il modulo), Impostazioni (chi
+    │   │                          viene taggato, lista permessi, canali). Stili in
+    │   │                          src/styles/privateTavolo.css; la plancia in
+    │   │                          privateCruscotto.css, il resto in private.css.
     │   └── admin.js, selettori.js, api.js, i18n.js
     ├── panel/                   ← NUOVO
     │   ├── countryPanel.js      ← pannello laterale nazione (+ riepilogo sfere e viste)

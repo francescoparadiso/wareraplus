@@ -26,6 +26,9 @@
 				"ui_wp_language" : "Language",
 				"ui_wp_language_auto" : "Automatic",
 				"ui_wp_menubar" : "WarEra+ menu bar (mouse only)",
+				"ui_wp_nationnames" : "Nation names",
+				"ui_wp_stretchnames" : "Names along the territory",
+				"ui_wp_view_battlebonus" : "Battle bonus (click a battle)",
 				"ui_wp_rotate" : "Rotate views",
 				"ui_wp_rotateminutes" : "Minutes per view",
 				"ui_wp_theme" : "Theme",
@@ -66,6 +69,9 @@
 				"ui_wp_language" : "Lingua",
 				"ui_wp_language_auto" : "Automatica",
 				"ui_wp_menubar" : "Barra menù di WarEra+ (solo mouse)",
+				"ui_wp_nationnames" : "Nomi delle nazioni",
+				"ui_wp_stretchnames" : "Nomi lungo i territori",
+				"ui_wp_view_battlebonus" : "Bonus battaglia (clicca una battaglia)",
 				"ui_wp_rotate" : "Ruota le viste",
 				"ui_wp_rotateminutes" : "Minuti per vista",
 				"ui_wp_theme" : "Tema",
@@ -92,7 +98,7 @@
 			"alliancelabels" : 
 			{
 				"index" : 9,
-				"order" : 109,
+				"order" : 111,
 				"text" : "ui_wp_alliancelabels",
 				"type" : "bool",
 				"value" : true
@@ -108,7 +114,7 @@
 			"apikey" : 
 			{
 				"index" : 12,
-				"order" : 112,
+				"order" : 114,
 				"text" : "ui_wp_apikey",
 				"type" : "textinput",
 				"value" : ""
@@ -135,7 +141,7 @@
 						"value" : "dev"
 					}
 				],
-				"order" : 113,
+				"order" : 115,
 				"text" : "ui_wp_channel",
 				"type" : "combo",
 				"value" : "live"
@@ -227,6 +233,10 @@
 					{
 						"label" : "العربية",
 						"value" : "ar"
+					},
+					{
+						"label" : "हिन्दी",
+						"value" : "hi"
 					}
 				],
 				"order" : 106,
@@ -237,10 +247,18 @@
 			"menubar" : 
 			{
 				"index" : 11,
-				"order" : 111,
+				"order" : 113,
 				"text" : "ui_wp_menubar",
 				"type" : "bool",
 				"value" : false
+			},
+			"nationnames" : 
+			{
+				"index" : 14,
+				"order" : 109,
+				"text" : "ui_wp_nationnames",
+				"type" : "bool",
+				"value" : true
 			},
 			"rotate" : 
 			{
@@ -272,6 +290,14 @@
 				"type" : "color",
 				"value" : "0 0 0"
 			},
+			"stretchnames" : 
+			{
+				"index" : 15,
+				"order" : 110,
+				"text" : "ui_wp_stretchnames",
+				"type" : "bool",
+				"value" : true
+			},
 			"theme" : 
 			{
 				"index" : 5,
@@ -294,7 +320,7 @@
 			"ticker" : 
 			{
 				"index" : 10,
-				"order" : 110,
+				"order" : 112,
 				"text" : "ui_wp_ticker",
 				"type" : "bool",
 				"value" : true
@@ -351,6 +377,10 @@
 					{
 						"label" : "ui_wp_view_funding",
 						"value" : "funding"
+					},
+					{
+						"label" : "ui_wp_view_battlebonus",
+						"value" : "battleBonus"
 					}
 				],
 				"order" : 100,

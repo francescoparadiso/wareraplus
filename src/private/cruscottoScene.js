@@ -1,0 +1,787 @@
+/* ══════════════════════════════════════════════════════════════
+   AREA RISERVATA — le prospettive della plancia
+   ------------------------------------------------------------------
+   Una funzione per carica. Ognuna risponde alla domanda con cui quella
+   persona apre la pagina, e per questo ognuna ha una FIGURA diversa in
+   cima e non la stessa griglia di numeri con altre etichette:
+
+     difesa          la mappa dei confini: cosa si accende, dove, fra quanto
+     economia        il flusso dei soldi: cosa entra nel tesoro e cosa esce
+     esteri          il mondo per relazione, con i soldi che si muovono
+     interni         i cittadini, uno per uno
+     comunicazione   gli articoli, per giorno e per lettori
+     stato           la mappa più sei porte, una per ministero
+     comando         le battaglie dove portare l'unità
+     cittadino       la propria nazione, coi soli dati pubblici
+
+   Ogni scena riceve `k` (vedi cruscotto.js) e restituisce
+   { figura, testa, sezioni }. Non tiene stato: quello che si sceglie
+   (regione, periodo, raggruppamento) sta in `k.st`, i dati arrivano da
+   `k.leggi(chiave, fn)` che dà undefined mentre legge e null se non c'è.
+   Un dato che manca si dice («non disponibile»), mai uno zero.
+   ══════════════════════════════════════════════════════════════ */
+
+import { state } from '../diplomacy/state.js';
+import { countryAnchor } from '../diplomacy/flowGeometry.js';
+import { crT } from './i18nCruscotto.js';
+import { nzT } from './i18nNazione.js';
+import { pvT } from './i18n.js';
+import { leggiAttivazioni, leggiAziendeEstero } from './api.js';
+import { nomeNazione, nomeRegione } from './battles.js';
+import { sezPetrolio } from './petrolio.js';
+import {
+  el, con, legame, num, compatto, conSegno, percento, giorno, quando, relativo,
+  bandiera, paese, persona, segnoDifesa, sezione, vuoto, tabella, barre, legenda, scelta, svg, tela, linea, colonne,
+} from './pezzi.js';
+
+const G = 86400_000;
+const H = 3600_000;
+
+// ═══════════════════════════════════════════════════════════════════
+//  In comune
+// ═══════════════════════════════════════════════════════════════════
+
+/** Il rapporto con chi possiede una regione. Stessa regola del server
+ *  (server/plusApi/confini.js: relazione): alleato = stessa `allianceId`, mai
+ *  il campo `allies`, che è un fossile. */
+function relazione(cid, owner) {
+  if (owner === cid) return 'nostra';
+  const noi = state.nationMap?.get(cid); const loro = state.nationMap?.get(owner);
+  if (!noi || !loro) return 'neutrale';
+  if (noi.enemy === owner) return 'nemico_giurato';
+  if ((noi.warsWith || []).includes(owner)) return 'guerra';
+  if (noi.allianceId && loro.allianceId === noi.allianceId) return 'alleato';
+  if ((noi.defensivePacts || []).includes(owner)) return 'patto';
+  const nap = Date.parse(noi.nonAggressionUntil?.[owner] || '');
+  return Number.isFinite(nap) && nap > Date.now() ? 'nap' : 'neutrale';
+}
+const OSTILE = new Set(['guerra', 'nemico_giurato']);
+const AMICO = new Set(['alleato', 'patto', 'nap', 'nostra']);
+const tono = (rel) => (rel === 'nostra' ? 'nostra' : OSTILE.has(rel) ? 'ostile' : AMICO.has(rel) ? 'amica' : 'neutra');
+const TINTA = { nostra: ['--pv-accent', 0.42], ostile: ['--ins-war', 0.42], amica: ['--cr-amica', 0.26] };
+
+function tintaRelazioni(cid) {
+  const visti = new Map();
+  return (id, owner) => {
+    if (!visti.has(owner)) visti.set(owner, tono(relazione(cid, owner)));
+    const t = TINTA[visti.get(owner)];
+    return t ? { colore: t[0], forza: t[1] } : null;
+  };
+}
+const regioniDi = (cid) => (state.baseGeoJSON?.features || []).filter((f) => f.properties?.countryId === cid).map((f) => f.properties.regionId);
+const nomeDifesa = (tipo, livello) => `${crT(tipo === 'bunker' ? 'lgBunker' : 'lgBase')}${livello ? ` ${livello}` : ''}`;
+const segnoRelazione = (rel) => (rel === 'nostra' ? el('span', 'wp-cr-rel nostra', crT('lgOurs')) : el('span', `wp-cr-rel ${tono(rel)}`, nzT(`rel_${rel}`)));
+const attesa = (v) => vuoto(v === undefined ? crT('loading') : crT('noData'));
+
+/** Titolo e frase in cima. */
+const frase = (titolo, sotto) => [el('h2', 'wp-cr-frase', titolo), sotto && el('p', 'wp-cr-sotto', sotto)];
+
+function sezTesoro(k, H0 = 220) {
+  const g = k.leggi(`tesoro:${k.cid}`, async () => (await import('../nations/api.js')).fetchTreasury(k.cid));
+  if (!g) return sezione('tesoro', crT('sTreasury'), attesa(g));
+  const serie = g.slice(-90).map(([d, v]) => ({ t: Date.parse(`${d}T00:05:00Z`), v: Number(v) })).filter((p) => Number.isFinite(p.v));
+  if (serie.length < 2) return sezione('tesoro', crT('sTreasury'), attesa(null));
+  return sezione('tesoro', crT('sTreasury'), linea(serie, { nome: crT('flTreasury'), H: H0 }));
+}
+
+function sezVoti(k) {
+  const voci = [];
+  const e = k.d?.elezioni;
+  const riga = (nome, quandoTx, vivo, clic) => {
+    const r = con(el(clic ? 'button' : 'div', `wp-cr-voce${vivo ? ' viva' : ''}`), el('span', null, nome), el('span', 'wp-cr-voce-q', quandoTx));
+    if (clic) { r.type = 'button'; r.addEventListener('click', clic); }
+    return r;
+  };
+  const elez = k.d ? null : k.leggi(`elez:${k.cid}`, async () => (await import('../diplomacy/cacheClient.js')).fetchOpenElectionsViaCache());
+  for (const x of (elez || []).filter?.((y) => (y.countryId || y.country) === k.cid) || []) {
+    voci.push(riga(crT(String(x.type).startsWith('congress') ? 'vCong' : 'vPres'), crT('now'), true, () => k.politica()));
+  }
+  for (const x of e?.inCorso || []) voci.push(riga(crT(x.tipo === 'president' ? 'vPres' : 'vCong'), crT('voteOpen', { when: quando(x.fine) }), true, () => k.politica()));
+  if (e?.prossime?.presidente) voci.push(riga(crT('vPres'), relativo(e.prossime.presidente)));
+  if (e?.prossime?.congresso) voci.push(riga(crT('vCong'), relativo(e.prossime.congresso)));
+  const v = k.votazioni();
+  for (const x of (v?.votazioni || []).slice(0, 5)) {
+    const viva = x.stato === 'aperta';
+    voci.push(riga(x.titolo, viva ? crT('voteOpen', { when: quando(x.chiude) }) : `${crT('voteDone')}, ${giorno(x.chiude)}`, viva, () => k.politica(true)));
+  }
+  return sezione('voti', crT('sVotes'), voci.length ? con(el('div', 'wp-cr-voci'), ...voci) : v ? vuoto(crT('votesNone')) : attesa(v));
+}
+
+function sezBattaglie(k) {
+  const lista = k.d?.battaglie || [];
+  if (!lista.length) return sezione('battaglie', crT('sBattles'), vuoto(crT('brNoBattles')));
+  const box = el('div', 'wp-cr-btl-lista');
+  for (const b of lista) {
+    const max = Math.max(1, b.dannoRound?.noi || 0, b.dannoRound?.loro || 0);
+    const lato = (chi, id, d, p) => {
+      const barra = el('i'); barra.style.width = `${((d || 0) / max) * 100}%`;
+      return con(el('div', `wp-cr-lato ${chi}`), paese(id), con(el('div', 'wp-cr-barra-pista'), barra), el('strong', null, num(p ?? 0)), el('span', 'wp-cr-lato-d', compatto(d || 0)));
+    };
+    const r = con(el('div', 'wp-cr-btl'),
+      con(el('div', 'wp-cr-btl-testa'),
+        k.mappaViva ? legame(b.regione, () => k.scegli(b.regioneId), 'wp-cr-btl-nome') : el('strong', 'wp-cr-btl-nome', b.regione),
+        el('span', 'wp-cr-nota', crT('roundsN', { a: b.round?.noi ?? 0, b: b.round?.loro ?? 0, n: b.round?.perVincere ?? 2 }))),
+      lato('noi', k.cid, b.dannoRound?.noi, b.punti?.noi), lato('loro', b.avversario, b.dannoRound?.loro, b.punti?.loro));
+    box.appendChild(r);
+  }
+  return sezione('battaglie', crT('sBattles'), box);
+}
+
+function sezNemici(k) {
+  const lista = k.n?.nemici;
+  if (!lista) return sezione('nemici', crT('sEnemies'), attesa(k.nemiciErrore ? null : undefined));
+  if (!lista.length) return sezione('nemici', crT('sEnemies'), vuoto(nzT('enemiesNone')));
+  const ore = lista.find((n) => n.potenziale?.finestraOre)?.potenziale.finestraOre || 8;
+  const riga = (n, nome) => [
+    { v: nomeNazione(n.id || k.cid) || '', n: nome },
+    { v: n.pillole?.buff ?? -1, n: num(n.pillole?.buff) },
+    { v: n.pillole?.pulito ?? -1, n: num(n.pillole?.pulito) },
+    { v: n.potenziale?.scenari?.adesso?.finestra ?? -1, n: compatto(n.potenziale?.scenari?.adesso?.finestra) },
+    { v: n.osservato?.piccoOra?.d ?? -1, n: compatto(n.osservato?.piccoOra?.d) },
+  ];
+  const righe = lista.map((n) => riga(n, paese(n.id)));
+  if (k.n.noi) righe.push(riga(k.n.noi, con(el('span', 'wp-cr-paese noi'), bandiera(k.cid), el('strong', null, crT('us')))));
+  return sezione('nemici', crT('sEnemies'), tabella(
+    [[crT('cNation')], [crT('cPilled'), 1], [crT('cClean'), 1], [crT('cPot', { h: ore }), 1], [crT('cPeak'), 1]], righe,
+    { onRiga: (i) => k.vaiNazione('fronte', lista[i]?.id || null) }));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Difesa — e la mappa che condivide con «Tutto»
+// ═══════════════════════════════════════════════════════════════════
+
+/** Tutto quello che la mappa dei confini sa, per regione. */
+function teatro(k) {
+  const c = k.d?.confini || {};
+  const alleanza = k.st.ambito === 'alleanza';
+  const att = alleanza ? k.leggi(`att:${k.cid}`, () => leggiAttivazioni(k.lente())) : null;
+  const per = new Map();
+  const di = (id, base) => { if (!per.has(id)) per.set(id, { id, difese: [], ...base }); return per.get(id); };
+
+  for (const [lista, nostra] of [[c.proprie || [], true], [c.confinanti || [], false]]) {
+    for (const r of lista) {
+      const reg = di(r.id, { nome: r.nome, ownerId: nostra ? k.cid : r.ownerId, rel: nostra ? 'nostra' : r.relazione, confinaCon: r.confinaCon || [] });
+      for (const tipo of ['bunker', 'base']) {
+        const x = r.difese?.[tipo];
+        if (x?.livello) reg.difese.push({ tipo, livello: x.livello, stato: x.stato, dal: x.dal, attivoDal: x.attivoDal });
+      }
+    }
+  }
+  if (att) {
+    for (const [lista, stato] of [[att.inCorso, 'pending'], [att.attive, 'active']]) {
+      for (const x of lista) {
+        if (per.has(x.regionId) && !per.get(x.regionId).soloAlleanza) continue;   // già letta, e meglio, dal quadro
+        const reg = di(x.regionId, { nome: x.nome, ownerId: x.ownerId, rel: x.relazione, confinaCon: [], tocca: x.tocca, soloAlleanza: true });
+        reg.difese.push({ tipo: x.tipo, livello: x.livello, stato, dal: x.dal, attivoDal: x.attivoDal });
+      }
+    }
+  }
+  for (const b of k.d?.battaglie || []) {
+    if (b.regioneId) di(b.regioneId, { nome: b.regione, ownerId: null, rel: b.lato === 'defender' ? 'nostra' : 'guerra', confinaCon: [] }).battaglia = b;
+  }
+
+  const accensioni = [];
+  for (const r of per.values()) for (const x of r.difese) if (x.stato === 'pending') accensioni.push({ ...x, regione: r });
+  accensioni.sort((a, b) => (a.attivoDal || 0) - (b.attivoDal || 0));
+  const eventi = (att?.eventi || c.eventi || []).map((e) => ({ ...e, relazione: e.relazione || relazione(k.cid, e.ownerId) }));
+  return { per, accensioni, eventi, dal: att?.dal || c.sorvegliateDal, pendingOre: c.pendingOre || 12, attesa: alleanza && att === undefined, assente: alleanza && att === null };
+}
+
+const frazione = (x, ore) => Math.max(0.02, Math.min(1, 1 - (x.attivoDal - Date.now()) / (ore * H)));
+const restano = (ms) => { const m = Math.max(0, Math.round((ms - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+
+function segniTeatro(k, t) {
+  const segni = [];
+  for (const r of t.per.values()) {
+    const vive = r.difese.filter((x) => x.stato === 'pending' || x.stato === 'active' || (k.st.spente && x.stato === 'disabled'));
+    if (!vive.length && !r.battaglia) continue;
+    const righe = vive.map((x) => `${nomeDifesa(x.tipo, x.livello)}\t${x.stato === 'pending' ? restano(x.attivoDal) : nzT(x.stato === 'active' ? 'df_active' : 'df_disabled')}`);
+    if (r.battaglia) righe.unshift(`${crT('lgBattle')}\t${num(r.battaglia.punti?.noi)} : ${num(r.battaglia.punti?.loro)}`);
+    segni.push({
+      regionId: r.id, nome: `${r.nome}: ${righe.map((x) => x.replace('\t', ' ')).join(', ')}`,
+      tip: `${r.nome}\n${righe.join('\n')}`,
+      pezzi: () => [
+        ...(r.battaglia ? [segnoBattaglia(r.battaglia)] : []),
+        ...vive.map((x) => {
+          const s = el('span', `wp-cr-difesa ${tono(r.rel)} ${x.stato}`);
+          if (x.stato === 'pending') s.style.setProperty('--p', frazione(x, t.pendingOre).toFixed(3));
+          return con(s, segnoDifesa(x.tipo), x.stato === 'pending' ? el('b', null, restano(x.attivoDal)) : null);
+        }),
+      ],
+    });
+  }
+  return segni;
+}
+
+/** L'anello di una battaglia: la fetta è la nostra parte del danno del round. */
+function segnoBattaglia(b) {
+  const noi = b.dannoRound?.noi || 0; const loro = b.dannoRound?.loro || 0;
+  const s = el('span', 'wp-cr-segno-btl');
+  s.style.setProperty('--p', (noi + loro ? noi / (noi + loro) : 0.5).toFixed(3));
+  return s;
+}
+
+function mappaTeatro(k, t) {
+  const proprie = new Set(regioniDi(k.cid));
+  const alleanza = k.st.ambito === 'alleanza';
+  const vicine = (k.d?.confini?.confinanti || []).map((r) => r.id);
+  return k.mappa({
+    tinta: tintaRelazioni(k.cid), proprie, segni: segniTeatro(k, t), archi: [], scelta: k.st.regione,
+    fuoco: alleanza ? [...t.per.values()].filter((r) => r.soloAlleanza || proprie.has(r.id)).map((r) => r.id) : [...proprie, ...vicine],
+  });
+}
+
+function dettaglioRegione(k, t) {
+  const id = k.st.regione;
+  const f = (state.baseGeoJSON?.features || []).find((x) => x.properties?.regionId === id)?.properties;
+  const owner = t.per.get(id)?.ownerId || f?.countryId;
+  const r = t.per.get(id) || { nome: nomeRegione(id), difese: [], confinaCon: [] };
+  const rel = relazione(k.cid, owner);
+  const box = el('div', 'wp-cr-regione');
+  const chiudi = legame('×', () => k.scegli(null), 'wp-cr-x');
+  chiudi.setAttribute('aria-label', pvT('cancel'));
+  con(box, con(el('div', 'wp-cr-regione-testa'), el('h2', 'wp-cr-frase', r.nome || nomeRegione(id) || '?'), chiudi),
+    con(el('p', 'wp-cr-regione-chi'), paese(owner), segnoRelazione(rel)));
+  const voci = r.difese.map((x) => con(el('div', `wp-cr-regione-difesa ${x.stato}`), segnoDifesa(x.tipo), el('span', null, nomeDifesa(x.tipo, x.livello)),
+    el('strong', null, x.stato === 'pending' ? restano(x.attivoDal) : nzT(x.stato === 'active' ? 'df_active' : 'df_disabled')),
+    el('span', 'wp-cr-nota', x.stato === 'pending' ? quando(x.attivoDal) : x.dal ? relativo(x.dal) : '')));
+  con(box, ...voci);
+  if (r.confinaCon?.length) box.appendChild(el('p', 'wp-cr-nota', crT('borders', { r: r.confinaCon.join(', ') })));
+  if (r.tocca?.length) box.appendChild(el('p', 'wp-cr-nota', crT('borders', { r: r.tocca.map(nomeNazione).filter(Boolean).join(', ') })));
+  if (r.battaglia) box.appendChild(el('p', 'wp-cr-sotto', crT('brBattle', { r: r.nome, a: num(r.battaglia.punti?.noi), b: num(r.battaglia.punti?.loro) })));
+  for (const e of t.eventi.filter((x) => x.regionId === id).slice(0, 4)) {
+    box.appendChild(el('p', 'wp-cr-nota', `${nomeDifesa(e.tipo, e.livelloA)} ${nzT(`ev_${e.evento}`)}, ${relativo(e.at)}`));
+  }
+  return box;
+}
+
+/** Due settimane di cambi e le prossime dodici ore, sulla stessa riga. Il
+ *  futuro è una riga vera e non una lista: «fra 3 ore» accanto a «ieri notte»
+ *  dice se qualcuno sta preparando qualcosa. */
+function striscia(k, t) {
+  const box = el('div', 'wp-cr-striscia');
+  box.appendChild(el('h3', 'wp-cr-h3', crT('stripTitle')));
+  box.firstChild.dataset.sec = 'striscia';
+  const da = Date.now() - 14 * G;
+  const eventi = t.eventi.filter((e) => e.at >= da);
+  if (!eventi.length && !t.accensioni.length) {
+    box.appendChild(vuoto(t.dal ? crT('stripEmpty', { when: giorno(t.dal) }) : crT('noData')));
+    return box;
+  }
+  box.appendChild(tela(104, (s, W, HH) => {
+    const ora = Date.now(); const base = HH - 24; const fine = t.pendingOre * H;
+    const xo = Math.round(W * (W < 600 ? 0.62 : 0.74));
+    const xp = (at) => 8 + ((at - da) / (ora - da)) * (xo - 20);
+    const xf = (at) => xo + 12 + (Math.min(fine, at - ora) / fine) * (W - xo - 40);
+    svg('rect', { x: xo, y: 0, width: W - xo, height: base, class: 'wp-cr-futuro' }, s);
+    svg('line', { x1: 0, x2: W, y1: base, y2: base, class: 'wp-cr-asse' }, s);
+    const passo = W < 600 ? 4 : 2;
+    for (let i = 14; i > 0; i -= passo) svg('text', { x: xp(ora - i * G), y: HH - 7, class: 'wp-cr-tacca' }, s, giorno(ora - i * G));
+    for (const h of [4, 8, 12]) if (h <= t.pendingOre) svg('text', { x: xf(ora + h * H), y: HH - 7, class: 'wp-cr-tacca', 'text-anchor': 'middle' }, s, `+${h}h`);
+    svg('line', { x1: xo, x2: xo, y1: 0, y2: base, class: 'wp-cr-ora' }, s);
+    svg('text', { x: xo, y: HH - 7, class: 'wp-cr-tacca wp-cr-ora-t', 'text-anchor': 'middle' }, s, crT('now'));
+    const pile = new Map();
+    const segno = (x, tipo, cls, tip, regionId) => {
+      const cella = Math.round(x / 13); const n = pile.get(cella) || 0; pile.set(cella, n + 1);
+      const g = svg('g', { transform: `translate(${(x - 6).toFixed(1)} ${base - 15 - (n % 6) * 14})`, class: `wp-cr-ev ${cls}${regionId === k.st.regione ? ' scelto' : ''}`, 'data-tip': tip, tabindex: 0, role: 'button', 'aria-label': tip.replace(/[\n\t]/g, ' ') }, s);
+      svg('rect', { x: -1, y: -1, width: 14, height: 14, fill: 'transparent' }, g);
+      svg('path', { d: tipo === 'bunker' ? 'M6 .5 11 2.500v3.700C11 9.200 8.800 11 6 12 3.200 11 1 9.200 1 6.200V2.500z' : 'M6 .5 11.500 7H8.500v4.500h-5V7H.5z' }, g);
+      g.addEventListener('click', () => k.scegli(regionId, true));
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter') k.scegli(regionId, true); });
+    };
+    for (const e of [...eventi].sort((a, b) => a.at - b.at)) {
+      const spento = ['disattivato', 'disattivazione', 'rimosso', 'livello_giu'].includes(e.evento);
+      segno(xp(e.at), e.tipo, `${tono(e.relazione)}${spento ? ' spento' : ''}`,
+        `${e.regionNome}, ${nomeNazione(e.ownerId) || '?'}\n${nomeDifesa(e.tipo, e.livelloA)} ${nzT(`ev_${e.evento}`)}\n${quando(e.at)}`, e.regionId);
+    }
+    for (const x of t.accensioni) {
+      segno(xf(x.attivoDal), x.tipo, `${tono(x.regione.rel)} futuro`, `${x.regione.nome}, ${nomeNazione(x.regione.ownerId) || '?'}\n${nomeDifesa(x.tipo, x.livello)}\t${restano(x.attivoDal)}\n${quando(x.attivoDal)}`, x.regione.id);
+    }
+  }, crT('stripTitle')));
+  return box;
+}
+
+function testaDifesa(k, t) {
+  if (k.st.regione) return [dettaglioRegione(k, t)];
+  // La frase parla dei nostri confini, anche quando la mappa mostra l'alleanza.
+  const minacce = t.accensioni.filter((x) => !AMICO.has(x.regione.rel) && !x.regione.soloAlleanza);
+  const prima = minacce[0];
+  const titolo = !prima ? crT('brQuiet')
+    : minacce.length === 1 ? crT('brPending1', { what: nomeDifesa(prima.tipo, prima.livello), r: prima.regione.nome, when: relativo(prima.attivoDal) })
+      : crT('brPendingN', { n: minacce.length, when: relativo(prima.attivoDal) });
+  const b = (k.d.battaglie || [])[0];
+  const sotto = b ? crT('brBattle', { r: b.regione, a: num(b.punti?.noi), b: num(b.punti?.loro) }) : crT('brNoBattles');
+  return frase(titolo, sotto);
+}
+
+function comandiMappa(k) {
+  const spente = el('label', 'wp-cr-spunta');
+  const c = el('input'); c.type = 'checkbox'; c.checked = Boolean(k.st.spente);
+  c.addEventListener('change', () => k.cambia({ spente: c.checked }));
+  con(spente, c, el('span', null, crT('showOff')));
+  return con(el('div', 'wp-cr-comandi'),
+    scelta([['nostri', crT('scopeOurs')], ['alleanza', crT('scopeAlly')]], k.st.ambito || 'nostri', (v) => k.cambia({ ambito: v, regione: null })), spente);
+}
+const legendaMappa = () => legenda([
+  ['nostra', crT('lgOurs')], ['ostile', crT('lgHostile')], ['amica', crT('lgFriend')], ['neutra', crT('lgNeutral')],
+  [segnoDifesa('bunker'), crT('lgBunker')], [segnoDifesa('base'), crT('lgBase')],
+]);
+
+export function difesa(k) {
+  const t = teatro(k);
+  const righe = t.accensioni.map((x) => [
+    con(el('span', 'wp-cr-paese'), segnoDifesa(x.tipo), el('span', null, nomeDifesa(x.tipo, x.livello))),
+    x.regione.nome, { v: nomeNazione(x.regione.ownerId) || '', n: paese(x.regione.ownerId) }, segnoRelazione(x.regione.rel),
+    { v: x.attivoDal, n: con(el('span'), el('strong', null, restano(x.attivoDal)), el('span', 'wp-cr-nota', ` ${quando(x.attivoDal)}`)) },
+  ]);
+  const accese = sezione('accensioni', crT('sPending'), righe.length
+    ? tabella([[crT('cWork')], [crT('sRegions')], [crT('cNation')], [crT('sRelations')], [crT('sPending'), 1]], righe, { onRiga: (i) => k.scegli(t.accensioni[i].regione.id, true) })
+    : vuoto(t.attesa ? crT('loading') : t.assente ? crT('noData') : crT('pendingNone')), { larga: true });
+
+  const proprie = k.d.confini?.proprie || [];
+  const accesi = proprie.filter((r) => ['active', 'pending'].includes(r.difese?.bunker?.stato));
+  const celle = el('div', 'wp-cr-difese');
+  for (const r of [...proprie].sort((a, b) => Number(accesi.includes(b)) - Number(accesi.includes(a)) || a.nome.localeCompare(b.nome))) {
+    const s = (tipo) => { const x = r.difese?.[tipo]; return con(el('span', `wp-cr-difesa nostra ${x?.livello ? x.stato : 'assente'}`), segnoDifesa(tipo), el('b', null, x?.livello ? String(x.livello) : '')); };
+    con(celle, con(legame('', () => k.scegli(r.id, true), 'wp-cr-difese-r'), el('span', null, r.nome), s('bunker'), s('base')));
+  }
+  const spese = k.d.guerra?.spese?.giorni || [];
+  return {
+    figura: mappaTeatro(k, t), testa: [...testaDifesa(k, t), comandiMappa(k), legendaMappa()], sotto: striscia(k, t),
+    sezioni: [
+      accese, sezBattaglie(k), sezPetrolio(k), sezNemici(k),
+      sezione('difese', crT('sDefences'), celle, { nota: crT('defSummary', { on: accesi.length, n: proprie.length }) }),
+      sezione('spese', crT('sWarSpend'), spese.length ? [colonne(spese.map((g) => ({ t: Date.parse(`${g.giorno}T12:00:00Z`), parti: [g.taglie, g.contratti] })), { nomi: [crT('bounties'), crT('contracts')] }), legenda([['serie-0', crT('bounties')], ['serie-1', crT('contracts')]])] : attesa(null)),
+    ],
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Economia
+// ═══════════════════════════════════════════════════════════════════
+
+/** Le voci del flusso in `gg` giorni. Tasse e sviluppo sono il ritmo di
+ *  ADESSO riportato sul periodo (il gioco non ne tiene lo storico): la nota
+ *  sotto la figura lo dice, e dice quanto non torna. */
+function vociFlusso(k, gg) {
+  const da = Date.now() - gg * G;
+  const don = k.leggi(`don:${k.cid}`, async () => (await import('../nations/api.js')).fetchDonations(k.cid, 30));
+  const tes = k.leggi(`tesoro:${k.cid}`, async () => (await import('../nations/api.js')).fetchTreasury(k.cid));
+  const bon = k.leggi('bonifici', async () => (await import('../battles/moneyTransfers.js')).fetchMoneyTransfers());
+  if (don === undefined || tes === undefined || bon === undefined) return undefined;
+  const giornoDa = new Date(da).toISOString().slice(0, 10);
+  const somma = (righe, i) => righe.reduce((s, r) => s + (Number(r[i]) || 0), 0);
+  const tr = (bon?.transfers || []).filter((x) => x.at >= da);
+  const spese = (k.d.guerra?.spese?.giorni || []).slice(-gg);
+  const ultimi = tes ? tes.slice(-(gg + 1)) : [];
+  return {
+    entra: [
+      ['flIncome', (k.d.paese.rendita?.total || 0) * 24 * gg],
+      ['flDonations', don ? somma(don.daily.filter((r) => r[0] > giornoDa), 1) : null],
+      ['flAid', bon ? tr.filter((x) => x.to === k.cid).reduce((s, x) => s + x.money, 0) : null],
+    ],
+    esce: [
+      ['bounties', spese.reduce((s, g) => s + (g.taglie || 0), 0)],
+      ['contracts', spese.reduce((s, g) => s + (g.contratti || 0), 0)],
+      ['flAidOut', bon ? tr.filter((x) => x.from === k.cid).reduce((s, x) => s + x.money, 0) : null],
+    ],
+    delta: ultimi.length > 1 ? k.d.paese.tesoro - Number(ultimi[0][1]) : null,
+    donatori: don?.treasury?.donors ?? null,
+  };
+}
+
+/** Il flusso: nastri che entrano nel tesoro da sinistra ed escono a destra,
+ *  spessi quanto i soldi. Sotto i 640px i nastri non hanno spazio per i nomi:
+ *  li sostituiscono due elenchi di barre con gli stessi numeri. */
+function flusso(k, f, gg) {
+  const tot = (l) => l.reduce((s, [, v]) => s + (v || 0), 0);
+  const maxT = Math.max(1, tot(f.entra), tot(f.esce));
+  const box = el('div', 'wp-cr-flusso');
+  const alto = 380;
+  box.append(tela(alto, (s, W) => {
+    if (W < 640) return;
+    const sp = 14; const util = alto - 40 - sp * 2; const sc = util / maxT;
+    const bx = W / 2; const bw = 14; const nx = 190;
+    const colonna = (lista, x, verso) => {
+      const h = lista.map(([, v]) => Math.max(v ? 3 : 1, (v || 0) * sc));
+      const totH = h.reduce((a, b) => a + b, 0);
+      // Una voce sottile ha comunque il posto per il suo nome.
+      const posto = h.map((x) => Math.max(x, 40));
+      let y = Math.max(0, (alto - posto.reduce((a, b) => a + b, 0) - sp * (lista.length - 1)) / 2);
+      let yc = (alto - totH) / 2;
+      lista.forEach(([nome, v], i) => {
+        const x0 = verso > 0 ? nx : bx + bw / 2; const x1 = verso > 0 ? bx - bw / 2 : W - nx;
+        const yy = y + (posto[i] - h[i]) / 2;
+        const a = verso > 0 ? yy : yc; const b = verso > 0 ? yc : yy; const m = (x0 + x1) / 2;
+        if (v) {
+          svg('path', {
+            d: `M${x0} ${a}C${m} ${a} ${m} ${b} ${x1} ${b}V${b + h[i]}C${m} ${b + h[i]} ${m} ${a + h[i]} ${x0} ${a + h[i]}Z`,
+            class: `wp-cr-nastro ${verso > 0 ? 'entra' : 'esce'} n${i}`, 'data-tip': `${crT(nome)}\n${num(v)}\n${percento(v / tot(lista))}`,
+          }, s);
+        }
+        const tx = verso > 0 ? nx - 14 : W - nx + 14; const an = verso > 0 ? 'end' : 'start'; const cy = yy + h[i] / 2;
+        svg('text', { x: tx, y: cy - 2, 'text-anchor': an, class: 'wp-cr-flusso-n' }, s, v == null ? '—' : compatto(v));
+        svg('text', { x: tx, y: cy + 15, 'text-anchor': an, class: 'wp-cr-flusso-t' }, s, crT(nome));
+        y += posto[i] + sp; yc += h[i];
+      });
+      return totH;
+    };
+    const a = colonna(f.entra, 0, 1); const b = colonna(f.esce, 0, -1);
+    const hh = Math.max(a, b, 60);
+    svg('rect', { x: bx - bw / 2, y: (alto - hh) / 2 - 8, width: bw, height: hh + 16, rx: 7, class: 'wp-cr-tesoro' }, s);
+  }, crT('flTreasury')));
+  const elenco = (titolo, lista, cls) => con(el('div', `wp-cr-flusso-lista ${cls}`), el('div', 'wp-cr-h4', `${titolo} ${compatto(tot(lista))}`), barre(lista.map(([n, v]) => ({ chi: crT(n), v: v || 0 }))));
+  box.append(con(el('div', 'wp-cr-flusso-stretto'), elenco(crT('flIn'), f.entra, 'entra'), elenco(crT('flOut'), f.esce, 'esce')));
+  const saldo = tot(f.entra) - tot(f.esce);
+  box.append(el('p', 'wp-cr-nota', f.delta == null ? crT('flNoteNo') : crT('flNote', { d: conSegno(f.delta), s: conSegno(saldo), n: gg })));
+  return box;
+}
+
+export function economia(k) {
+  const gg = k.st.giorni || 14;
+  const f = vociFlusso(k, gg);
+  const don = k.leggi(`don:${k.cid}`, async () => (await import('../nations/api.js')).fetchDonations(k.cid, 30));
+  const chi = k.leggi(`top:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=30&limit=20`));
+  const conf = k.leggi('donPaesi', async () => (await import('../nations/api.js')).fetchDonationsByCountry(30));
+  const est = k.leggi(`estero:${k.cid}`, () => leggiAziendeEstero(k.lente()));
+  const totE = f ? f.entra.reduce((s, [, v]) => s + (v || 0), 0) : 0;
+
+  const sez = [sezPetrolio(k), sezTesoro(k)];
+  if (don) {
+    const giorni = don.daily.map((r) => ({ t: Date.parse(`${r[0]}T12:00:00Z`), parti: [r[1] || 0, r[2] || 0] }));
+    sez.push(sezione('donazioni', crT('sDonations'), [colonne(giorni, { nomi: [crT('toTreasury'), crT('toUnits')], H: 220 }), legenda([['serie-0', crT('toTreasury')], ['serie-1', crT('toUnits')]])]));
+  } else sez.push(sezione('donazioni', crT('sDonations'), attesa(don)));
+
+  if (chi?.top?.length) {
+    sez.push(sezione('donatori', crT('sDonors'), barre(chi.top.slice(0, 12).map(([u, t, m, n, at]) => ({
+      chi: persona(chi.users?.[u]?.[1], chi.users?.[u]?.[0]), v: t + m, parti: [t, m],
+      tip: `${chi.users?.[u]?.[0] || '?'}\n${crT('toTreasury')}\t${num(t)}\n${crT('toUnits')}\t${num(m)}\n${relativo(at)}`,
+    }))), { nota: crT('donorsN', { n: num(chi.donors) }) }));
+  } else sez.push(sezione('donatori', crT('sDonors'), attesa(chi === undefined ? undefined : null)));
+  if (don?.byMu?.length) sez.push(sezione('unita', crT('sUnitsRec'), barre(don.byMu.slice(0, 12).map((m) => ({ chi: m.name || '?', v: m.money, tip: `${m.name}\n${num(m.money)}\n${crT('donorsN', { n: num(m.donors) })}`, clic: () => k.unita(m.id) })))));
+
+  if (conf?.countries) {
+    const righe = conf.countries.map(([id, t, u]) => ({ id, att: Number(state.nationMap?.get(id)?.rankings?.countryActivePopulation?.value) || 0, tot: (t || 0) + (u || 0) }))
+      .filter((r) => r.att >= 50 && nomeNazione(r.id)).map((r) => ({ ...r, v: r.tot / r.att })).sort((a, b) => b.v - a.v);
+    const io = righe.findIndex((r) => r.id === k.cid);
+    const mostra = righe.slice(0, 8);
+    if (io >= 8) mostra.push(righe[io]);
+    if (righe.length) {
+      sez.push(sezione('confronto', crT('sCompare'), barre(mostra.map((r) => ({ chi: paese(r.id), v: r.v, noi: r.id === k.cid, tip: `${nomeNazione(r.id)}\n${num(r.tot)}\n${crT('cActive')}\t${num(r.att)}` })), { formato: (v) => compatto(v) }),
+        { nota: io >= 0 ? crT('rankOf', { r: io + 1, n: righe.length }) : null }));
+    }
+  }
+  sez.push(sezPartner(k));
+  const lv = est?.lavoro;
+  if (lv) sez.push(sezione('estero', crT('sAbroad'), [el('p', 'wp-cr-testo', crT('abroadBody', { n: num(est.giocatori?.length), w: compatto(lv.salariGiorno), t: compatto(lv.tasseGiorno) })), legame(crT('seeAll'), () => k.vaiNazione('persone'))]));
+
+  const p = f?.entra[1][1] != null && totE ? percento(f.entra[1][1] / totE) : null;
+  return {
+    figura: f ? flusso(k, f, gg) : f === undefined ? vuoto(crT('loading')) : attesa(null), tipo: 'flusso',
+    testa: [
+      ...frase(f?.delta != null ? crT('brTreasury', { v: compatto(k.d.paese.tesoro), d: conSegno(f.delta), n: gg }) : `${crT('flTreasury')} ${compatto(k.d.paese.tesoro)}`,
+        p && chi?.donors ? crT('brDonors', { p, n: num(chi.donors) }) : null),
+      scelta([[7, crT('days', { n: 7 })], [14, crT('days', { n: 14 })]], gg, (v) => k.cambia({ giorni: v })),
+    ],
+    sezioni: sez,
+  };
+}
+
+function sezPartner(k) {
+  const l = k.d?.bonifici?.quattordici?.partner || [];
+  return sezione('partner', crT('sPartners'), l.length
+    ? [barre(l.map((x) => ({ chi: paese(x.paese), v: x.entrati + x.usciti, parti: [x.entrati, x.usciti], tip: `${nomeNazione(x.paese)}\n${crT('received')}\t${num(x.entrati)}\n${crT('sent')}\t${num(x.usciti)}` }))), legenda([['serie-0', crT('received')], ['serie-1', crT('sent')]])]
+    : vuoto(crT('partnersNone')));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Esteri
+// ═══════════════════════════════════════════════════════════════════
+
+export function esteri(k) {
+  const noi = state.nationMap?.get(k.cid) || {};
+  const guerre = (noi.warsWith || []).filter((id) => nomeNazione(id));
+  const archivio = k.leggi('accordi', async () => {
+    const [{ leggiAccordi }, m] = await Promise.all([import('../accordi/api.js'), import('../diplomacy/accordiNaps.js')]);
+    const l = (await leggiAccordi()).accordi || [];
+    return l.filter((a) => m.accordoInVigore(a)).map((a) => {
+      const A = [...m.nazioniParte(a.parteA)]; const B = [...m.nazioniParte(a.parteB)];
+      return { a, altri: A.includes(k.cid) ? B : B.includes(k.cid) ? A : null };
+    }).filter((x) => x.altri);
+  });
+  const patti = [...(archivio || [])].sort((x, y) => (x.a.fine || Infinity) - (y.a.fine || Infinity));
+  const scade = patti.find((x) => x.a.fine);
+  const centro = countryAnchor(k.cid);
+  const archi = [];
+  for (const x of k.d?.bonifici?.quattordici?.partner || []) {
+    const q = countryAnchor(x.paese);
+    if (!q || !centro) continue;
+    if (x.usciti > 0) archi.push({ da: centro, a: q, valore: x.usciti, colore: '--ins-mixed' });
+    if (x.entrati > 0) archi.push({ da: q, a: centro, valore: x.entrati, colore: '--ins-eco' });
+  }
+  const membri = [...(state.nationMap?.values() || [])].filter((n) => noi.allianceId && n.allianceId === noi.allianceId);
+  const val = (n, c) => Number(n.rankings?.[c]?.value) || 0;
+  const sel = k.st.regione && (state.baseGeoJSON?.features || []).find((f) => f.properties?.regionId === k.st.regione)?.properties.countryId;
+
+  const gruppi = new Map();
+  for (const n of state.nationMap?.values() || []) { const r = relazione(k.cid, n._id); if (r !== 'neutrale' && r !== 'nostra') gruppi.set(r, [...(gruppi.get(r) || []), n._id]); }
+  const rel = el('div', 'wp-cr-relazioni');
+  for (const r of ['nemico_giurato', 'guerra', 'patto', 'nap', 'alleato']) {
+    if (!gruppi.get(r)?.length) continue;
+    con(rel, con(el('div', 'wp-cr-relazione'), segnoRelazione(r), con(el('div', 'wp-cr-gettoni'), ...gruppi.get(r).map((id) => { const b = legame('', () => k.nazione(id), 'wp-cr-gettone'); b.appendChild(paese(id)); return b; }))));
+  }
+  return {
+    figura: k.mappa({ tinta: tintaRelazioni(k.cid), proprie: new Set(regioniDi(k.cid)), segni: [], archi, fuoco: [], scelta: k.st.regione }),
+    testa: [
+      ...(sel ? [con(el('div', 'wp-cr-regione'), con(el('div', 'wp-cr-regione-testa'), el('h2', 'wp-cr-frase', nomeNazione(sel) || '?'), legame('×', () => k.scegli(null), 'wp-cr-x')), con(el('p', 'wp-cr-regione-chi'), bandiera(sel), segnoRelazione(relazione(k.cid, sel))), el('p', 'wp-cr-sotto', `${crT('cWeekDmg')}: ${compatto(val(state.nationMap.get(sel) || {}, 'weeklyCountryDamages'))}`), legame(crT('seeAll'), () => k.nazione(sel)))]
+        : frase(guerre.length ? crT('brWars', { n: guerre.map(nomeNazione).join(', ') }) : crT('brPeace'), archivio ? (scade ? crT('brPacts', { n: patti.length, when: relativo(scade.a.fine) }) : patti.length ? null : crT('brNoPacts')) : null)),
+      legenda([['nostra', crT('lgOurs')], ['ostile', crT('lgHostile')], ['amica', crT('lgFriend')], ['neutra', crT('lgNeutral')]]),
+      archi.length ? el('p', 'wp-cr-nota', crT('arcsNote')) : null,
+    ],
+    sezioni: [
+      sezione('relazioni', crT('sRelations'), rel),
+      sezione('accordi', crT('sPacts'), archivio ? (patti.length ? tabella([[crT('sPacts')], [crT('cNation')], ['', 1]], patti.map(({ a, altri }) => [a.titolo || '—', con(el('span', 'wp-cr-gettoni'), ...altri.slice(0, 4).map(paese), altri.length > 4 ? el('span', 'wp-cr-nota', `+${altri.length - 4}`) : null), { v: a.fine || 9e15, n: a.fine ? relativo(a.fine) : crT('noEnd') }]), { onRiga: () => k.accordi() }) : vuoto(crT('brNoPacts'))) : attesa(archivio), { azione: legame(crT('seeAll'), () => k.accordi()) }),
+      sezPartner(k),
+      membri.length ? sezione('alleanza', state.allianceMap?.get(noi.allianceId)?.name || crT('sAlliance'), tabella([[crT('cNation')], [crT('cActive'), 1], [crT('cWeekDmg'), 1], [crT('flTreasury'), 1]],
+        membri.sort((a, b) => val(b, 'weeklyCountryDamages') - val(a, 'weeklyCountryDamages')).map((n) => [{ v: n.name, n: paese(n._id) }, ...['countryActivePopulation', 'weeklyCountryDamages', 'countryWealth'].map((c) => ({ v: val(n, c), n: compatto(val(n, c)) }))]), { onRiga: (i) => k.nazione(membri[i]._id) })) : null,
+    ],
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Interni
+// ═══════════════════════════════════════════════════════════════════
+
+const BUILD_LEVEL = 20;      // la stessa soglia di src/mu/playstyle.js
+const MAX_PUNTI = 1500;
+const stileDi = (u) => (!(u.pr > 0) && (u.lv || 0) < BUILD_LEVEL ? 'leveling' : u.ps === 'war' || u.ps === 'eco' ? u.ps : 'mixed');
+const COLORE_STILE = { war: '--ins-war', eco: '--ins-eco', mixed: '--ins-mixed', leveling: '--ins-neutral' };
+
+/** I cittadini, un punto per uno. Raggruppati come si chiede; dentro il gruppo
+ *  chi ha giocato da poco sta davanti, e si vede quanto un gruppo è vivo. */
+function folla(k, gente, per) {
+  const gruppi = per === 'livello'
+    ? [[0, 19], [20, 29], [30, 39], [40, 49], [50, 999]].map(([a, b]) => [b > 900 ? `${a}+` : `${a || 1}–${b}`, (u) => (u.lv || 0) >= a && (u.lv || 0) <= b])
+    : per === 'danno'
+      ? [[crT('fNone'), (u) => !(u.wk > 0)], ['< 1M', (u) => u.wk > 0 && u.wk < 1e6], ['1–10M', (u) => u.wk >= 1e6 && u.wk < 1e7], ['> 10M', (u) => u.wk >= 1e7]]
+      : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s]);
+  const liste = gruppi.map(([nome, fn]) => [nome, gente.filter(fn).sort((a, b) => (b.seen || 0) - (a.seen || 0))]);
+  const larga = Math.min(1392, window.innerWidth - 48);
+  const _pesi = liste.map(([, l]) => Math.sqrt(l.length) + 3); const _tot = _pesi.reduce((a, b) => a + b, 0);
+  // Il passo più grande con cui il gruppo più fitto sta in 260px: pochi
+  // cittadini fanno punti grandi, molti fanno punti piccoli.
+  const alt = (P) => Math.max(...liste.map(([, l], i) => Math.ceil(l.length / Math.max(1, Math.floor((larga * _pesi[i] / _tot - 24) / P))) * P));
+  let P = 26; while (P > 5 && alt(P) > 260) P -= 0.5;
+  return tela(Math.round(alt(P) + 70), (s, W, HH) => {
+    const ora = Date.now();
+    // Una colonna per gruppo, larga in proporzione alla radice dei membri: i
+    // gruppi piccoli restano leggibili e quelli grandi non escono in basso.
+    const pesi = _pesi; const tot = _tot;
+    let x = 0;
+    liste.forEach(([nome, l], i) => {
+      const w = (W * pesi[i]) / tot; const util = Math.max(P, w - 24);
+      const righe = Math.floor((HH - 56) / P); const col = Math.max(1, Math.floor(util / P));
+      const passo = l.length > righe * col ? Math.sqrt((util * (HH - 56)) / l.length) : P;
+      const c = Math.max(1, Math.floor(util / passo));
+      svg('text', { x: x + 2, y: 18, class: 'wp-cr-flusso-n' }, s, num(l.length));
+      svg('text', { x: x + 2, y: 36, class: 'wp-cr-flusso-t' }, s, nome);
+      l.forEach((u, j) => {
+        const eta = (ora - (u.seen || 0)) / G;
+        svg('circle', {
+          cx: (x + passo / 2 + (j % c) * passo).toFixed(1), cy: (54 + Math.floor(j / c) * passo).toFixed(1),
+          r: (passo * (0.18 + 0.27 * Math.min(1, (u.lv || 1) / 55))).toFixed(1),
+          style: `fill:var(${COLORE_STILE[stileDi(u)]});opacity:${eta < 1 ? 1 : eta < 2 ? 0.6 : 0.3}`,
+          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}\n${relativo(u.seen)}`,
+        }, s);
+      });
+      x += w;
+    });
+  }, crT('p_interni'));
+}
+
+export function interni(k) {
+  const cit = k.leggi(`cit:${k.cid}`, async () => (await import('../nations/api.js')).fetchCountryCitizens(k.cid));
+  const mov = k.leggi(`mov:${k.cid}`, () => k.cache(`/citizen-moves?countryId=${k.cid}&days=30`));
+  const tutti = cit?.rows || [];
+  const gente = [...tutti].sort((a, b) => (b.seen || 0) - (a.seen || 0)).slice(0, MAX_PUNTI);
+  const per = k.st.per || 'stile';
+  const oggi = tutti.filter((u) => Date.now() - (u.seen || 0) < G).length;
+  const movim = (titolo, l, campo) => con(el('div', 'wp-cr-mov'), el('div', 'wp-cr-h4', `${titolo} (${l.length})`),
+    l.length ? con(el('div', 'wp-cr-voci'), ...l.slice(0, 10).map((m) => con(el('div', 'wp-cr-voce'), con(el('span', 'wp-cr-paese'), persona(m.avatarUrl, m.username), el('span', 'wp-cr-nota', m.level ? `${nzT('lv')}${m.level}` : '')), con(el('span', 'wp-cr-voce-q'), paese(m[campo]), el('span', 'wp-cr-nota', relativo(m.at))))))
+      : vuoto(crT('movesNone', { d: 30 })));
+  const reg = k.d.confini?.proprie || [];
+  return {
+    tipo: 'folla',
+    figura: gente.length ? folla(k, gente, per) : attesa(cit === undefined ? undefined : null),
+    testa: [
+      ...frase(cit ? crT('brPeople', { n: num(tutti.length), a: num(oggi) }) : crT('p_interni'), mov ? crT('brMoves', { d: 30, a: mov.arrivals.length, b: mov.departures.length }) : null),
+      scelta([['stile', crT('gStyle')], ['livello', crT('gLevel')], ['danno', crT('gFight')]], per, (v) => k.cambia({ per: v })),
+      el('p', 'wp-cr-nota', `${crT('dotNote')}${tutti.length > gente.length ? ` ${nzT('shownOf').replace('{n}', num(gente.length)).replace('{tot}', num(tutti.length))}` : ''}`),
+    ],
+    sezioni: [
+      sezione('movimenti', crT('sMoves'), mov ? con(el('div', 'wp-cr-due'), movim(crT('arrivals'), mov.arrivals, 'from'), movim(crT('departures'), mov.departures, 'to')) : attesa(mov), { larga: true }),
+      sezione('regioni', crT('sRegions'), tabella([[crT('sRegions')], [crT('cDev'), 1], [crT('cResist'), 1]], reg.map((r) => [r.nome, { v: r.sviluppo, n: num(r.sviluppo) }, { v: r.resistenzaMax ? r.resistenza / r.resistenzaMax : 0, n: r.resistenzaMax ? percento(r.resistenza / r.resistenzaMax) : '—' }]))),
+      sezVoti(k),
+    ],
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Comunicazione
+// ═══════════════════════════════════════════════════════════════════
+
+function costellazione(k, art) {
+  return tela(340, (s, W, HH) => {
+    const B = 24; const da = Date.now() - 30 * G; const maxV = Math.max(10, ...art.map((a) => a.views || 0));
+    // Radice: un articolo da duemila letture non deve schiacciare gli altri.
+    const y = (v) => 14 + (1 - Math.sqrt(v / maxV)) * (HH - B - 34); const x = (t) => 24 + ((t - da) / (30 * G)) * (W - 90);
+    for (const v of [0, 0.1, 0.4, 1].map((q) => Math.round(maxV * q))) {
+      svg('line', { x1: 0, x2: W - 50, y1: y(v), y2: y(v), class: 'wp-cr-asse' }, s);
+      svg('text', { x: W - 44, y: y(v) + 4, class: 'wp-cr-tacca' }, s, compatto(v));
+    }
+    for (let i = 28; i >= 0; i -= W < 640 ? 14 : 7) svg('text', { x: x(Date.now() - i * G), y: HH - 4, class: 'wp-cr-tacca', 'text-anchor': 'middle' }, s, giorno(Date.now() - i * G));
+    const top = [...art].sort((a, b) => b.views - a.views).slice(0, W < 640 ? 1 : 3);
+    const scritti = [];
+    for (const a of [...art].sort((p, q) => (q.likes || 0) - (p.likes || 0))) {
+      const cx = x(a.pub); const cy = y(a.views || 0); const r = 4 + Math.sqrt(a.likes || 0) * 1.7;
+      svg('line', { x1: cx, x2: cx, y1: cy, y2: y(0), class: 'wp-cr-gambo' }, s);
+      const c = svg('circle', { cx, cy, r, class: 'wp-cr-stella', tabindex: 0, role: 'button', 'aria-label': a.title, 'data-tip': `${a.title}\n${k.autore(a)}, ${giorno(a.pub)}\n${crT('views')}\t${num(a.views)}\n${crT('likes')}\t${num(a.likes)}\n${crT('comments')}\t${num(a.comments)}` }, s);
+      c.addEventListener('click', () => k.articolo(a.id));
+      c.addEventListener('keydown', (e) => { if (e.key === 'Enter') k.articolo(a.id); });
+      if (top.includes(a)) {
+        const fine = cx > W * 0.6; const t = a.title.length > 38 ? `${a.title.slice(0, 36)}…` : a.title;
+        const x0 = fine ? cx - r - 7 - t.length * 7 : cx + r + 7; const qui = [x0, x0 + t.length * 7, cy];
+        if (scritti.some((z) => z[0] < qui[1] && qui[0] < z[1] && Math.abs(z[2] - cy) < 17)) continue;
+        scritti.push(qui);
+        svg('text', { x: cx + (fine ? -r - 7 : r + 7), y: cy + 4, class: 'wp-cr-flusso-t', 'text-anchor': fine ? 'end' : 'start' }, s, t);
+      }
+    }
+  }, crT('p_comunicazione'));
+}
+
+/** Tutti gli articoli del mese: il server ne dà 60 a pagina. */
+const leggiArt = (k) => k.leggi(`art:${k.cid}`, async () => {
+  const tutto = await k.cache(`/articles?country=${k.cid}&days=30&limit=60`);
+  while (tutto.items.length < Math.min(tutto.total, 300)) {
+    const p = await k.cache(`/articles?country=${k.cid}&days=30&limit=60&offset=${tutto.items.length}`);
+    if (!p.items.length) break;
+    tutto.items.push(...p.items); Object.assign(tutto.users, p.users);
+  }
+  return tutto;
+});
+function sezLetti(k, art) {
+  return sezione('letti', crT('sMostRead'), art ? (art.items.length ? tabella([[crT('articlesN')], [crT('views'), 1], [crT('likes'), 1], [crT('comments'), 1]],
+    [...art.items].sort((a, b) => b.views - a.views).slice(0, 8).map((a) => [{ v: a.title, n: con(el('span', 'wp-cr-art'), el('span', null, a.title), el('span', 'wp-cr-nota', `${k.autore(a)}, ${relativo(a.pub)}`)) }, { v: a.views, n: num(a.views) }, { v: a.likes, n: num(a.likes) }, { v: a.comments, n: num(a.comments) }]),
+    { onRiga: (i) => k.articolo([...art.items].sort((a, b) => b.views - a.views)[i].id) }) : vuoto(crT('brNoArticles'))) : attesa(art));
+}
+
+export function comunicazione(k) {
+  const art = leggiArt(k);
+  k.autore = (a) => art?.users?.[a.author]?.[0] || '?';
+  const l = art?.items || [];
+  const letture = l.reduce((s, a) => s + (a.views || 0), 0);
+  const primo = [...l].sort((a, b) => b.views - a.views)[0];
+  const autori = new Map();
+  for (const a of l) { const x = autori.get(a.author) || { n: 0, v: 0, a }; x.n++; x.v += a.views || 0; autori.set(a.author, x); }
+  return {
+    tipo: 'stelle',
+    figura: l.length ? costellazione(k, l) : attesa(art === undefined ? undefined : null),
+    testa: [
+      ...frase(art ? (l.length ? crT('brArticles', { n: num(l.length), v: num(letture) }) : crT('brNoArticles')) : crT('p_comunicazione'), primo ? crT('brBest', { t: primo.title, v: num(primo.views) }) : null),
+      legame(crT('writeOne'), () => k.scrivi(), 'wp-pv-btn wp-pv-btn-primary'),
+      el('p', 'wp-cr-nota', crT('artNote')),
+    ],
+    sezioni: [
+      sezLetti(k, art),
+      sezione('autori', crT('sAuthors'), autori.size ? barre([...autori.values()].sort((a, b) => b.v - a.v).slice(0, 10).map((x) => ({ chi: persona(art.users?.[x.a.author]?.[1], k.autore(x.a)), v: x.v, tip: `${k.autore(x.a)}\n${crT('articlesN')}\t${num(x.n)}\n${crT('views')}\t${num(x.v)}` })), { formato: num }) : attesa(art)),
+      sezVoti(k),
+    ],
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Tutto — presidente, vice, consiglieri
+// ═══════════════════════════════════════════════════════════════════
+
+function porte(k, t) {
+  const d = k.d; const art = leggiArt(k);
+  const attesaFirma = k.contrattiInAttesa();
+  const minacce = t.accensioni.filter((x) => !AMICO.has(x.regione.rel)).length;
+  const min = (carica) => (d.governo?.cariche || []).find((c) => c.carica === carica)?.persona?.nome || null;
+  const porta = (nome, valore, testo, clic, chi, cls = '') => con(legame('', clic, `wp-cr-porta ${cls}`), el('span', 'wp-cr-porta-n', nome), el('strong', null, valore), el('span', 'wp-cr-porta-t', testo), chi ? el('span', 'wp-cr-nota', chi) : null);
+  return con(el('div', 'wp-cr-porte'),
+    porta(crT('p_difesa'), num(minacce), crT('sPending').toLocaleLowerCase(), () => k.vaiPros('difesa'), min('minOfDefense'), 'difesa'),
+    porta(crT('p_economia'), compatto(d.paese.tesoro), `${conSegno(d.storico?.tesoro7g != null ? d.paese.tesoro - d.storico.tesoro7g : d.variazioni?.tesoro?.delta)}`, () => k.vaiPros('economia'), min('minOfEconomy'), 'economia'),
+    porta(crT('p_esteri'), num((state.nationMap?.get(k.cid)?.warsWith || []).length), nzT('rel_guerra'), () => k.vaiPros('esteri'), min('minOfForeignAffairs'), 'esteri'),
+    porta(crT('p_interni'), num(d.paese.popolazioneAttiva?.valore), crT('cActive').toLocaleLowerCase(), () => k.vaiPros('interni'), min('minOfInterior'), 'interni'),
+    porta(crT('p_comunicazione'), art ? num(art.items.length) : '…', crT('articlesN').toLocaleLowerCase(), () => k.vaiPros('comunicazione'), min('minOfCommunication'), 'comunicazione'),
+    porta(crT('contracts'), num(attesaFirma || 0), nzT('secWaiting'), () => k.vaiScheda('contratti'), null, attesaFirma ? 'viva' : ''));
+}
+
+function sezDecisioni(k) {
+  const voci = [];
+  const v = (testo, n, clic) => { if (!n) return; const b = con(el('button', 'wp-cr-voce viva'), el('span', null, testo), el('strong', null, num(n))); b.type = 'button'; b.addEventListener('click', clic); voci.push(b); };
+  v(crT('decContracts'), k.contrattiInAttesa(), () => k.vaiScheda('contratti'));
+  v(crT('decAlerts'), k.allarmi(), () => k.vaiPros('difesa'));
+  v(crT('decVotes'), (k.votazioni()?.votazioni || []).filter((x) => x.stato === 'aperta').length, () => k.politica(true));
+  return sezione('decisioni', crT('sDecide'), voci.length ? con(el('div', 'wp-cr-voci'), ...voci) : vuoto(crT('decNone')));
+}
+
+export function stato(k) {
+  const t = teatro(k);
+  return {
+    figura: mappaTeatro(k, t), testa: [...testaDifesa(k, t), comandiMappa(k), legendaMappa()], sotto: porte(k, t),
+    sezioni: [sezDecisioni(k), sezVoti(k), sezTesoro(k), sezBattaglie(k), sezNemici(k)],
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Comando di un'unità
+// ═══════════════════════════════════════════════════════════════════
+
+export function comando(k) {
+  const tav = k.tavolo(); tav.precarica();
+  const lista = tav.battaglie(); const mie = (tav.richieste() || []).filter((r) => k.ruoli.capacita?.chiedePer?.includes(r.muId));
+  const unita = k.ruoli.derivati?.muNome || crT('p_comando');
+  const grezze = k.leggi('battaglieVive', async () => new Map((await (await import('./api.js')).battaglieInCorso()).map((b) => [b._id, b.defender?.region || b.attacker?.region])));
+  const chiedi = (b) => { tav.chiediPer(b.id); k.vaiScheda('contratti'); };
+  const prima = (lista || []).find((b) => b.taglia != null);
+  const segni = (lista || []).map((b) => ({ b, r: grezze?.get(b.id) })).filter((x) => x.r).map(({ b, r }) => ({
+    regionId: r, nome: b.regione || b.etichetta,
+    tip: `${b.regione || ''}\n${b.parti.map((p) => `${p.nome}\t${compatto(p.danno)}`).join('\n')}${b.taglia != null ? `\n${crT('cPaid')}\t${num(b.taglia)}` : ''}`,
+    pezzi: () => { const s = el('span', 'wp-cr-segno-btl'); const tot = b.parti.reduce((q, p) => q + p.danno, 0); s.style.setProperty('--p', (tot ? b.parti[0].danno / tot : 0.5).toFixed(3)); return [s]; },
+    battaglia: b,
+  }));
+  const sel = segni.find((s) => s.regionId === k.st.regione)?.battaglia;
+  return {
+    figura: k.mappa({ tinta: k.cid ? tintaRelazioni(k.cid) : () => null, proprie: new Set(regioniDi(k.cid)), segni, archi: [], fuoco: [], scelta: k.st.regione }),
+    testa: [...frase(lista ? crT('brUnit', { n: num(lista.length), u: unita }) : crT('loading'), sel ? sel.etichetta : prima ? crT('brUnitBest', { r: prima.regione || prima.etichetta, v: num(prima.taglia) }) : null),
+      sel || prima ? legame(crT('askContract'), () => chiedi(sel || prima), 'wp-pv-btn wp-pv-btn-primary') : null],
+    sezioni: [
+      sezione('dove', crT('sWhere'), lista ? (lista.length ? tabella([[crT('cBattle')], [crT('sRelations')], [crT('cDamage'), 1], [crT('cPaid'), 1], ['']], lista.slice(0, 14).map((b) => [
+        b.regione || b.etichetta, con(el('span', 'wp-cr-gettoni'), ...b.parti.map((p) => paese(p.countryId))), { v: b.danno, n: compatto(b.danno) }, { v: b.taglia ?? -1, n: num(b.taglia) },
+        el('span', 'wp-cr-legame', crT('askContract'))]), { onRiga: (i) => chiedi(lista[i]) }) : vuoto(pvT('noBattlesFor'))) : attesa(tav.errore() ? null : undefined), { larga: true }),
+      sezione('mie', crT('sMine'), mie.some((r) => ['pending', 'approved'].includes(r.status)) ? con(el('div', 'wp-cr-voci'), ...mie.filter((r) => ['pending', 'approved'].includes(r.status)).slice(0, 8).map((r) => con(el('div', 'wp-cr-voce'), el('span', null, r.battleLabel || '?'), el('span', 'wp-cr-voce-q', `${compatto(r.minDamage)}, ${pvT(`st${r.status[0].toUpperCase()}${r.status.slice(1)}`)}`)))) : vuoto(crT('mineNone')), { azione: legame(crT('seeAll'), () => { tav.vaiAlTavolo(); k.vaiScheda('contratti'); }) }),
+      k.cid ? sezVoti(k) : null,
+    ],
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Cittadino: soli dati pubblici
+// ═══════════════════════════════════════════════════════════════════
+
+export function cittadino(k) {
+  const n = state.nationMap?.get(k.cid);
+  const art = leggiArt(k);
+  k.autore = (a) => art?.users?.[a.author]?.[0] || '?';
+  const guerre = (n?.warsWith || []).filter((id) => nomeNazione(id));
+  const mie = regioniDi(k.cid);
+  return {
+    figura: k.mappa({ tinta: tintaRelazioni(k.cid), proprie: new Set(mie), segni: [], archi: [], fuoco: mie, scelta: k.st.regione }),
+    testa: [...frase(n?.name || crT('p_cittadino'), guerre.length ? crT('brWars', { n: guerre.map(nomeNazione).join(', ') }) : crT('brPeace')),
+      legenda([['nostra', crT('lgOurs')], ['ostile', crT('lgHostile')], ['amica', crT('lgFriend')], ['neutra', crT('lgNeutral')]]),
+      legame(crT('seeAll'), () => k.nazione(k.cid))],
+    sezioni: [sezVoti(k), sezTesoro(k), sezLetti(k, art)],
+  };
+}

@@ -522,6 +522,17 @@ CREATE TABLE IF NOT EXISTS bot_board (
   UNIQUE (country_id, battle_id)
 );
 
+-- Chi si tagga quando un contratto aspetta una decisione (tag.js). Una riga
+-- per nazione che ha SCELTO; chi non ce l'ha usa il predefinito (i soli
+-- ministri della difesa). Due elenchi JSON: titoli di governo e [{id, nome}].
+CREATE TABLE IF NOT EXISTS tag_scelta (
+  country_id TEXT    PRIMARY KEY,
+  ruoli      TEXT    NOT NULL,
+  persone    TEXT    NOT NULL,
+  updated_by INTEGER REFERENCES account(id) ON DELETE SET NULL,
+  updated_at INTEGER NOT NULL
+);
+
 -- Gli avvisi in attesa che il bot li ritiri. Stesso testo che andrebbe sul
 -- webhook, piu' il tipo e la richiesta, cosi' il bot sa che carta aggiornare.
 -- Si pota da sola (notify.js): un bot spento per giorni non deve far
@@ -1878,6 +1889,7 @@ function dbStatus() {
     inAttesa: one("SELECT COUNT(*) AS n FROM request WHERE status = 'pending'"),
     webhook: one('SELECT COUNT(*) AS n FROM webhook'),
     canaliBot: one('SELECT COUNT(*) AS n FROM bot_channel'),
+    sceltaTag: one('SELECT COUNT(*) AS n FROM tag_scelta'),
     boardBot: one('SELECT COUNT(*) AS n FROM bot_board'),
     eventiBot: one('SELECT COUNT(*) AS n FROM bot_event'),
     sessioniAttive: one(`SELECT COUNT(*) AS n FROM session WHERE expires_at > ${Date.now()}`),
