@@ -44,8 +44,8 @@
    ══════════════════════════════════════════════════════════════ */
 
 export const ARTICLE = {
-  url: '',      // https://app.warera.io/article/<id>
-  until: '',    // ISO con fuso: '2026-12-28T18:00:00+01:00'
+  url: 'https://app.warera.io/article/6b313efe896098a6379ff8b2',      // https://app.warera.io/article/<id>
+  until: '2026-12-28T17:50:00+01:00',    // ISO con fuso: '2026-12-28T18:00:00+01:00'
   title: 'WarEra+ v2.0 - A completely new look',
 };
 
