@@ -188,7 +188,7 @@ export function svg(tag, attrs, padre, testo) {
  */
 export function tela(H, disegna, etichetta) {
   const box = el('div', 'wp-cr-graf');
-  box.style.minHeight = `${H}px`;
+  if (typeof H === 'number') box.style.minHeight = `${H}px`;
   let W = 0;
   const oss = new ResizeObserver(() => {
     if (!box.isConnected) return;

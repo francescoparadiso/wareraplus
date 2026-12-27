@@ -303,8 +303,15 @@ function striscia(k, t) {
 
 function testaDifesa(k, t) {
   if (k.st.regione) return [dettaglioRegione(k, t)];
-  // La frase parla dei nostri confini, anche quando la mappa mostra l'alleanza.
-  const minacce = t.accensioni.filter((x) => !AMICO.has(x.regione.rel) && !x.regione.soloAlleanza);
+  if (k.st.ambito === 'alleanza' && !t.attesa) {
+    // Il server non ha (ancora) le costruzioni dell'alleanza: lo si dice, o il
+    // pulsante sembra rotto (la mappa resta sui nostri confini).
+    if (t.assente) return frase(crT('brAllyNone'), crT('brAllyNoneSub'));
+    const ostili = t.accensioni.filter((x) => !AMICO.has(x.regione.rel)).length;
+    if (!t.accensioni.length) return frase(crT('brAllyQuiet'), '');
+    return frase(crT('brAllyN', { n: t.accensioni.length, when: relativo(t.accensioni[0].attivoDal) }), crT('brAllySplit', { a: ostili, b: t.accensioni.length - ostili }));
+  }
+  const minacce = t.accensioni.filter((x) => !AMICO.has(x.regione.rel));
   const prima = minacce[0];
   const titolo = !prima ? crT('brQuiet')
     : minacce.length === 1 ? crT('brPending1', { what: nomeDifesa(prima.tipo, prima.livello), r: prima.regione.nome, when: relativo(prima.attivoDal) })
@@ -559,42 +566,64 @@ const COLORE_STILE = { war: '--ins-war', eco: '--ins-eco', mixed: '--ins-mixed',
 
 /** I cittadini, un punto per uno. Raggruppati come si chiede; dentro il gruppo
  *  chi ha giocato da poco sta davanti, e si vede quanto un gruppo è vivo. */
-function folla(k, gente, per) {
+function folla(k, gente, per, tutti, dona) {
   const gruppi = per === 'livello'
     ? [[0, 19], [20, 29], [30, 39], [40, 49], [50, 999]].map(([a, b]) => [b > 900 ? `${a}+` : `${a || 1}–${b}`, (u) => (u.lv || 0) >= a && (u.lv || 0) <= b])
     : per === 'danno'
       ? [[crT('fNone'), (u) => !(u.wk > 0)], ['< 1M', (u) => u.wk > 0 && u.wk < 1e6], ['1–10M', (u) => u.wk >= 1e6 && u.wk < 1e7], ['> 10M', (u) => u.wk >= 1e7]]
       : ['war', 'eco', 'mixed', 'leveling'].map((s) => [crT(`st${s[0].toUpperCase()}${s.slice(1)}`), (u) => stileDi(u) === s]);
   const liste = gruppi.map(([nome, fn]) => [nome, gente.filter(fn).sort((a, b) => (b.seen || 0) - (a.seen || 0))]);
-  const larga = Math.min(1392, window.innerWidth - 48);
-  const _pesi = liste.map(([, l]) => Math.sqrt(l.length) + 3); const _tot = _pesi.reduce((a, b) => a + b, 0);
-  // Il passo più grande con cui il gruppo più fitto sta in 260px: pochi
-  // cittadini fanno punti grandi, molti fanno punti piccoli.
-  const alt = (P) => Math.max(...liste.map(([, l], i) => Math.ceil(l.length / Math.max(1, Math.floor((larga * _pesi[i] / _tot - 24) / P))) * P));
-  let P = 26; while (P > 5 && alt(P) > 260) P -= 0.5;
-  return tela(Math.round(alt(P) + 70), (s, W, HH) => {
-    const ora = Date.now();
-    // Una colonna per gruppo, larga in proporzione alla radice dei membri: i
-    // gruppi piccoli restano leggibili e quelli grandi non escono in basso.
-    const pesi = _pesi; const tot = _tot;
-    let x = 0;
+  // Quanto mette ogni gruppo: su TUTTI i cittadini, anche quelli senza punto.
+  const somma = (l, fn) => l.reduce((a, u) => a + (fn(u) || 0), 0);
+  const donato = (u) => dona?.get(u.id) || 0;
+  const apporti = gruppi.map(([, fn]) => { const l = tutti.filter(fn); return { n: l.length, dmg: somma(l, (u) => u.wk), don: somma(l, donato) }; });
+  const totDmg = somma(apporti, (a) => a.dmg); const totDon = somma(apporti, (a) => a.don);
+  // Dove sta ogni gruppo. Su schermo largo una colonna per gruppo, larga in
+  // proporzione alla radice dei membri; su telefono uno sotto l'altro, perché
+  // quattro colonne lì si scrivono addosso. Il passo è il più grande che sta
+  // nell'altezza: pochi cittadini fanno punti grandi, molti fanno punti piccoli.
+  const disponi = (W) => {
+    const conta = liste.map(([, l]) => l.length);
+    if (W < 640) {
+      const righe = (P) => conta.map((n) => Math.ceil(n / Math.floor(W / P)));
+      let P = 20; while (P > 5 && righe(P).reduce((a, b) => a + b, 0) * P > 420) P -= 0.5;
+      let y = 0;
+      const posti = righe(P).map((r) => { const q = { x: 0, y, w: W, P, base: y + 50 + r * P }; y = q.base + 76; return q; });
+      return { posti, H: y };
+    }
+    const pesi = conta.map((n) => Math.sqrt(n) + 3); const tot = pesi.reduce((a, b) => a + b, 0);
+    const w = pesi.map((p) => (W * p) / tot - 24);
+    const alt = (P) => Math.max(...conta.map((n, i) => Math.ceil(n / Math.max(1, Math.floor(w[i] / P))) * P));
+    let P = 26; while (P > 5 && alt(P) > 260) P -= 0.5;
+    const base = 58 + alt(P); let x = 0;
+    return { posti: w.map((q) => { const o = { x, y: 0, w: q, P, base }; x += q + 24; return o; }), H: base + (dona ? 110 : 58) };
+  };
+  return tela((W) => Math.round(disponi(W).H), (s, W) => {
+    const ora = Date.now(); const stretto = W < 640;
+    const { posti } = disponi(W);
     liste.forEach(([nome, l], i) => {
-      const w = (W * pesi[i]) / tot; const util = Math.max(P, w - 24);
-      const righe = Math.floor((HH - 56) / P); const col = Math.max(1, Math.floor(util / P));
-      const passo = l.length > righe * col ? Math.sqrt((util * (HH - 56)) / l.length) : P;
-      const c = Math.max(1, Math.floor(util / passo));
-      svg('text', { x: x + 2, y: 18, class: 'wp-cr-flusso-n' }, s, num(l.length));
-      svg('text', { x: x + 2, y: 36, class: 'wp-cr-flusso-t' }, s, nome);
+      const { x, y, w, P, base } = posti[i];
+      const c = Math.max(1, Math.floor(w / P));
+      svg('text', { x: x + 2, y: y + 18, class: 'wp-cr-flusso-n' }, s, num(l.length));
+      svg('text', { x: x + 2, y: y + 36, class: 'wp-cr-flusso-t' }, s, nome);
       l.forEach((u, j) => {
         const eta = (ora - (u.seen || 0)) / G;
         svg('circle', {
-          cx: (x + passo / 2 + (j % c) * passo).toFixed(1), cy: (54 + Math.floor(j / c) * passo).toFixed(1),
-          r: (passo * (0.18 + 0.27 * Math.min(1, (u.lv || 1) / 55))).toFixed(1),
+          cx: (x + P / 2 + (j % c) * P).toFixed(1), cy: (y + 46 + P / 2 + Math.floor(j / c) * P).toFixed(1),
+          r: (P * (0.18 + 0.27 * Math.min(1, (u.lv || 1) / 55))).toFixed(1),
           style: `fill:var(${COLORE_STILE[stileDi(u)]});opacity:${eta < 1 ? 1 : eta < 2 ? 0.6 : 0.3}`,
-          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}\n${relativo(u.seen)}`,
+          'data-tip': `${u.u}\n${nzT('lv')}${u.lv ?? '?'}\t${crT(`st${stileDi(u)[0].toUpperCase()}${stileDi(u).slice(1)}`)}\n${crT('cWeekDmg')}\t${compatto(u.wk || 0)}${dona ? `\n${crT('apDonLong')}\t${compatto(donato(u))}` : ''}\n${relativo(u.seen)}`,
         }, s);
       });
-      x += w;
+      const a = apporti[i];
+      svg('line', { x1: x + 2, x2: x + w, y1: base + 2, y2: base + 2, class: 'wp-cr-asse' }, s);
+      const riga = (px, py, valore, totale, che, titolo) => {
+        const tip = `${nome}\n${titolo}\t${num(Math.round(valore))}\n${crT('apEach')}\t${compatto(a.n ? valore / a.n : 0)}`;
+        svg('text', { x: px, y: py, class: 'wp-cr-flusso-n', 'data-tip': tip }, s, compatto(valore));
+        svg('text', { x: px, y: py + 18, class: 'wp-cr-flusso-t', 'data-tip': tip }, s, `${che} ${percento(totale ? valore / totale : 0)}`);
+      };
+      riga(x + 2, base + 26, a.dmg, totDmg, crT('apDmg'), crT('cWeekDmg'));
+      if (dona) riga(stretto ? W / 2 : x + 2, stretto ? base + 26 : base + 78, a.don, totDon, crT('apDon'), crT('apDonLong'));
     });
   }, crT('p_interni'));
 }
@@ -602,6 +631,10 @@ function folla(k, gente, per) {
 export function interni(k) {
   const cit = k.leggi(`cit:${k.cid}`, async () => (await import('../nations/api.js')).fetchCountryCitizens(k.cid));
   const mov = k.leggi(`mov:${k.cid}`, () => k.cache(`/citizen-moves?countryId=${k.cid}&days=30`));
+  // Chi ha donato quanto (tesoro + unità di qui): un server non aggiornato
+  // risponde 404, e sotto i gruppi resta il solo danno.
+  const don = k.leggi(`don:${k.cid}`, () => k.cache(`/top-donors?country=${k.cid}&days=30&limit=2000&names=0`));
+  const dona = don?.top ? new Map(don.top.map(([id, t, m]) => [id, t + m])) : null;
   const tutti = cit?.rows || [];
   const gente = [...tutti].sort((a, b) => (b.seen || 0) - (a.seen || 0)).slice(0, MAX_PUNTI);
   const per = k.st.per || 'stile';
@@ -612,11 +645,12 @@ export function interni(k) {
   const reg = k.d.confini?.proprie || [];
   return {
     tipo: 'folla',
-    figura: gente.length ? folla(k, gente, per) : attesa(cit === undefined ? undefined : null),
+    figura: gente.length ? folla(k, gente, per, tutti, dona) : attesa(cit === undefined ? undefined : null),
     testa: [
       ...frase(cit ? crT('brPeople', { n: num(tutti.length), a: num(oggi) }) : crT('p_interni'), mov ? crT('brMoves', { d: 30, a: mov.arrivals.length, b: mov.departures.length }) : null),
       scelta([['stile', crT('gStyle')], ['livello', crT('gLevel')], ['danno', crT('gFight')]], per, (v) => k.cambia({ per: v })),
       el('p', 'wp-cr-nota', `${crT('dotNote')}${tutti.length > gente.length ? ` ${nzT('shownOf').replace('{n}', num(gente.length)).replace('{tot}', num(tutti.length))}` : ''}`),
+      el('p', 'wp-cr-nota', crT(don === null ? 'apNoteNo' : 'apNote')),
     ],
     sezioni: [
       sezione('movimenti', crT('sMoves'), mov ? con(el('div', 'wp-cr-due'), movim(crT('arrivals'), mov.arrivals, 'from'), movim(crT('departures'), mov.departures, 'to')) : attesa(mov), { larga: true }),

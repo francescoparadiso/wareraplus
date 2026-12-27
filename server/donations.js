@@ -280,7 +280,7 @@ function readDonations(countryId, days = 30) {
 function readTopDonors(countryId, days = 30, limit = 25) {
   if (!db) return null;
   days = Math.max(1, Math.min(400, Math.floor(Number(days)) || 30));
-  limit = Math.max(1, Math.min(100, Math.floor(Number(limit)) || 25));
+  limit = Math.max(1, Math.min(2000, Math.floor(Number(limit)) || 25));
   const key = `top|${countryId}|${days}|${limit}`;
   const hit = _cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.json;

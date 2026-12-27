@@ -342,8 +342,12 @@ async function fotografa(v) {
     const recenti = [...elezioni]
       .filter((e) => e.status === 'finished')
       .sort((a, b) => Date.parse(b.votesStartAt || 0) - Date.parse(a.votesStartAt || 0));
-    for (const tipo of ['congress', 'president']) {
-      const e = recenti.find((x) => x.type === tipo);
+    // WarEra+ (2026-12-11): dal 6 dicembre il congresso si elegge a liste
+    // (`congressList`, stesso campo `party` in ogni candidato). Cercando solo
+    // 'congress' si pescava l'elezione di novembre e chi è stato eletto dopo
+    // finiva "senza partito" (11 su 14 in Italia). Vale il più recente dei due.
+    for (const tipi of [['congress', 'congressList'], ['president']]) {
+      const e = recenti.find((x) => tipi.includes(x.type));
       for (const c of e?.candidates || []) {
         if (c.user && c.party && !partitoDi.has(c.user)) partitoDi.set(c.user, c.party);
       }

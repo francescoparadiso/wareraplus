@@ -3448,8 +3448,12 @@ app.get('/donations-by-country', (req, res) => {
 app.get('/top-donors', async (req, res) => {
   const country = String(req.query.country || '');
   if (!/^[0-9a-f]{24}$/i.test(country)) return res.status(400).json({ error: 'country' });
-  const out = readTopDonors(country, req.query.days, req.query.limit);
+  // names=0: solo id e somme, anche di tutti i donatori (l'apporto dei gruppi di
+  // cittadini nella plancia). Coi nomi ci si ferma a 100: vanno chiesti al gioco.
+  const nomi = req.query.names !== '0';
+  const out = readTopDonors(country, req.query.days, nomi ? Math.min(100, Number(req.query.limit) || 25) : req.query.limit);
   if (!out) return res.status(404).json({ error: 'donations non disponibile' });
+  if (!nomi) return res.json(out);
   let people = {};
   try { people = await resolveMovers(out.top.map(r => r[0])); } catch (err) { console.warn('[top-donors] nomi non letti:', err.message); }
   const users = {};

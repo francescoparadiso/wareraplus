@@ -18,10 +18,11 @@
    tema, misura): da fermo costa zero.
 
    ── LA ROTELLA ─────────────────────────────────────────────────────
-   La mappa sta dentro una pagina che scorre: la rotella ingrandisce solo
-   con Ctrl (come il pizzico del trackpad, che arriva così), altrimenti
-   chi scende verso le tabelle resterebbe impigliato qui. Per tutto il
-   resto ci sono i tre bottoni e il trascinamento.
+   Col mouse sulla mappa la rotella ingrandisce, come sulla mappa vera
+   (prima serviva Ctrl: nessuno lo indovinava). La mappa però sta dentro
+   una pagina che scorre, quindi la rotella resta alla pagina in due casi:
+   se la pagina stava già scorrendo quando la mappa è passata sotto al
+   mouse, e quando il mondo è già tutto fuori (o tutto dentro).
 
    ⚠️ Il punto di una regione è `regionAnchor` (geometria), non
    `state.regionData[id].position`: vedi mappaOperazione.js.
@@ -32,6 +33,7 @@ import { regionAnchor } from '../diplomacy/regionGraph.js';
 import { arc } from '../diplomacy/flowGeometry.js';
 
 const MONDO = 1000;                       // lato del mondo in unità di progetto
+const MASSIMO = 120;                      // ingrandimento più forte
 const X = (lng) => ((lng + 180) / 360) * MONDO;
 const Y = (lat) => {
   const l = Math.max(-84, Math.min(84, lat));
@@ -137,9 +139,12 @@ export function creaMappa({ onScegli, testi }) {
     if (!punti.length) { vista.x = W / 2 - vista.k * MONDO / 2; vista.y = H / 2 - vista.k * (y0 + y1) / 2; }
   }
 
+  /** Più fuori di così resterebbe solo il vuoto attorno al mondo. */
+  const minimo = () => W / MONDO;
+
   function zoom(f, cx, cy) {
     if (!vista) return;
-    const k = Math.max(0.5, Math.min(120, vista.k * f));
+    const k = Math.max(minimo(), Math.min(MASSIMO, vista.k * f));
     const r = k / vista.k;
     vista = { k, x: cx - (cx - vista.x) * r, y: cy - (cy - vista.y) * r };
     mossaAMano = true;
@@ -184,11 +189,25 @@ export function creaMappa({ onScegli, testi }) {
   };
   tela.addEventListener('pointerup', lascia);
   tela.addEventListener('pointercancel', lascia);
+  let scorsa = 0; let ingrandita = 0;
+  const segnaScorsa = () => { scorsa = performance.now(); };
+  document.addEventListener('scroll', segnaScorsa, { capture: true, passive: true });
   nodo.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey && !e.metaKey) return;
+    if (!vista || !e.deltaY) return;
+    const ora = performance.now();
+    const pizzico = e.ctrlKey || e.metaKey;
+    if (!pizzico) {
+      if (ora - scorsa < 250) return;
+      // In fondo alla corsa la rotella torna alla pagina, ma non nello stesso
+      // gesto: la pagina salterebbe mentre si sta ancora rimpicciolendo.
+      const finita = e.deltaY > 0 ? vista.k <= minimo() * 1.001 : vista.k >= MASSIMO * 0.999;
+      if (finita && ora - ingrandita > 400) return;
+    }
     e.preventDefault();
+    ingrandita = ora;
+    const passo = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? H : 1);
     const r = tela.getBoundingClientRect();
-    zoom(Math.exp(-e.deltaY * 0.004), e.clientX - r.left, e.clientY - r.top);
+    zoom(Math.exp(-Math.max(-240, Math.min(240, passo)) * (pizzico ? 0.004 : 0.002)), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
 
   // ── Disegno ────────────────────────────────────────────────────────
@@ -359,6 +378,6 @@ export function creaMappa({ onScegli, testi }) {
       vista.y = H / 2 - Y(dove[1]) * vista.k;
       chiedi();
     },
-    distruggi() { misura.disconnect(); tema.disconnect(); tela.width = tela.height = 1; nodo.remove(); },
+    distruggi() { misura.disconnect(); tema.disconnect(); document.removeEventListener('scroll', segnaScorsa, { capture: true }); tela.width = tela.height = 1; nodo.remove(); },
   };
 }

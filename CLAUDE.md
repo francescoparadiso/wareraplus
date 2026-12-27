@@ -829,7 +829,8 @@ La **plancia** dell'area riservata (`src/private/cruscotto*.js`, `petrolio.js`, 
 2026-12-27) è la prima pagina, diversa per carica: il presidente vede tutto, la difesa la
 mappa di bunker e basi in accensione, l'economia tesoro e donazioni, e così gli altri.
 Dipende da DUE redeploy: **warera-plus-api** (`/nazione/attivazioni` per la mappa, `/tag`)
-e **cache-server** (`/top-donors`, i primi donatori); senza, la sezione dice che il dato non
+e **cache-server** (`/top-donors`: i primi donatori, e con `names=0` le donazioni sotto i gruppi di cittadini
+della scena Interni); senza, la sezione dice che il dato non
 c'è e il resto funziona. Tre cose da sapere:
 
 - le scene non danno permessi: mostrano ciò che la persona può già aprire, e «Guarda da»
