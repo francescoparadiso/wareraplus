@@ -2674,7 +2674,7 @@ body.light-theme .wp-ship-tip {
    - cariche di governo e badge proxy a 9px.
    ══════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
-  #wp-panel-resize-handle { display: none; }
+  .wp-panel-resize-handle { display: none; }
   .wp-panel-pin { min-width: 36px; min-height: 36px; }
   .wp-watch-row { min-height: 36px; }
   .wp-gov-member-role { font-size: 10.5px; }

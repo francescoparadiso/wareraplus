@@ -31,6 +31,7 @@ import { t } from '../shared/i18n.js';
 import { fuoriPortata } from './timeMachineDay.js';
 import { tmT } from './timeMachineI18n.js';
 import { mountBlocs, renderBlocs, resetBlocs } from './timeMachineBlocs.js';
+import { attachPanelHandle } from '../panel/panelResize.js';
 
 const TOP = 20;
 const BATTLES_TOP = 8;
@@ -62,6 +63,7 @@ export function ensurePanel(handlers) {
   _el.className = 'wp-panel';
   _el.setAttribute('aria-label', 'Time machine');
   _el.innerHTML = `
+    <div class="wp-panel-resize-handle" aria-hidden="true"></div>
     <button type="button" class="wp-panel-close" data-tm-close>✕</button>
     <div class="wp-tm-main">
       <div class="wp-tm-title">Time machine</div>
@@ -78,6 +80,7 @@ export function ensurePanel(handlers) {
     <div class="wp-tm-nation" hidden></div>
     <a class="wp-tm-credit" href="${NETTRIX_URL}" target="_blank" rel="noopener"><span></span> <strong>Nettrix</strong> ↗</a>`;
   document.body.appendChild(_el);
+  attachPanelHandle(_el.querySelector('.wp-panel-resize-handle'));
   mountBlocs(_el.querySelector('.wp-tm-blocs'), { onBloc: _on.onBloc, onNation: _on.onFocus, onGoTo: _on.onGoTo, onRefresh: _on.onRefresh });
   _list = _el.querySelector('.wp-tm-list');
   _body = _el.querySelector('.wp-tm-nation');

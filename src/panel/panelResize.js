@@ -8,6 +8,8 @@
    pannello stesso sia da shell.css per traslare i controlli in alto
    a destra (toggle Current/Original, tema, lingua) quando il pannello
    è aperto — vedi regola `body.wp-panel-open #wp-top-controls`.
+   Dal 2026-12-27 la stessa maniglia sta anche sul pannello della time
+   machine (attachPanelHandle): larghezza e memoria sono una sola.
    ══════════════════════════════════════════════════════════════ */
 
 const MIN_WIDTH = 300;
@@ -44,6 +46,33 @@ export function initPanelResize() {
 
   _currentWidth = _loadSavedWidth();
   _applyWidth(_currentWidth);
+  attachPanelHandle(handle);
+
+  // Se la finestra si restringe (es. rotazione mobile), rientra nei
+  // limiti invece di lasciare il pannello più largo della viewport.
+  // Anche un semplice ridimensionamento della finestra (senza toccare
+  // la maniglia) cambia la larghezza reale disponibile per il grafico
+  // parlamento, quindi va ri-renderizzato anche qui (debounced, per non
+  // ricalcolare ad ogni singolo pixel durante il resize della finestra).
+  let resizeDebounce = null;
+  window.addEventListener('resize', () => {
+    const clamped = _clamp(_currentWidth);
+    if (clamped !== _currentWidth) {
+      _currentWidth = clamped;
+      _applyWidth(_currentWidth);
+    }
+    clearTimeout(resizeDebounce);
+    resizeDebounce = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('wareraplus:panel-resized'));
+    }, 200);
+  });
+}
+
+/** Fa di `handle` (figlio diretto del pannello) la sua maniglia. */
+export function attachPanelHandle(handle) {
+  // Il pannello scorre e la maniglia, che sta dentro, scorrerebbe via con lui.
+  const panel = handle.parentElement;
+  panel.addEventListener('scroll', () => { handle.style.top = `${panel.scrollTop}px`; }, { passive: true });
 
   let dragging = false;
   let startX = 0;
@@ -86,25 +115,6 @@ export function initPanelResize() {
   };
 
   handle.addEventListener('pointerdown', onPointerDown);
-
-  // Se la finestra si restringe (es. rotazione mobile), rientra nei
-  // limiti invece di lasciare il pannello più largo della viewport.
-  // Anche un semplice ridimensionamento della finestra (senza toccare
-  // la maniglia) cambia la larghezza reale disponibile per il grafico
-  // parlamento, quindi va ri-renderizzato anche qui (debounced, per non
-  // ricalcolare ad ogni singolo pixel durante il resize della finestra).
-  let resizeDebounce = null;
-  window.addEventListener('resize', () => {
-    const clamped = _clamp(_currentWidth);
-    if (clamped !== _currentWidth) {
-      _currentWidth = clamped;
-      _applyWidth(_currentWidth);
-    }
-    clearTimeout(resizeDebounce);
-    resizeDebounce = setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('wareraplus:panel-resized'));
-    }, 200);
-  });
 }
 
 export function getPanelWidth() {

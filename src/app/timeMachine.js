@@ -183,7 +183,10 @@ async function _open(initialTs) {
   map.on('mousemove', TM_LYR_FILL, _onHover);
   map.on('mouseleave', TM_LYR_FILL, _hideTip);
   document.addEventListener('keydown', _onKeydown);
-  window.addEventListener('resize', _drawTrack);
+  // La traccia cambia larghezza con la finestra, col pannello aperto o chiuso e mentre lo si allarga.
+  _trackSize ||= new ResizeObserver(() => _drawTrack());
+  _trackSize.observe(_ui.past);
+  window.addEventListener('wareraplus:panel-resized', _onPanelResized);
 
   loadAllianceHistory().then(ok => { if (ok && session === _session) { _applyRelations(); _side(); } });
   if (selected && state.nationMap.has(selected)) _setFocus(selected);
@@ -222,7 +225,8 @@ function _close({ restore = true } = {}) {
   map.off('mousemove', TM_LYR_FILL, _onHover);
   map.off('mouseleave', TM_LYR_FILL, _hideTip);
   document.removeEventListener('keydown', _onKeydown);
-  window.removeEventListener('resize', _drawTrack);
+  _trackSize.disconnect();
+  window.removeEventListener('wareraplus:panel-resized', _onPanelResized);
 
   state.timeMachineActive = false;
   state.timeMachineRender = state.timeMachineExit = state.timeMachineSelect = null;
@@ -705,6 +709,10 @@ function _turnClock(d, moving) {
 /** Le barre sotto il cursore: quante regioni sono passate di mano ogni
  *  giorno. Dicono dove vale la pena andare a guardare. Due copie: quella
  *  accesa si scopre col cursore (CSS, --p), senza ridisegnare niente. */
+let _trackSize = null;
+/** Il grafico delle alleanze si misura sul pannello. */
+const _onPanelResized = () => { if (_active && historyRange() && panelIsOpen()) _side(); };
+
 function _drawTrack() {
   const days = eventsPerDay(), range = historyRange();
   if (!_active || !days || !range) return;

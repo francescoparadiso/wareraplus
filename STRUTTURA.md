@@ -1197,7 +1197,7 @@ wareraPlus/
     │   ├── nationFlag.js        ← bandiera/codice ISO di una nazione, condivisi dai
     │   │                          due pannelli (erano privati in countryPanel.js)
     │   ├── parliamentChart.js   ← grafico emiciclo nel pannello (nativo, indipendente da src/political/)
-    │   └── panelResize.js       ← drag per ridimensionare il pannello
+    │   └── panelResize.js       ← drag per ridimensionare il pannello (nazione e time machine)
     ├── news/                    ← NUOVO (2026-12-26) — la sezione News, cinque schede
     │   ├── main.js              ← schede e link (?section=news&tab=…&day=&article=&draft=&paper=)
     │   ├── digest.js            ← Giornale: l'edizione del giorno, anche come articolo

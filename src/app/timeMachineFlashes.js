@@ -121,7 +121,7 @@ let _note = null, _noteOff = 0;
 function note(text, color) {
   const bar = document.getElementById('wp-tm-bar');
   if (!bar) return;
-  if (!_note) { _note = document.createElement('div'); _note.className = 'wp-tm-note'; _note.dir = 'auto'; }
+  if (!_note) { _note = document.createElement('div'); _note.className = 'wp-tm-event'; _note.dir = 'auto'; }
   if (_note.parentNode !== bar) bar.append(_note);
   _note.textContent = text;
   _note.style.setProperty('--c', color);
