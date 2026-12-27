@@ -34,7 +34,20 @@
    ne vede fino a tre insieme, dal più recente.
 
    Per rivederlo a mano: aggiungi ?whatsnew=1 all'indirizzo.
+
+   ── L'ARTICOLO DELLA VERSIONE ──────────────────────────────────────
+   `ARTICLE` mette in cima al riquadro il link all'articolo, fino a
+   `until` (di solito 24 ore dalla pubblicazione). In quella finestra il
+   riquadro torna UNA volta anche a chi aveva già chiuso le novità: senza,
+   chi è passato prima dell'articolo non lo saprebbe mai. Scaduto, sparisce
+   da solo: non serve un altro deploy. `url` vuoto = spento.
    ══════════════════════════════════════════════════════════════ */
+
+export const ARTICLE = {
+  url: '',      // https://app.warera.io/article/<id>
+  until: '',    // ISO con fuso: '2026-12-28T18:00:00+01:00'
+  title: 'WarEra+ v2.0 - A completely new look',
+};
 
 export const CHANGELOG = [
   {

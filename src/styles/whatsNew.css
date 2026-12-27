@@ -98,6 +98,25 @@ body.light-theme .wp-wn {
   padding: 4px 20px 12px;
   min-height: 0;
 }
+/* L'articolo della versione: solo nelle ore in cui è vivo (ARTICLE in changelog.js). */
+.wp-wn-art {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 2px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--wn-border);
+  border-radius: 10px;
+  background: var(--wn-surface);
+  color: var(--wn-text);
+  text-decoration: none;
+}
+.wp-wn-art small { display: block; font-size: 12px; color: var(--wn-dim); }
+.wp-wn-art b { display: block; font-size: 14.5px; line-height: 1.35; }
+.wp-wn-art em { flex: none; font-style: normal; font-size: 13px; font-weight: 700; color: var(--wn-improved); }
+.wp-wn-art:hover { border-color: var(--wn-improved); }
+.wp-wn-art:focus-visible { outline: 2px solid var(--wn-accent); outline-offset: 2px; }
 .wp-wn-entry + .wp-wn-entry {
   margin-top: 18px;
   padding-top: 16px;
