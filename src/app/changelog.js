@@ -51,6 +51,32 @@ export const ARTICLE = {
 
 export const CHANGELOG = [
   {
+    id: '2026-12-28',
+    title: { en: 'Battle pace, and the light map', it: 'Il ritmo della battaglia e la mappa chiara' },
+    items: [
+      {
+        tag: 'improved',
+        en: 'Battle panel: the pace is back. Damage per minute for each side, who is widening the wall, who is coming back and how soon they would pass.',
+        it: 'Pannello battaglia: è tornato il ritmo. Danno al minuto di ogni lato, chi sta allargando il muro, chi sta recuperando e fra quanto passerebbe avanti.',
+      },
+      {
+        tag: 'improved',
+        en: 'Battle panel: the wall percentages now show two decimals.',
+        it: 'Pannello battaglia: le percentuali del muro ora hanno due decimali.',
+      },
+      {
+        tag: 'improved',
+        en: 'Light theme: nation names on the map are written in an antique italic.',
+        it: 'Tema chiaro: i nomi delle nazioni sulla mappa sono scritti in un corsivo antico.',
+      },
+      {
+        tag: 'new',
+        en: 'News: the latest article by the creator of WarEra+ is always at the top.',
+        it: 'News: in cima c’è sempre l’ultimo articolo di chi fa WarEra+.',
+      },
+    ],
+  },
+  {
     id: '2026-12-27',
     title: { en: 'WarEra+ 2.0', it: 'WarEra+ 2.0' },
     items: [

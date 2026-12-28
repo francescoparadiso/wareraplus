@@ -28,6 +28,16 @@ body.light-theme #wp-news-root {
 .wp-nw-tabs button:hover { color: var(--nw-ink); }
 .wp-nw-tabs button.active { color: var(--nw-ink); border-color: var(--nw-acc); }
 
+/* L'ultimo articolo di chi fa il tool: sempre in cima (main.js). */
+.wp-nw-mine { display: flex; align-items: center; gap: 14px; margin-block-end: 18px; padding: 10px 14px; border: 1px solid var(--nw-line); border-inline-start: 3px solid var(--nw-acc); border-radius: 8px; background: var(--nw-card); color: inherit; text-decoration: none; }
+.wp-nw-mine[hidden] { display: none; }
+.wp-nw-mine:hover { background: var(--nw-hover); }
+.wp-nw-mine img { inline-size: 76px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; flex: none; }
+.wp-nw-mine span { display: grid; gap: 4px; min-width: 0; }
+.wp-nw-mine small { display: flex; flex-wrap: wrap; gap: 8px; font: 700 12px/1.2 var(--nw-ui); color: var(--nw-acc); }
+.wp-nw-mine time { font-weight: 400; color: var(--nw-dim); }
+.wp-nw-mine b { font: 700 17px/1.3 var(--nw-serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
 .wp-nw :is(button, a, input, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--nw-acc); outline-offset: 2px; }
 .wp-nw-btn { appearance: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--nw-line); background: var(--nw-card); color: var(--nw-ink); border-radius: 8px; padding: 8px 12px; font: 600 13px/1.1 var(--nw-ui); cursor: pointer; text-decoration: none; }
 .wp-nw-btn:hover { background: var(--nw-hover); border-color: var(--nw-dim); }
