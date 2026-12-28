@@ -9,14 +9,19 @@ import { sideColor } from './sideColors.js';
 import { animationsOn } from '../shared/motion.js';
 
 // WarEra+: sul tema chiaro ("mappa antica", palette seppia) i nomi
-// nazione passano a un serif d'ispirazione classica (Cinzel, caricato in
-// index.html) invece del monospace tecnico usato ovunque — solo qui,
-// solo quando state.theme === 'light'.
+// nazione passano ai caratteri Fell del Seicento in corsivo (IM Fell English,
+// caricato in index.html) invece del monospace tecnico usato ovunque — solo
+// qui e in territoryNames.js, solo quando state.theme === 'light', senza
+// contorno. Ha un peso solo: un 700 lo impasterebbe.
 function _nationLabelFont(fontSizePx) {
   return state.theme === 'light'
-    ? `700 ${fontSizePx}px "Cinzel", Georgia, serif`
+    ? `italic ${fontSizePx}px "IM Fell English", Georgia, serif`
     : `bold ${fontSizePx}px "JetBrains Mono", monospace`;
 }
+
+// Nessun elemento della pagina usa quel carattere: quando arriva dalla rete le
+// larghezze misurate prima sono di un altro.
+document.fonts?.addEventListener?.('loadingdone', () => invalidateLabelCache());
 
 // ==================== FLAG CACHE ====================
 // WarEra+ perf (mobile): quello che finisce in flagImageCache NON è
@@ -413,7 +418,8 @@ export function drawLabels() {
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 3;
     ctx.fillStyle = textColor;
-    m.lines.forEach((line, i) => ctx.strokeText(line, pt.x, textY + i * m.lineH));
+    // WarEra+: sul tema chiaro il nome non ha contorno (numeri e % sì).
+    if (state.theme !== 'light') m.lines.forEach((line, i) => ctx.strokeText(line, pt.x, textY + i * m.lineH));
     m.lines.forEach((line, i) => ctx.fillText(line, pt.x, textY + i * m.lineH));
 
     // WarEra+: il numero della vista sotto il nome, stessa etichetta e stesso

@@ -187,9 +187,14 @@ body.light-theme .wp-bp-wall .bfm-origin { border-left-color: rgba(20, 26, 38, .
 .wp-bp-trail .lab circle { fill: var(--wb-card); stroke: var(--wp-front); stroke-width: 2; }
 .wp-bp-cur line { stroke: var(--wb-ink); stroke-width: 2; }
 .wp-bp-cur circle { fill: var(--wb-ink); }
-#wp-bp-front :is(.wp-bp-note, .wp-bp-pace) { margin-top: 10px; }
-.wp-bp-pace { font-size: 14px; }
+#wp-bp-front .wp-bp-note { margin-top: 10px; }
+/* Il ritmo: sopra il muro, allineato con lui. Tiene il suo posto anche quando la frase cambia. */
+.wp-bp-pace { margin: 8px 0 0 46px; min-height: 4.2em; font-size: 14px; line-height: 1.4; }
 .wp-bp-pace:empty { display: none; }
+.wp-bp-pace div { display: flex; justify-content: space-between; }
+.wp-bp-pace b { font-weight: 500; color: var(--d); }
+.wp-bp-pace b.a { color: var(--a); }
+.wp-bp-pace b.up { font-weight: 800; }
 
 /* Spese */
 #wp-battle-panel h3 { font-size: 15px; line-height: 1.3; font-weight: 700; color: inherit; }

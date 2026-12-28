@@ -33,7 +33,7 @@ import { setBattleRegionShare } from './map.js';
 import { completeNations } from './battleHeatmap.js';
 import { battleFlowPoints, focusBattleFlow } from './battleFlows.js';
 import { attachBattleReplay, replay } from './battleReplay.js';
-import { bT, clock, dmg, flagHtml, kindText, money, nameOf, pct, pct1, rate, stakeText } from './battleTexts.js';
+import { bT, clock, dmg, flagHtml, kindText, money, nameOf, pct, rate, stakeText } from './battleTexts.js';
 import { stimaBattaglia, oraCorta, fraQuanto } from '../shared/battleTiming.js';
 import { animationsOn } from '../shared/motion.js';
 import { trackEvent } from '../shared/analytics.js';
@@ -293,9 +293,9 @@ function build() {
     <div class="wp-bp-body">
       <section role="tabpanel" id="wp-bp-front" aria-labelledby="wp-bp-tab-front">
         <div class="wp-bp-time"><b></b><button type="button" data-do="now"></button><button type="button" data-do="speed"></button><button type="button" data-do="play"></button></div>
+        <div class="wp-bp-pace"></div>
         <div class="wp-bp-front"><div class="wp-bp-wall"></div><div class="wp-bp-nums" aria-hidden="true"></div><div class="wp-bp-banner" hidden></div>
           <div class="wp-bp-trail" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></div></div>
-        <p class="wp-bp-pace"></p>
         <p class="wp-bp-note"></p>
       </section>
       <section role="tabpanel" id="wp-bp-money" aria-labelledby="wp-bp-tab-money"></section>
@@ -436,14 +436,20 @@ function frontText(s) {
   return bT('hasFront', { n });
 }
 
-/** Se chi insegue sta recuperando, fra quanto passa avanti. Va e viene di
- *  continuo: sta sotto la scia, dove comparendo non sposta niente. */
-function paceText(T) {
-  const m = P.live?.momentum;
-  if (T != null || !(m?.gain > 0) || P.over) return '';
-  const at = P.live.momentumAt + m.lead / m.gain * 1000;
-  if (at < Date.now() || at > Date.now() + 3600000) return '';
-  return bT('pace', { n: nameOf(side(m.trailer)), t: fraQuanto(Math.max(at, Date.now() + 60000)) });
+/** Il ritmo di adesso (dal vivo): quanto spara ogni lato, chi allarga il muro
+ *  e chi sta recuperando, fra quanto passerebbe avanti. */
+function paceHtml(T) {
+  if (T != null || P.over || !P.live) return '';
+  const m = P.live.momentum, say = (...lines) => `<p>${escapeHtml(lines.filter(Boolean).join(' '))}</p>`;
+  if (!m) return say(bT('paceWait'));
+  const d = m.rateDef * 60, a = m.rateAtk * 60;
+  const rates = `<div><b class="d${d > a ? ' up' : ''}">${dmg(d)}/min</b><b class="a${a > d ? ' up' : ''}">${dmg(a)}/min</b></div>`;
+  if (d + a < 1) return rates + say(bT('paceIdle'));
+  if (Math.abs(d - a) <= (d + a) * 0.02) return rates + say(bT('paceEven'));
+  if (!(m.gain > 0)) return rates + say(bT('paceAhead', { n: nameOf(side(m.leader)) }));
+  const at = P.live.momentumAt + m.lead / m.gain * 1000;   // oltre un'ora non è più una previsione
+  const eta = at < Date.now() + 3600000 ? bT('pace', { t: fraQuanto(Math.max(at, Date.now() + 60000)) }) : '';
+  return rates + say(bT('paceBack', { n: nameOf(side(m.trailer)) }), eta);
 }
 
 /* ── Vista 1: il fronte ── */
@@ -454,7 +460,7 @@ function front(s, T) {
   const data = replay.data(), hold = replay.hold();
   const q = hold ? (hold.winner === 'defender' ? 1 : 0) : T == null ? shareOf(s) : replay.wall(T)?.defShare ?? shareOf(s);
   P.front?.setBattleFrontShare?.(T == null ? null : q);
-  setHtml($('.wp-bp-nums'), `<span class="d"><b>${pct1(shareOf(s))}</b>${dmg(s.dd)}</span><span class="a"><b>${pct1(1 - shareOf(s))}</b>${dmg(s.da)}</span>`);
+  setHtml($('.wp-bp-nums'), `<span class="d"><b>${pct(shareOf(s))}</b>${dmg(s.dd)}</span><span class="a"><b>${pct(1 - shareOf(s))}</b>${dmg(s.da)}</span>`);
   const banner = $('.wp-bp-banner');
   banner.hidden = !hold;
   if (hold) {
@@ -472,7 +478,7 @@ function front(s, T) {
   $('.wp-bp-note').textContent = data
     ? bT('trailNote') + (data.tl.baseAt ? ` ${bT('trailBase', { t: clock(data.range.t0) })}` : '')
     : bT(none ? 'trailNone' : 'trailWait');
-  $('.wp-bp-pace').textContent = paceText(T);
+  setHtml($('.wp-bp-pace'), paceHtml(T));
   if (!data) { P.chart = null; return; }
   // Dal vivo la scia cresce di un campione al minuto: si ridisegna allora,
   // non a ogni giro del muro (un secondo e mezzo).

@@ -22,6 +22,9 @@ let momentumAt = 0;
 
 export function pushDamageSample(totalDef, totalAtk) {
   const now = Date.now();
+  // WarEra+: a round nuovo i totali ripartono da zero, i campioni di prima non valgono più.
+  const last = damageHistory[damageHistory.length - 1];
+  if (last && (totalDef < last.def || totalAtk < last.atk)) damageHistory = [];
   damageHistory.push({ t: now, def: totalDef, atk: totalAtk });
   while (damageHistory.length && now - damageHistory[0].t > MOMENTUM_WINDOW_MS) {
     damageHistory.shift();

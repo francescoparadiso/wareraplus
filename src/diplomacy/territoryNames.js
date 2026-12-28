@@ -223,7 +223,9 @@ function _clusters(ownerOf) {
   return out;
 }
 
-const _font = () => (state.theme === 'light' ? '700 100px "Cinzel", Georgia, serif' : '700 100px "Inter", system-ui, sans-serif');
+// Sul tema chiaro i caratteri Fell del Seicento, in corsivo e SENZA contorno
+// (scelta dell'utente: col contorno le lettere sembravano doppie e in grassetto).
+const _font = () => (state.theme === 'light' ? 'italic 100px "IM Fell English", Georgia, serif' : '700 100px "Inter", system-ui, sans-serif');
 const _letters = new Map();
 const _cut = globalThis.Intl?.Segmenter ? new Intl.Segmenter() : null;
 /** Le lettere di un nome con la loro larghezza, in corpi. */
@@ -398,7 +400,8 @@ function _write(ctx, W, H, ratio, looks, at) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = state.theme === 'light' ? 'rgba(255,250,238,.75)' : 'rgba(5,8,14,.72)';
+  ctx.strokeStyle = 'rgba(5,8,14,.72)';
+  const passes = state.theme === 'light' ? [1] : [0, 1];   // 0 = contorno, 1 = lettera
   for (const n of _names) {
     const [x0, y0, x1, y1, x2, y2, , L] = n.at, [color, seen] = looks.get(n.owner);
     const sp = _spell(ctx, n.name, font);
@@ -417,7 +420,7 @@ function _write(ctx, W, H, ratio, looks, at) {
       ctx.fillStyle = color;
       ctx.lineWidth = Math.min(13, 280 / px);   // due o tre pixel di contorno, a qualunque misura
       const s = px / 100 * ratio;
-      for (const pass of [0, 1]) {
+      for (const pass of passes) {
         let t = 0.5 - run / L / 2;
         sp.chars.forEach((c, i) => {
           const half = sp.w[i] * f / L / 2;
