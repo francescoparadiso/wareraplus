@@ -51,6 +51,22 @@ export const ARTICLE = {
 
 export const CHANGELOG = [
   {
+    id: '2026-12-29',
+    title: { en: 'Who paid for a battle', it: 'Chi ha pagato una battaglia' },
+    items: [
+      {
+        tag: 'improved',
+        en: 'Battle panel, nation by nation: “Paid” now includes the money each nation sent during the battle. For the nations fighting it, it is what came out of their own treasury: bounty plus contracts, minus the money received.',
+        it: 'Pannello battaglia, nazione per nazione: in «Pagato» ora ci sono anche i soldi che ogni nazione ha mandato durante la battaglia. Per le nazioni che combattono è quanto è uscito dalle loro casse: taglia più contratti, meno i soldi ricevuti.',
+      },
+      {
+        tag: 'fix',
+        en: 'Politics: the list of nations no longer ends up under the tabs.',
+        it: 'Politica: l’elenco delle nazioni non finisce più sotto le linguette.',
+      },
+    ],
+  },
+  {
     id: '2026-12-28',
     title: { en: 'Battle pace, and the light map', it: 'Il ritmo della battaglia e la mappa chiara' },
     items: [
