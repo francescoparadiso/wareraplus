@@ -86,6 +86,11 @@ html[data-theme="light"] #wp-political-root .news-ticker-label {
 #wp-political-root .ts-wrapper .ts-dropdown { background: var(--s1) !important; }
 #wp-political-root .ts-wrapper .ts-control > .item { background: none !important; border: 0 !important; padding: 0 !important; }
 
+/* La tendina della nazione scende sopra le linguette, che sono fisse con
+   z-index 20 e la tagliavano a metà. Si alza la testata solo mentre è aperta:
+   sempre alta, scorrendo passerebbe sopra le linguette. */
+#wp-political-root .wp-pol-head:has(.ts-wrapper.dropdown-active) { position: relative; z-index: 30; }
+
 /* ── Linguette ── */
 #wp-political-root .wp-pol-tabs {
   position: sticky; top: 0; z-index: 20; display: flex; gap: 0 30px; margin-bottom: 20px; background: var(--bg); border-bottom: 1px solid var(--bd2); overflow-x: auto; overflow-y: hidden; scrollbar-width: none;

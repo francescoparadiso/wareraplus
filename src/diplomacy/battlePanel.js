@@ -613,7 +613,7 @@ function spendView() {
   setHtml(host, `<h3>${t('offer')}</h3><div class="wp-bp-offer"></div>
     <h3>${t('spent')}</h3>${table}
     ${funders(sent)}
-    <h3>${t('byNation')}</h3>${nations('defender', won, s.bounty)}${nations('attacker', won, s.bounty)}
+    <h3>${t('byNation')}</h3>${nations('defender', won, s.bounty, sent)}${nations('attacker', won, s.bounty, sent)}
     ${warn.map(k => `<p class="wp-bp-note">${t(k)}</p>`).join('')}
     <details${open ? ' open' : ''}><summary>${t('about')}</summary><p>${t('about1')}</p><p>${t('about2')}</p><p>${t('about3')}</p></details>`);
   host.querySelector('.wp-bp-offer')._html = null;
@@ -621,25 +621,44 @@ function spendView() {
   offer();
 }
 
-/* Le due colonne NON si sommano. Pagato = i contratti che la nazione ha
-   firmato e, per il belligerante di quel lato, anche la taglia (solo lui può
-   metterla). Incassato = classifica "money" della battaglia: quanto hanno
-   preso i suoi cittadini, taglia e paga dei contratti insieme. Vedi la
-   testata di battleSpending.js. */
-function nations(sd, won, bounty) {
+/* Le due colonne NON si sommano. Pagato = quanto la nazione ci ha messo di
+   suo su quel lato: i contratti che ha firmato, i bonifici al belligerante
+   e, per il belligerante, taglia e contratti MENO i bonifici ricevuti (il
+   netto uscito dalle sue casse; sotto zero = ha ricevuto più di quanto ha
+   speso). Incassato = classifica "money" della battaglia: quanto hanno preso
+   i suoi cittadini, taglia e paga dei contratti insieme. Vedi la testata di
+   battleSpending.js.
+   ⚠️ Se il registro dei bonifici comincia dopo la battaglia non si aggiunge
+   e non si toglie niente: un netto a metà sarebbe un numero sbagliato. */
+function nations(sd, won, bounty, sent) {
   const contracts = new Map(won[sd].byCountry.map(x => [x.countryId, x.value]));
   const earned = new Map((bounty[sd]?.byCountry || []).map(x => [x.countryId, x.value]));
-  const paid = new Map(contracts), owner = side(sd), pool = bounty[sd]?.total;
+  const paid = new Map(contracts), owner = side(sd), pool = bounty[sd]?.total || 0;
   if (owner && pool) paid.set(owner, (paid.get(owner) || 0) + pool);
+  const gave = fullRecord(sent) ? received(sent, sd) : new Map();
+  let got = 0;
+  for (const [id, v] of gave) { paid.set(id, (paid.get(id) || 0) + v); got += v; }
+  if (got) paid.set(owner, (paid.get(owner) || 0) - got);
+  // Il belligerante sempre in cima: col netto può finire a zero o sotto.
   const ids = [...new Set([...paid.keys(), ...earned.keys()])]
-    .sort((a, b) => (paid.get(b) || 0) - (paid.get(a) || 0) || (earned.get(b) || 0) - (earned.get(a) || 0));
+    .sort((a, b) => (b === owner) - (a === owner)
+      || (paid.get(b) || 0) - (paid.get(a) || 0) || (earned.get(b) || 0) - (earned.get(a) || 0));
   // Le prime bastano quasi sempre: in fondo ci sono decine di nazioni che
   // hanno incassato centesimi, e coprirebbero l'altro lato.
   const FIRST = 8, all = P.more?.[sd];
+  const note = (id) => {
+    const c = contracts.get(id) || 0;
+    if (id === owner) {
+      return [pool || got ? bT('paidSplit', { b: money(pool), c: money(c) }) : '',
+        got ? bT('lessGot', { v: money(got) }) : ''].filter(Boolean).join(', ');
+    }
+    return c && gave.has(id) ? bT('sentSplit', { s: money(gave.get(id)), c: money(c) }) : '';
+  };
+  const signed = (v) => (v <= -0.005 ? `−${money(-v)}` : money(Math.max(0, v)));
   const row = (id) => {
-    const split = id === owner && pool ? bT('paidSplit', { b: money(pool), c: money(contracts.get(id) || 0) }) : '';
-    return `<tr><th scope="row"><div>${flagHtml(id)}<span>${escapeHtml(nameOf(id))}${split ? `<small>${escapeHtml(split)}</small>` : ''}</span></div></th>
-      <td>${paid.has(id) ? money(paid.get(id)) : '–'}</td><td>${earned.has(id) ? money(earned.get(id)) : '–'}</td></tr>`;
+    const sub = note(id);
+    return `<tr><th scope="row"><div>${flagHtml(id)}<span>${escapeHtml(nameOf(id))}${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span></div></th>
+      <td>${paid.has(id) ? signed(paid.get(id)) : '–'}</td><td>${earned.has(id) ? money(earned.get(id)) : '–'}</td></tr>`;
   };
   return `<table class="wp-bp-nat ${sd === 'defender' ? 'd' : 'a'}" data-nosort><thead><tr><th scope="col">${escapeHtml(bT(sd === 'defender' ? 'defence' : 'attack'))}</th><th scope="col">${escapeHtml(bT('paid'))}</th><th scope="col">${escapeHtml(bT('earned'))}</th></tr></thead>
     <tbody>${(all ? ids : ids.slice(0, FIRST)).map(row).join('') || '<tr><td colspan="3">–</td></tr>'}</tbody></table>
@@ -650,18 +669,31 @@ function nations(sd, won, bounty) {
    non lega un bonifico a una battaglia: "arrivati durante", mai "spesi qui".
    Se la battaglia comincia prima del nostro registro un elenco vuoto vuol
    dire "non lo sappiamo", non "nessuno". */
+function fullRecord(sent) {
+  const from = Date.parse(P.d.battle.createdAt || '');
+  return Boolean(sent && from && !(sent.coverageFrom && from < sent.coverageFrom));
+}
+
+/** Bonifici arrivati al belligerante di quel lato a battaglia aperta, per mittente. */
+function received(sent, sd) {
+  const b = P.d.battle, from = Date.parse(b.createdAt || ''), end = Date.parse(b.endedAt || '') || Infinity;
+  const to = side(sd), by = new Map();
+  if (!sent || !from || !to) return by;
+  for (const x of sent.transfers) {
+    if (x.to === to && x.from !== to && x.at >= from && x.at <= end) by.set(x.from, (by.get(x.from) || 0) + x.money);
+  }
+  return by;
+}
+
 function funders(sent) {
-  const b = P.d.battle, from = Date.parse(b.createdAt || '');
-  if (!sent || !from) return '';
-  const short = Boolean(sent.coverageFrom && from < sent.coverageFrom);
-  const list = (to) => {
-    const by = new Map();
-    for (const x of sent.transfers) if (x.to === to && x.at >= from) by.set(x.from, (by.get(x.from) || 0) + x.money);
-    const rows = [...by].sort((a, z) => z[1] - a[1]);
+  if (!sent || !Date.parse(P.d.battle.createdAt || '')) return '';
+  const short = !fullRecord(sent);
+  const list = (sd) => {
+    const rows = [...received(sent, sd)].sort((a, z) => z[1] - a[1]);
     return `${rows.map(([id, v]) => `<li>${flagHtml(id)}<span>${escapeHtml(nameOf(id))}</span><b>${money(v)}</b></li>`).join('')}
       ${!rows.length || short ? `<li class="none">${escapeHtml(bT(short ? 'unknown' : 'nobody'))}</li>` : ''}`;
   };
-  const col = (sd, cls) => `<div><h4 class="${cls}">${escapeHtml(bT('sentTo', { n: nameOf(side(sd)) }))}</h4><ul>${list(side(sd))}</ul></div>`;
+  const col = (sd, cls) => `<div><h4 class="${cls}">${escapeHtml(bT('sentTo', { n: nameOf(side(sd)) }))}</h4><ul>${list(sd)}</ul></div>`;
   return `<h3>${escapeHtml(bT('sent'))}</h3><div class="wp-bp-sent">${col('defender', 'd')}${col('attacker', 'a')}</div>`;
 }
 
